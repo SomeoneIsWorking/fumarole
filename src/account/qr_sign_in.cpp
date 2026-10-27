@@ -36,14 +36,24 @@ CAuthentication_BeginAuthSessionViaQR_Response begin(cm::Client& client) {
 
 } // namespace
 
-QrSignIn::QrSignIn(cm::Client& client, std::filesystem::path png_path)
-    : client_(client), png_path_(std::move(png_path)) {
+QrSignIn::QrSignIn(std::filesystem::path png_path) : png_path_(std::move(png_path)) {
+}
+
+cm::Client& QrSignIn::connection() {
+    if (client_ && !client_->connected()) {
+        lucent::info("auth", "CM closed the unauthenticated connection; polling on a new one");
+        client_.reset();
+    }
+    if (!client_) {
+        client_ = std::make_unique<cm::Client>();
+    }
+    return *client_;
 }
 
 StoredAccount QrSignIn::run(std::chrono::minutes give_up_after) {
     auto deadline = std::chrono::steady_clock::now() + give_up_after;
     while (std::chrono::steady_clock::now() < deadline) {
-        auto session = begin(client_);
+        auto session = begin(connection());
         std::uint64_t client_id = session.client_id();
         write_qr_png(session.challenge_url(), png_path_);
         lucent::info("auth", "QR written to {}; scan it with the Steam mobile app",
@@ -56,8 +66,17 @@ StoredAccount QrSignIn::run(std::chrono::minutes give_up_after) {
             CAuthentication_PollAuthSessionStatus_Request poll;
             poll.set_client_id(client_id);
             poll.set_request_id(session.request_id());
-            cm::Packet reply = client_.call_service("Authentication.PollAuthSessionStatus#1", poll,
-                                                    false, kCallTimeout);
+            cm::Packet reply;
+            try {
+                reply = connection().call_service("Authentication.PollAuthSessionStatus#1", poll,
+                                                  false, kCallTimeout);
+            } catch (const std::exception&) {
+                // A poll is idempotent: repeat it on a new connection if the transport dropped.
+                if (client_->connected()) {
+                    throw;
+                }
+                continue;
+            }
             if (reply.eresult() == cm::kResultExpired ||
                 reply.eresult() == cm::kResultFileNotFound) {
                 lucent::info("auth", "QR session expired (EResult {}); starting a new one",

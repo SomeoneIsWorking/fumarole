@@ -1,4 +1,4 @@
-"""Third-party C++ dependencies: pinned release tarballs built once per toolchain into a shared prefix."""
+"""Pinned third-party C++ releases, built once per toolchain into a shared prefix."""
 
 from __future__ import annotations
 

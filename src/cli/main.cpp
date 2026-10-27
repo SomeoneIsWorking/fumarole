@@ -28,10 +28,10 @@ account::StoredAccount stored_or_throw(const account::TokenStore& store) {
 
 int auth(const Config& config) {
     account::TokenStore store(config.config_dir());
-    cm::Client client;
-    account::QrSignIn sign_in(client, config.scratch_dir() / "auth" / "qr.png");
+    account::QrSignIn sign_in(config.scratch_dir() / "auth" / "qr.png");
     account::StoredAccount signed_in = sign_in.run(std::chrono::minutes(90));
     {
+        cm::Client client;
         account::Session session(client, signed_in);
         signed_in.steam_id = session.steam_id();
     }
