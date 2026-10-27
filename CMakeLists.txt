@@ -1,0 +1,34 @@
+cmake_minimum_required(VERSION 3.24)
+project(fumarole LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+find_package(PkgConfig REQUIRED)
+find_package(CURL QUIET)
+find_package(ZLIB QUIET)
+find_package(PNG QUIET)
+pkg_check_modules(QRENCODE QUIET IMPORTED_TARGET libqrencode)
+if(NOT CURL_FOUND OR NOT ZLIB_FOUND OR NOT PNG_FOUND OR NOT QRENCODE_FOUND)
+    message(FATAL_ERROR
+        "fumarole needs libcurl, zlib, libpng and libqrencode development files. Install them with "
+        "`sudo dnf install libcurl-devel zlib-ng-compat-devel libpng-devel qrencode-devel` (Fedora) "
+        "or `sudo apt install libcurl4-openssl-dev zlib1g-dev libpng-dev libqrencode-dev` "
+        "(Debian/Ubuntu)")
+endif()
+
+find_package(absl CONFIG REQUIRED)
+find_package(protobuf CONFIG REQUIRED)
+
+# Lucent is the project logger and config reader. Shared, not vendored.
+set(LUCENT_ROOT "$ENV{HOME}/repo/lucent" CACHE PATH "Shared Lucent checkout")
+add_subdirectory("${LUCENT_ROOT}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
+
+include(cmake/SteamProtobufs.cmake)
+
+add_subdirectory(src)

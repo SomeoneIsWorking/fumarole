@@ -1,0 +1,54 @@
+# Steam message definitions from SteamDatabase/Protobufs (Unlicense), pinned by commit and hash.
+set(FUMAROLE_PROTOBUFS_COMMIT "6c35e1ad6b5401e4f95cd0923e8145a23613516c")
+set(FUMAROLE_PROTOBUFS_FILES
+    "steammessages_base.proto|527a8e6408b7fe1f97069e98c5e5d47bffd321e92009a1a0d7a4b0b7f141089d"
+    "enums.proto|b6dd52a7e97d548630a185001026f49cb6b40d2cb09830946ea2b9d4e99341b5"
+    "encrypted_app_ticket.proto|f4669cdb81c01675917e0e39e16baf75ab1b8bd947667a40a61b2a41f4fdddd2"
+    "steammessages_unified_base.steamclient.proto|b1e07001d591f1df08a8e1f486ef4e08cd3addb429b000756f032b58e0119a3a"
+    "steammessages_auth.steamclient.proto|3bd184b5707aeef245ad9ce09e7b3d0cb68e2ae3496e7b70fd17730dd619c8de"
+    "steammessages_clientserver.proto|fca809d35108dd06b60ec7bd09427505b0bb30d8c03d98b0fff3d7634b5165aa"
+    "steammessages_clientserver_login.proto|beedb1526f280ddc59133f4ca8987c1043837003d38fa50f3079c4bee24ced1b"
+    "steammessages_clientserver_appinfo.proto|493713f7e293fcab7deffdd3d9a0a4bbea964b1d34f9901c9f4facd0ff0d9121"
+)
+
+set(_proto_dir "${CMAKE_BINARY_DIR}/steam-protobufs/${FUMAROLE_PROTOBUFS_COMMIT}")
+set(_gen_dir "${CMAKE_BINARY_DIR}/steam-protobufs-gen")
+file(MAKE_DIRECTORY "${_gen_dir}")
+
+set(_sources "")
+foreach(_entry IN LISTS FUMAROLE_PROTOBUFS_FILES)
+    string(REPLACE "|" ";" _parts "${_entry}")
+    list(GET _parts 0 _file)
+    list(GET _parts 1 _hash)
+    set(_local "${_proto_dir}/${_file}")
+    if(NOT EXISTS "${_local}")
+        file(DOWNLOAD
+            "https://raw.githubusercontent.com/SteamDatabase/Protobufs/${FUMAROLE_PROTOBUFS_COMMIT}/steam/${_file}"
+            "${_local}"
+            EXPECTED_HASH SHA256=${_hash}
+            STATUS _status)
+        list(GET _status 0 _code)
+        if(NOT _code EQUAL 0)
+            file(REMOVE "${_local}")
+            message(FATAL_ERROR "Downloading ${_file} failed: ${_status}")
+        endif()
+    endif()
+    string(REGEX REPLACE "\\.proto$" "" _stem "${_file}")
+    set(_cc "${_gen_dir}/${_stem}.pb.cc")
+    set(_h "${_gen_dir}/${_stem}.pb.h")
+    add_custom_command(
+        OUTPUT "${_cc}" "${_h}"
+        COMMAND protobuf::protoc
+            "--proto_path=${_proto_dir}"
+            "--cpp_out=${_gen_dir}"
+            "${_local}"
+        DEPENDS "${_local}" protobuf::protoc
+        COMMENT "protoc ${_file}"
+        VERBATIM)
+    list(APPEND _sources "${_cc}")
+endforeach()
+
+add_library(fumarole_steam_protobufs STATIC ${_sources})
+target_include_directories(fumarole_steam_protobufs SYSTEM PUBLIC "${_gen_dir}")
+target_link_libraries(fumarole_steam_protobufs PUBLIC protobuf::libprotobuf)
+target_compile_options(fumarole_steam_protobufs PRIVATE -w)

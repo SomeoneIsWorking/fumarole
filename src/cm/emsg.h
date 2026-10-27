@@ -1,0 +1,46 @@
+#pragma once
+
+#include <cstdint>
+
+namespace fumarole::cm {
+
+// Steam CM message ids (EMsg); values from the CM wire protocol.
+enum class EMsg : std::uint16_t {
+    Invalid = 0,
+    Multi = 1,
+    ServiceMethodResponse = 147,
+    ServiceMethodCallFromClient = 151,
+    ServiceMethodSendToClient = 152,
+    ClientHeartBeat = 703,
+    ClientLogOff = 706,
+    ClientLogOnResponse = 751,
+    ClientLoggedOff = 757,
+    ClientAccountInfo = 768,
+    ClientGameConnectTokens = 779,
+    ClientLicenseList = 780,
+    ClientSessionToken = 850,
+    ClientGetAppOwnershipTicket = 857,
+    ClientGetAppOwnershipTicketResponse = 858,
+    ClientServerUnavailable = 5500,
+    ClientLogon = 5514,
+    ClientRequestEncryptedAppTicket = 5526,
+    ClientRequestEncryptedAppTicketResponse = 5527,
+    ClientPICSProductInfoRequest = 8903,
+    ClientPICSProductInfoResponse = 8904,
+    ClientPICSAccessTokenRequest = 8905,
+    ClientPICSAccessTokenResponse = 8906,
+    ServiceMethodCallFromClientNonAuthed = 9804,
+    ClientHello = 9805,
+};
+
+inline constexpr std::uint32_t kProtoMask = 0x80000000U;
+inline constexpr std::uint32_t kProtocolVersion = 65580;
+inline constexpr std::uint64_t kNoJob = ~0ULL;
+
+// EResult values the client branches on.
+inline constexpr int kResultOk = 1;
+inline constexpr int kResultFail = 2;
+inline constexpr int kResultFileNotFound = 9;
+inline constexpr int kResultExpired = 27;
+
+} // namespace fumarole::cm

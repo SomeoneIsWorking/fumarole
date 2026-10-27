@@ -1,0 +1,17 @@
+# Project goals
+
+fumarole is an open replacement for Valve's `steamclient` that a Steamworks game loads in process.
+
+Success means:
+- A Steamworks game from the user's library runs with Valve's client not running, signed in to the
+  user's real account through fumarole.
+- Every licence answer is honest: ownership from the account's licence list on Steam's servers;
+  app ownership, encrypted app and auth session tickets requested from Steam's servers. An unowned
+  app fails as it does under Steam.
+- A CLI with Legendary's command shape (`auth`, `list`, `install`, `update`, `verify`,
+  `uninstall`, `launch`, JSON output) so openSU can drive it.
+
+Non-goals:
+- Emulation. Never answer "owned" or make up a ticket. No Goldberg code or design.
+- Vendoring the Steamworks SDK headers (licence forbids redistribution).
+- Changing the user's Steam install, settings or downloads.

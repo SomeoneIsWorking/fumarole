@@ -1,0 +1,107 @@
+#include "account/session.h"
+
+#include <steammessages_clientserver_login.pb.h>
+
+#include <lucent/log.h>
+
+#include <stdexcept>
+
+namespace fumarole::account {
+
+namespace {
+
+constexpr std::uint32_t kOsTypeLinuxUnknown = static_cast<std::uint32_t>(-203);
+constexpr std::uint32_t kPrivateIpMask = 0xBAADF00DU;
+constexpr std::uint32_t kLoopbackV4 = 0x7F000001U;
+constexpr std::uint64_t kDesktopInstanceSteamId = 0x0110000100000000ULL;
+constexpr auto kLogonTimeout = std::chrono::seconds(30);
+
+} // namespace
+
+Session::Session(cm::Client& client, const StoredAccount& account) : client_(client) {
+    client_.on(cm::EMsg::ClientGameConnectTokens, [this](const cm::Packet& packet) {
+        auto message = packet.parse<CMsgClientGameConnectTokens>();
+        std::lock_guard lock(tokens_mutex_);
+        for (const std::string& token : message.tokens()) {
+            tokens_.push_back(token);
+        }
+        lucent::info("session", "{} game connect tokens held", tokens_.size());
+    });
+    client_.on(cm::EMsg::ClientLoggedOff, [](const cm::Packet& packet) {
+        auto message = packet.parse<CMsgClientLoggedOff>();
+        lucent::error("session", "Steam logged this session off (EResult {})", message.eresult());
+    });
+    licence_packet_ = client_.expect(cm::EMsg::ClientLicenseList);
+    auto response = client_.expect(cm::EMsg::ClientLogOnResponse);
+
+    CMsgClientLogon logon;
+    logon.set_protocol_version(cm::kProtocolVersion);
+    logon.set_client_os_type(kOsTypeLinuxUnknown);
+    logon.set_client_language("english");
+    logon.set_cell_id(0);
+    logon.set_client_package_version(1771);
+    logon.set_supports_rate_limit_response(true);
+    logon.set_should_remember_password(true);
+    logon.set_machine_name("fumarole");
+    logon.set_chat_mode(2);
+    logon.mutable_obfuscated_private_ip()->set_v4(kLoopbackV4 ^ kPrivateIpMask);
+    logon.set_deprecated_obfustucated_private_ip(kLoopbackV4 ^ kPrivateIpMask);
+    logon.set_account_name(account.account_name);
+    logon.set_access_token(account.refresh_token);
+
+    CMsgProtoBufHeader header;
+    header.set_steamid(account.steam_id != 0 ? account.steam_id : kDesktopInstanceSteamId);
+    header.set_client_sessionid(0);
+    client_.send(cm::EMsg::ClientLogon, header, logon);
+
+    if (response.wait_for(kLogonTimeout) != std::future_status::ready) {
+        throw std::runtime_error("no logon response from " + client_.server());
+    }
+    cm::Packet packet = response.get();
+    auto body = packet.parse<CMsgClientLogonResponse>();
+    if (body.eresult() != cm::kResultOk) {
+        throw std::runtime_error("logon refused with EResult " + std::to_string(body.eresult()) +
+                                 " (extended " + std::to_string(body.eresult_extended()) + ")");
+    }
+    steam_id_ = packet.header.steamid();
+    client_.set_session(steam_id_, packet.header.client_sessionid());
+    int heartbeat = body.legacy_out_of_game_heartbeat_seconds() > 0
+                        ? body.legacy_out_of_game_heartbeat_seconds()
+                        : body.heartbeat_seconds();
+    client_.start_heartbeat(std::chrono::seconds(std::max(heartbeat, 5)));
+    lucent::info("session", "logged on as {} (steam id {}), heartbeat {} s", account.account_name,
+                 steam_id_, heartbeat);
+}
+
+Session::~Session() {
+    if (client_.connected()) {
+        try {
+            CMsgClientLogOff logoff;
+            client_.send(cm::EMsg::ClientLogOff, logoff);
+        } catch (const std::exception& failure) {
+            lucent::warn("session", "log off failed: {}", failure.what());
+        }
+    }
+}
+
+const CMsgClientLicenseList& Session::licence_list() {
+    if (!licences_ready_) {
+        if (licence_packet_.wait_for(kLogonTimeout) != std::future_status::ready) {
+            throw std::runtime_error("Steam sent no licence list");
+        }
+        licences_ = licence_packet_.get().parse<CMsgClientLicenseList>();
+        if (licences_.eresult() != cm::kResultOk) {
+            throw std::runtime_error("licence list carried EResult " +
+                                     std::to_string(licences_.eresult()));
+        }
+        licences_ready_ = true;
+    }
+    return licences_;
+}
+
+std::vector<std::string> Session::game_connect_tokens() {
+    std::lock_guard lock(tokens_mutex_);
+    return tokens_;
+}
+
+} // namespace fumarole::account

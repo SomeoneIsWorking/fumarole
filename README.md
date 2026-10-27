@@ -1,0 +1,23 @@
+# fumarole
+
+An open, native Steam client library. It signs in to your own Steam account and answers a
+Steamworks game's licence questions honestly: ownership comes from the account's licence list on
+Steam's servers, and app ownership, encrypted app and auth session tickets are requested from
+Steam's servers. An app the account does not own fails as it does under Steam. It is not an
+emulator and never invents ownership or tickets.
+
+Status: first proof. See `docs/project-state.md`.
+
+## Build
+
+`./run.sh` provisions the pinned dependencies (abseil, protobuf) into a shared prefix, then
+configures and builds with Clang and Ninja into `build/agent`. It needs libcurl, zlib, libpng and
+libqrencode development files.
+
+## Use
+
+    fumarole auth            # QR sign-in with the Steam mobile app; QR PNG in scratch/auth/qr.png
+    fumarole list            # owned games: app id and name
+    fumarole ticket <appid>  # request ownership and encrypted app tickets; logs size and validity
+
+The refresh token lives in `$XDG_CONFIG_HOME/fumarole/account` (mode 0600) and is never printed.

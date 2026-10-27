@@ -1,0 +1,130 @@
+#include "cm/web_socket.h"
+
+#include <curl/curl.h>
+#include <poll.h>
+
+#include <array>
+#include <stdexcept>
+
+namespace fumarole::cm {
+
+namespace {
+
+CURL* handle(void* curl) {
+    return static_cast<CURL*>(curl);
+}
+
+curl_socket_t socket_of(CURL* curl) {
+    curl_socket_t sock = CURL_SOCKET_BAD;
+    if (curl_easy_getinfo(curl, CURLINFO_ACTIVESOCKET, &sock) != CURLE_OK) {
+        return CURL_SOCKET_BAD;
+    }
+    return sock;
+}
+
+} // namespace
+
+WebSocket::WebSocket(const std::string& url) : curl_(curl_easy_init()) {
+    if (curl_ == nullptr) {
+        throw std::runtime_error("curl_easy_init failed");
+    }
+    CURL* curl = handle(curl_);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY, 2L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    CURLcode rc = curl_easy_perform(curl);
+    if (rc != CURLE_OK) {
+        curl_easy_cleanup(curl);
+        curl_ = nullptr;
+        throw std::runtime_error("WebSocket connect to " + url +
+                                 " failed: " + curl_easy_strerror(rc));
+    }
+}
+
+WebSocket::~WebSocket() {
+    if (curl_ != nullptr) {
+        size_t sent = 0;
+        curl_ws_send(handle(curl_), "", 0, &sent, 0, CURLWS_CLOSE);
+        curl_easy_cleanup(handle(curl_));
+    }
+}
+
+bool WebSocket::wait_readable(std::chrono::milliseconds timeout) {
+    pollfd fd{};
+    fd.fd = socket_of(handle(curl_));
+    fd.events = POLLIN;
+    if (fd.fd == CURL_SOCKET_BAD) {
+        throw std::runtime_error("WebSocket has no socket");
+    }
+    return poll(&fd, 1, static_cast<int>(timeout.count())) > 0;
+}
+
+bool WebSocket::wait_writable() {
+    pollfd fd{};
+    fd.fd = socket_of(handle(curl_));
+    fd.events = POLLOUT;
+    if (fd.fd == CURL_SOCKET_BAD) {
+        throw std::runtime_error("WebSocket has no socket");
+    }
+    return poll(&fd, 1, 5000) > 0;
+}
+
+void WebSocket::send(std::string_view message) {
+    std::lock_guard lock(mutex_);
+    size_t offset = 0;
+    while (true) {
+        size_t sent = 0;
+        CURLcode rc = curl_ws_send(handle(curl_), message.data() + offset, message.size() - offset,
+                                   &sent, 0, CURLWS_BINARY);
+        offset += sent;
+        if (rc == CURLE_OK && offset == message.size()) {
+            return;
+        }
+        if (rc != CURLE_OK && rc != CURLE_AGAIN) {
+            throw std::runtime_error(std::string("WebSocket send failed: ") +
+                                     curl_easy_strerror(rc));
+        }
+        if (!wait_writable()) {
+            throw std::runtime_error("WebSocket send timed out");
+        }
+    }
+}
+
+std::optional<std::string> WebSocket::receive(std::chrono::milliseconds timeout) {
+    auto deadline = std::chrono::steady_clock::now() + timeout;
+    std::array<char, 65536> buffer{};
+    while (true) {
+        {
+            std::lock_guard lock(mutex_);
+            size_t got = 0;
+            const curl_ws_frame* meta = nullptr;
+            CURLcode rc = curl_ws_recv(handle(curl_), buffer.data(), buffer.size(), &got, &meta);
+            if (rc == CURLE_OK && meta != nullptr) {
+                if ((meta->flags & CURLWS_CLOSE) != 0) {
+                    throw std::runtime_error("WebSocket closed by server");
+                }
+                if ((meta->flags & (CURLWS_BINARY | CURLWS_TEXT | CURLWS_CONT)) != 0) {
+                    partial_.append(buffer.data(), got);
+                    if (meta->bytesleft == 0 && (meta->flags & CURLWS_CONT) == 0) {
+                        std::string message;
+                        message.swap(partial_);
+                        return message;
+                    }
+                }
+                continue;
+            }
+            if (rc != CURLE_AGAIN) {
+                throw std::runtime_error(std::string("WebSocket receive failed: ") +
+                                         curl_easy_strerror(rc));
+            }
+        }
+        auto now = std::chrono::steady_clock::now();
+        if (now >= deadline) {
+            return std::nullopt;
+        }
+        wait_readable(std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now));
+    }
+}
+
+} // namespace fumarole::cm
