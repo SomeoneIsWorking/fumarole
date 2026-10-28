@@ -15,6 +15,9 @@ Success means:
   through fumarole's `install` (Windows depots) and runs under Wine on macOS with fumarole's
   Windows `steamclient` in process. openSU's macOS build drives it (user, 2026-10-28: "I'm asking
   fumarole mainly for macOS maybe because macOS Steam has no proton").
+- Fewer intrusions from Valve's client on every OS: no client window, update prompt, overlay or
+  focus steal around an openSU launch (user, 2026-10-28: "so we get less intrusions from Steam
+  Client").
 
 Non-goals:
 - Emulation. Never answer "owned" or make up a ticket. No Goldberg code or design.
