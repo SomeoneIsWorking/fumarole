@@ -11,9 +11,15 @@ Status: first proof. See `docs/project-state.md`.
 ## Build
 
 `./run.sh` provisions the pinned dependencies (abseil, protobuf) into a shared prefix, then
-configures and builds with Clang and Ninja into `build/agent`. It needs libcurl, zlib, libpng,
+configures and builds with Clang and Ninja into `build/agent`, and the Windows steamclient into
+`build/windows-x86` and `build/windows-x64`. It needs libcurl, zlib, libpng,
 libqrencode and OpenSSL development files; xz (liblzma) and zstd are provisioned like abseil and
 protobuf.
+
+Windows games under Wine: the Windows trees build `steamclient.dll`, `steamclient64.dll` and
+`fumarole-launch.exe` with clang-cl against an `xwin splat` SDK (see `docs/steamclient.md`).
+`fumarole-launch.exe <game.exe>` registers the DLLs beside it as the game's steamclient and runs
+the game; set `SteamAppId` and `FUMAROLE_CONFIG_DIR` (the host's fumarole config dir) for it.
 
 ## Use
 
