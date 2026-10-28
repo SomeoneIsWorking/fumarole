@@ -1,0 +1,32 @@
+#pragma once
+
+#include "cm/client.h"
+#include "kv/key_values.h"
+
+#include <cstdint>
+#include <map>
+#include <span>
+
+namespace fumarole::account {
+
+struct PackageRequest {
+    std::uint32_t package_id = 0;
+    std::uint64_t access_token = 0;
+};
+
+// PICS product info: the KeyValues of apps and packages as Steam serves them to this session.
+class ProductInfo {
+  public:
+    explicit ProductInfo(cm::Client& client) : client_(client) {
+    }
+
+    // App info roots ("appinfo") by app id; app access tokens are requested first.
+    std::map<std::uint32_t, kv::Node> apps(std::span<const std::uint32_t> app_ids);
+    // Package info (the package's own node) by package id; packages without info are absent.
+    std::map<std::uint32_t, kv::Node> packages(std::span<const PackageRequest> packages);
+
+  private:
+    cm::Client& client_;
+};
+
+} // namespace fumarole::account

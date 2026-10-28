@@ -1,5 +1,6 @@
 #pragma once
 
+#include "account/product_info.h"
 #include "account/session.h"
 
 #include <cstdint>
@@ -28,6 +29,10 @@ class Licences {
     const std::set<std::uint32_t>& owned_apps() const {
         return owned_apps_;
     }
+    // Depots granted by the active licences' packages.
+    bool owns_depot(std::uint32_t depot_id) const {
+        return owned_depots_.contains(depot_id);
+    }
     std::size_t active_packages() const {
         return active_packages_;
     }
@@ -36,7 +41,9 @@ class Licences {
 
   private:
     Session& session_;
+    ProductInfo product_info_;
     std::set<std::uint32_t> owned_apps_;
+    std::set<std::uint32_t> owned_depots_;
     std::size_t active_packages_ = 0;
 };
 

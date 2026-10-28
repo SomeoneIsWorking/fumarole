@@ -1,11 +1,11 @@
 #include "account/steam_login.h"
 
+#include "crypto/symmetric.h"
 #include "kv/key_values.h"
 
 #include <lucent/content.h>
 #include <lucent/log.h>
 
-#include <openssl/evp.h>
 #include <zlib.h>
 
 #include <algorithm>
@@ -75,44 +75,17 @@ std::vector<std::uint8_t> from_hex(std::string_view hex) {
     return bytes;
 }
 
-std::vector<std::uint8_t> aes_decrypt(const EVP_CIPHER* cipher, std::span<const std::uint8_t> input,
-                                      const lucent::content::Sha256& key,
-                                      std::span<const std::uint8_t> iv, bool padding) {
-    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-    if (ctx == nullptr) {
-        throw std::runtime_error("steam-login: EVP_CIPHER_CTX_new failed");
-    }
-    std::vector<std::uint8_t> out(input.size() + EVP_MAX_BLOCK_LENGTH);
-    int len = 0;
-    int total = 0;
-    bool ok =
-        EVP_DecryptInit_ex(ctx, cipher, nullptr, key.data(), iv.data()) == 1 &&
-        EVP_CIPHER_CTX_set_padding(ctx, padding ? 1 : 0) == 1 &&
-        EVP_DecryptUpdate(ctx, out.data(), &len, input.data(), static_cast<int>(input.size())) == 1;
-    total = len;
-    ok = ok && EVP_DecryptFinal_ex(ctx, out.data() + total, &len) == 1;
-    total += len;
-    EVP_CIPHER_CTX_free(ctx);
-    if (!ok) {
-        throw std::runtime_error("steam-login: cannot decrypt the saved login token");
-    }
-    out.resize(static_cast<size_t>(total));
-    return out;
-}
-
-// SteamKit CryptoHelper.SymmetricDecrypt: the first 16 bytes are the IV encrypted with AES-256-ECB
-// (no padding), the rest is the plaintext under AES-256-CBC (PKCS7). The key is SHA256(lower name).
+// The ConnectCache value is Steam's symmetric scheme keyed by SHA256(lower name).
 std::string decrypt_token(const std::string& lower_name, std::span<const std::uint8_t> blob) {
-    if (blob.size() <= 16 || (blob.size() - 16) % 16 != 0) {
-        throw std::runtime_error("steam-login: saved login token is malformed");
-    }
     lucent::content::Sha256 key = lucent::content::sha256(
         std::as_bytes(std::span<const char>(lower_name.data(), lower_name.size())));
-    std::vector<std::uint8_t> iv =
-        aes_decrypt(EVP_aes_256_ecb(), blob.subspan(0, 16), key, {}, false);
-    std::vector<std::uint8_t> plain =
-        aes_decrypt(EVP_aes_256_cbc(), blob.subspan(16), key, iv, true);
-    return std::string(plain.begin(), plain.end());
+    try {
+        std::vector<std::uint8_t> plain = crypto::symmetric_decrypt(blob, key);
+        return std::string(plain.begin(), plain.end());
+    } catch (const std::exception& failure) {
+        throw std::runtime_error(
+            std::string("steam-login: cannot decrypt the saved login token: ") + failure.what());
+    }
 }
 
 std::string most_recent_account(const kv::Node& login_users) {

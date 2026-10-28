@@ -1,6 +1,8 @@
 add_library(fumarole_core STATIC
     config/config.cpp
     kv/key_values.cpp
+    crypto/symmetric.cpp
+    net/http_client.cpp
     cm/web_socket.cpp
     cm/directory.cpp
     cm/client.cpp
@@ -9,6 +11,7 @@ add_library(fumarole_core STATIC
     account/qr_sign_in.cpp
     account/steam_login.cpp
     account/session.cpp
+    account/product_info.cpp
     account/licences.cpp
     account/tickets.cpp
 )
