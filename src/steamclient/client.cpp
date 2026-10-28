@@ -1,0 +1,119 @@
+#include "steamclient/client.h"
+
+#include "steamclient/served.h"
+
+#include <lucent/log.h>
+
+namespace fumarole::steamclient {
+
+namespace {
+
+constexpr HSteamUser kGlobalUser = 1;
+
+} // namespace
+
+Client::Client(const Config& config)
+    : app_id_(config.app_id().value_or(0)), started_(std::chrono::steady_clock::now()),
+      callbacks_(kGlobalUser), connection_(config, callbacks_) {
+    lucent::info("steamclient", "fumarole steamclient loaded for app {}", app_id_);
+    if (app_id_ == 0) {
+        lucent::error("steamclient", "no app id: SteamAppId and SteamGameId are unset");
+    }
+}
+
+Client::~Client() {
+    connection_.stop();
+}
+
+Interface* Client::interface(std::string_view version) {
+    std::lock_guard lock(mutex_);
+    auto found = instances_.find(version);
+    if (found != instances_.end()) {
+        return &found->second->object;
+    }
+    for (const InterfaceSpec* spec : known_interfaces()) {
+        if (spec->version != version) {
+            continue;
+        }
+        auto instance = std::make_unique<Instance>();
+        instance->vtable = build_vtable(*spec, served_methods(spec->family));
+        instance->object.vtable = instance->vtable.data();
+        instance->object.client = this;
+        instance->object.spec = spec;
+        Interface* object = &instance->object;
+        instances_.emplace(std::string(version), std::move(instance));
+        lucent::info("steamclient", "interface {}", version);
+        return object;
+    }
+    lucent::error("steamclient", "unknown interface version {}", version);
+    return nullptr;
+}
+
+HSteamPipe Client::create_pipe() {
+    std::lock_guard lock(mutex_);
+    HSteamPipe pipe = next_pipe_++;
+    pipes_.insert(pipe);
+    return pipe;
+}
+
+bool Client::release_pipe(HSteamPipe pipe) {
+    std::lock_guard lock(mutex_);
+    return pipes_.erase(pipe) > 0;
+}
+
+HSteamUser Client::connect_global_user(HSteamPipe pipe) {
+    std::lock_guard lock(mutex_);
+    if (!pipes_.contains(pipe)) {
+        return 0;
+    }
+    user_connected_ = true;
+    return kGlobalUser;
+}
+
+void Client::release_user(HSteamPipe /*pipe*/, HSteamUser user) {
+    std::lock_guard lock(mutex_);
+    if (user == kGlobalUser) {
+        user_connected_ = false;
+    }
+}
+
+namespace {
+
+const char* keep(std::string& held, std::string value) {
+    if (held != value) {
+        held = std::move(value);
+    }
+    return held.c_str();
+}
+
+} // namespace
+
+const char* Client::persona_name() {
+    std::string value = connection_.persona_name();
+    std::lock_guard lock(mutex_);
+    return keep(persona_name_, std::move(value));
+}
+
+const char* Client::ip_country() {
+    std::string value = connection_.ip_country();
+    std::lock_guard lock(mutex_);
+    return keep(ip_country_, std::move(value));
+}
+
+bool Client::shut_down_if_all_pipes_closed() {
+    {
+        std::lock_guard lock(mutex_);
+        if (!pipes_.empty()) {
+            return false;
+        }
+        if (shut_down_) {
+            return true;
+        }
+        shut_down_ = true;
+    }
+    connection_.stop();
+    gaps_.summarize();
+    return true;
+}
+
+} // namespace fumarole::steamclient

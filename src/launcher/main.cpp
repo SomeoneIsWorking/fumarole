@@ -1,0 +1,120 @@
+// fumarole-launch.exe <game.exe> [arguments]: runs a Windows game with fumarole's steamclient.
+//
+// A game's steam_api loads the steamclient named in HKCU\Software\Valve\Steam\ActiveProcess
+// (SteamClientDll, SteamClientDll64) only while the process with the key's `pid` is running. This
+// launcher is that process: it points the key at the steamclient DLLs beside it, starts the game
+// and waits for it.
+#include <windows.h>
+
+#include <shellapi.h>
+
+#include <cstdio>
+#include <string>
+
+namespace fumarole::launcher {
+
+namespace {
+
+constexpr const wchar_t* kActiveProcessKey = L"Software\\Valve\\Steam\\ActiveProcess";
+
+void report(const wchar_t* what) {
+    std::fwprintf(stderr, L"fumarole-launch: %ls (error %lu)\n", what, GetLastError());
+}
+
+std::wstring directory_of(const std::wstring& path) {
+    std::size_t slash = path.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? std::wstring() : path.substr(0, slash);
+}
+
+std::wstring own_directory() {
+    std::wstring path(MAX_PATH, L'\0');
+    DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+    path.resize(length);
+    return directory_of(path);
+}
+
+bool set_string(HKEY key, const wchar_t* name, const std::wstring& value) {
+    std::size_t size = (value.size() + 1) * sizeof(wchar_t);
+    auto bytes = static_cast<DWORD>(size);
+    return RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                          bytes) == ERROR_SUCCESS;
+}
+
+bool set_pid(HKEY key, DWORD pid) {
+    return RegSetValueExW(key, L"pid", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&pid),
+                          sizeof pid) == ERROR_SUCCESS;
+}
+
+// The rest of the command line after the launcher's own name, as Windows quoted it.
+std::wstring arguments_after_launcher() {
+    const wchar_t* line = GetCommandLineW();
+    bool quoted = false;
+    while (*line != L'\0' && (quoted || (*line != L' ' && *line != L'\t'))) {
+        if (*line == L'"') {
+            quoted = !quoted;
+        }
+        ++line;
+    }
+    while (*line == L' ' || *line == L'\t') {
+        ++line;
+    }
+    return line;
+}
+
+int run() {
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (argv == nullptr || argc < 2) {
+        std::fwprintf(stderr, L"usage: fumarole-launch <game.exe> [arguments]\n");
+        return 2;
+    }
+    std::wstring game = argv[1];
+    LocalFree(static_cast<HLOCAL>(static_cast<void*>(argv)));
+
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kActiveProcessKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr,
+                        &key, nullptr) != ERROR_SUCCESS) {
+        report(L"cannot open the ActiveProcess key");
+        return 1;
+    }
+    std::wstring here = own_directory();
+    bool registered = set_string(key, L"SteamClientDll", here + L"\\steamclient.dll") &&
+                      set_string(key, L"SteamClientDll64", here + L"\\steamclient64.dll") &&
+                      set_pid(key, GetCurrentProcessId());
+    if (!registered) {
+        report(L"cannot write the ActiveProcess key");
+        RegCloseKey(key);
+        return 1;
+    }
+
+    std::wstring command = arguments_after_launcher();
+    std::wstring working_directory = directory_of(game);
+    STARTUPINFOW startup{};
+    startup.cb = sizeof startup;
+    PROCESS_INFORMATION process{};
+    if (CreateProcessW(game.c_str(), command.data(), nullptr, nullptr, TRUE, 0, nullptr,
+                       working_directory.empty() ? nullptr : working_directory.c_str(), &startup,
+                       &process) == 0) {
+        report(L"cannot start the game");
+        set_pid(key, 0);
+        RegCloseKey(key);
+        return 1;
+    }
+    WaitForSingleObject(process.hProcess, INFINITE);
+    DWORD exit_code = 0;
+    GetExitCodeProcess(process.hProcess, &exit_code);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    set_pid(key, 0);
+    RegCloseKey(key);
+    return static_cast<int>(exit_code);
+}
+
+} // namespace
+
+} // namespace fumarole::launcher
+
+int WINAPI wWinMain(HINSTANCE /*instance*/, HINSTANCE /*previous*/, PWSTR /*command_line*/,
+                    int /*show*/) {
+    return fumarole::launcher::run();
+}
