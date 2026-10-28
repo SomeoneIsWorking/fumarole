@@ -7,6 +7,7 @@ add_library(fumarole_core STATIC
     account/token_store.cpp
     account/qr_image.cpp
     account/qr_sign_in.cpp
+    account/steam_login.cpp
     account/session.cpp
     account/licences.cpp
     account/tickets.cpp
@@ -14,7 +15,7 @@ add_library(fumarole_core STATIC
 target_include_directories(fumarole_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(fumarole_core
     PUBLIC fumarole_steam_protobufs lucent::lucent
-    PRIVATE CURL::libcurl ZLIB::ZLIB PNG::PNG PkgConfig::QRENCODE)
+    PRIVATE CURL::libcurl ZLIB::ZLIB PNG::PNG PkgConfig::QRENCODE OpenSSL::Crypto)
 target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 
 add_executable(fumarole cli/main.cpp)

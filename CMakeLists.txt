@@ -13,13 +13,14 @@ find_package(PkgConfig REQUIRED)
 find_package(CURL QUIET)
 find_package(ZLIB QUIET)
 find_package(PNG QUIET)
+find_package(OpenSSL QUIET)
 pkg_check_modules(QRENCODE QUIET IMPORTED_TARGET libqrencode)
-if(NOT CURL_FOUND OR NOT ZLIB_FOUND OR NOT PNG_FOUND OR NOT QRENCODE_FOUND)
+if(NOT CURL_FOUND OR NOT ZLIB_FOUND OR NOT PNG_FOUND OR NOT QRENCODE_FOUND OR NOT OpenSSL_FOUND)
     message(FATAL_ERROR
-        "fumarole needs libcurl, zlib, libpng and libqrencode development files. Install them with "
-        "`sudo dnf install libcurl-devel zlib-ng-compat-devel libpng-devel qrencode-devel` (Fedora) "
-        "or `sudo apt install libcurl4-openssl-dev zlib1g-dev libpng-dev libqrencode-dev` "
-        "(Debian/Ubuntu)")
+        "fumarole needs libcurl, zlib, libpng, libqrencode and OpenSSL development files. Install "
+        "them with `sudo dnf install libcurl-devel zlib-ng-compat-devel libpng-devel qrencode-devel "
+        "openssl-devel` (Fedora) or `sudo apt install libcurl4-openssl-dev zlib1g-dev libpng-dev "
+        "libqrencode-dev libssl-dev` (Debian/Ubuntu)")
 endif()
 
 find_package(absl CONFIG REQUIRED)

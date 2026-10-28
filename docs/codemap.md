@@ -11,6 +11,7 @@
 | `src/account/token_store.*` | Stored account name, steam id and refresh token (0600 file). |
 | `src/account/qr_image.*` | QR code PNG writer. |
 | `src/account/qr_sign_in.*` | IAuthentication QR sign-in flow. See `docs/account.md`. |
+| `src/account/steam_login.*` | Reuses the desktop Steam client's saved login (loginusers.vdf most-recent account, local.vdf ConnectCache token). See `docs/account.md`. |
 | `src/account/session.*` | Refresh-token logon, licence list and game connect tokens. |
 | `src/account/licences.*` | Licences to owned app ids (PICS package info); app names (PICS app info). |
 | `src/account/tickets.*` | App ownership and encrypted app ticket requests and their validity checks. |

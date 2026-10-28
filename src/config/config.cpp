@@ -42,6 +42,13 @@ Config Config::from_environment() {
     if (!config.app_id_) {
         config.app_id_ = parse_app_id(lucent::config::text("SteamGameId"));
     }
+
+    const std::filesystem::path home_path(home);
+    config.steam_roots_ = {
+        home_path / ".local" / "share" / "Steam",
+        home_path / ".steam" / "steam",
+        home_path / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam",
+    };
     return config;
 }
 

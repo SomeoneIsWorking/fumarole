@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <vector>
 
 namespace fumarole {
 
@@ -21,11 +22,16 @@ class Config {
     std::optional<std::uint32_t> app_id() const {
         return app_id_;
     }
+    // Candidate desktop Steam client roots on this machine, most preferred first.
+    const std::vector<std::filesystem::path>& steam_roots() const {
+        return steam_roots_;
+    }
 
   private:
     std::filesystem::path config_dir_;
     std::filesystem::path scratch_dir_;
     std::optional<std::uint32_t> app_id_;
+    std::vector<std::filesystem::path> steam_roots_;
 };
 
 } // namespace fumarole

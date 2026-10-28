@@ -11,13 +11,17 @@ Status: first proof. See `docs/project-state.md`.
 ## Build
 
 `./run.sh` provisions the pinned dependencies (abseil, protobuf) into a shared prefix, then
-configures and builds with Clang and Ninja into `build/agent`. It needs libcurl, zlib, libpng and
-libqrencode development files.
+configures and builds with Clang and Ninja into `build/agent`. It needs libcurl, zlib, libpng,
+libqrencode and OpenSSL development files.
 
 ## Use
 
-    fumarole auth            # QR sign-in with the Steam mobile app; QR PNG in scratch/auth/qr.png
-    fumarole list            # owned games: app id and name
-    fumarole ticket <appid>  # request ownership and encrypted app tickets; logs size and validity
+    fumarole auth               # QR sign-in with the Steam mobile app; QR PNG in scratch/auth/qr.png
+    fumarole auth --from-steam  # reuse the desktop Steam client's saved login on this machine
+    fumarole list               # owned games: app id and name
+    fumarole ticket <appid>     # request ownership and encrypted app tickets; logs size and validity
 
-The refresh token lives in `$XDG_CONFIG_HOME/fumarole/account` (mode 0600) and is never printed.
+`auth --from-steam` reads the desktop client's own saved login (the most-recent account in
+`loginusers.vdf` and its `local.vdf` ConnectCache refresh token); it is read-only and never starts,
+changes or signs out that client. The refresh token lives in `$XDG_CONFIG_HOME/fumarole/account`
+(mode 0600) and is never printed.

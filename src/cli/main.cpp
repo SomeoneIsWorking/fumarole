@@ -1,6 +1,7 @@
 #include "account/licences.h"
 #include "account/qr_sign_in.h"
 #include "account/session.h"
+#include "account/steam_login.h"
 #include "account/tickets.h"
 #include "account/token_store.h"
 #include "cm/client.h"
@@ -26,10 +27,20 @@ account::StoredAccount stored_or_throw(const account::TokenStore& store) {
     return *account;
 }
 
-int auth(const Config& config) {
-    account::TokenStore store(config.config_dir());
+account::StoredAccount sign_in_from_steam(const Config& config) {
+    account::SteamLogin sign_in(config.steam_roots());
+    return sign_in.run();
+}
+
+account::StoredAccount sign_in_by_qr(const Config& config) {
     account::QrSignIn sign_in(config.scratch_dir() / "auth" / "qr.png");
-    account::StoredAccount signed_in = sign_in.run(std::chrono::minutes(90));
+    return sign_in.run(std::chrono::minutes(90));
+}
+
+int auth(const Config& config, bool from_steam) {
+    account::TokenStore store(config.config_dir());
+    account::StoredAccount signed_in =
+        from_steam ? sign_in_from_steam(config) : sign_in_by_qr(config);
     {
         cm::Client client;
         account::Session session(client, signed_in);
@@ -89,7 +100,7 @@ int ticket(const Config& config, std::uint32_t app_id) {
 }
 
 int usage() {
-    std::fprintf(stderr, "usage: fumarole auth | list | ticket <appid>\n");
+    std::fprintf(stderr, "usage: fumarole auth [--from-steam] | list | ticket <appid>\n");
     return 2;
 }
 
@@ -100,7 +111,11 @@ int run(int argc, char** argv) {
     Config config = Config::from_environment();
     std::string command = argv[1];
     if (command == "auth") {
-        return auth(config);
+        bool from_steam = argc == 3 && std::string_view(argv[2]) == "--from-steam";
+        if (argc == 3 && !from_steam) {
+            return usage();
+        }
+        return auth(config, from_steam);
     }
     if (command == "list") {
         return list(config);
