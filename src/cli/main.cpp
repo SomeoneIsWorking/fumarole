@@ -157,7 +157,15 @@ struct CloudArguments {
 int cloud_files(const Config& config, const CloudArguments& arguments) {
     account::TokenStore tokens(config.config_dir());
     cm::Client client;
-    account::Session session(client, stored_or_throw(tokens));
+    // After the game, continue the client instance that signalled its launch.
+    std::uint64_t instance =
+        arguments.exited
+            ? cloud::LaunchRecord(
+                  userdata::AppUserData(config.data_dir(), arguments.app_id).launch_record())
+                  .load()
+                  .value_or(0)
+            : 0;
+    account::Session session(client, stored_or_throw(tokens), instance);
     if (arguments.backup) {
         cloud::CloudService service(session);
         cloud::back_up(service, arguments.app_id, *arguments.backup);

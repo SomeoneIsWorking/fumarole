@@ -17,7 +17,8 @@ constexpr auto kLogonTimeout = std::chrono::seconds(30);
 
 } // namespace
 
-Session::Session(cm::Client& client, const StoredAccount& account) : client_(client) {
+Session::Session(cm::Client& client, const StoredAccount& account, std::uint64_t client_instance_id)
+    : client_(client) {
     client_.on(cm::EMsg::ClientGameConnectTokens, [this](const cm::Packet& packet) {
         auto message = packet.parse<CMsgClientGameConnectTokens>();
         std::lock_guard lock(mutex_);
@@ -56,6 +57,9 @@ Session::Session(cm::Client& client, const StoredAccount& account) : client_(cli
     logon.set_deprecated_obfustucated_private_ip(kLoopbackV4 ^ kPrivateIpMask);
     logon.set_account_name(account.account_name);
     logon.set_access_token(account.refresh_token);
+    if (client_instance_id != 0) {
+        logon.set_client_instance_id(client_instance_id);
+    }
 
     CMsgProtoBufHeader header;
     header.set_steamid(account.steam_id != 0 ? account.steam_id : kDesktopInstanceSteamId);
@@ -75,6 +79,10 @@ Session::Session(cm::Client& client, const StoredAccount& account) : client_(cli
     cell_id_ = body.cell_id();
     server_time_at_logon_ = body.rtime32_server_time();
     client_instance_id_ = body.client_instance_id();
+    if (client_instance_id != 0) {
+        lucent::info("session", "client instance {} asked for, Steam gave {}", client_instance_id,
+                     client_instance_id_);
+    }
     if (body.has_public_ip() && body.public_ip().has_v4()) {
         public_ip_ = body.public_ip().v4();
     }

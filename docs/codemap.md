@@ -24,13 +24,14 @@
 | `src/crypto/sha1.*` | SHA-1 of bytes and files, and lower-case hex of digests. |
 | `src/account/dlc.*` | An app's DLC from PICS `extended/listofdlc`: names, release state, ownership. |
 | `src/stats/user_stats.*` | The account's stats and achievements for an app: schema, values, store. See `docs/stats.md`. |
-| `src/userdata/app_user_data.h` | Per-app user data layout under the data dir: `local`, `remote` (ISteamRemoteStorage files), `cloud.vdf`, `backups`. |
+| `src/userdata/app_user_data.h` | Per-app user data layout under the data dir: `local`, `remote` (ISteamRemoteStorage files), `cloud.vdf`, `backups`, `launch.vdf`. |
 | `src/cloud/cloud_service.*` | Steam Cloud calls: changelist, download, upload batch, launch/exit signals, conflict resolution. See `docs/cloud.md`. |
 | `src/cloud/cloud_sync.*` | Two-way sync by Steam's change-number rule with the sync record; conflicts and `Keep`. |
 | `src/cloud/cloud_backup.*` | Dated backups of cloud and local copies before they are replaced or deleted; whole-cloud backup. |
 | `src/cloud/cloud_paths.*` | Cloud path to local file (store or Auto-Cloud root folder) and the local files that belong to the cloud. |
 | `src/cloud/save_locations.*` | App info `ufs/savefiles` Auto-Cloud rules; ERemoteStoragePlatform bits. |
 | `src/cloud/cloud_file_io.*` | Cloud file writes with the cloud timestamp; file mtime as Unix seconds. |
+| `src/cloud/launch_record.*` | The client instance that signalled a launch, kept for the exit sync. |
 | `src/cloud/local_store.*` | The ISteamRemoteStorage files of the local store, local writes only. |
 | `src/fs/atomic_file.*` | Whole-file replace through a synced temp file and rename (POSIX and Windows). |
 | `src/content/platform.*` | `Platform` (oslist, osarch, language), the host OS, and whether an app info entry's `config` targets a platform. |

@@ -27,7 +27,8 @@ inline constexpr int kOsTypeLinuxUnknown = -203;
 // A logged-on CM session for the stored account (refresh-token logon).
 class Session {
   public:
-    Session(cm::Client& client, const StoredAccount& account);
+    // `client_instance_id` asks to continue an earlier logon's client instance (0: a new one).
+    Session(cm::Client& client, const StoredAccount& account, std::uint64_t client_instance_id = 0);
     ~Session();
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;

@@ -91,6 +91,7 @@ add_library(fumarole_core STATIC
     cloud/cloud_service.cpp
     cloud/cloud_backup.cpp
     cloud/cloud_sync.cpp
+    cloud/launch_record.cpp
     account/qr_image.cpp
     account/qr_sign_in.cpp
     account/steam_login.cpp

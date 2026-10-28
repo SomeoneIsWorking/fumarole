@@ -47,13 +47,15 @@ AppCloud::AppCloud(const Config& config, account::Session& session, std::uint32_
 
 AppCloud::AppCloud(const Config& config, account::Session& session, std::uint32_t app_id,
                    const kv::Node& app_info, const std::optional<content::InstallRecord>& record)
-    : app_id_(app_id), build_id_(build_of(record)), service_(session),
-      sync_(service_, app_id, userdata::AppUserData(config.data_dir(), app_id),
-            paths_for(config, app_id, session.steam_id(), app_info, record)) {
+    : session_(session), app_id_(app_id), build_id_(build_of(record)),
+      launch_record_(userdata::AppUserData(config.data_dir(), app_id).launch_record()),
+      service_(session), sync_(service_, app_id, userdata::AppUserData(config.data_dir(), app_id),
+                               paths_for(config, app_id, session.steam_id(), app_info, record)) {
 }
 
 std::vector<cloud::PendingOperation> AppCloud::signal_launch_intent() {
     std::vector<cloud::PendingOperation> pending = service_.signal_launch_intent(app_id_);
+    launch_record_.save(session_.client_instance_id());
     lucent::info("cloud", "app {}: launch intent sent, {} pending operations elsewhere", app_id_,
                  pending.size());
     for (const cloud::PendingOperation& operation : pending) {
@@ -69,6 +71,7 @@ cloud::SyncReport AppCloud::sync(const CloudRequest& request) {
 
 void AppCloud::signal_exit_sync_done(const cloud::SyncReport& report) {
     service_.signal_exit_sync_done(app_id_, report.uploads_completed, report.uploads_required);
+    launch_record_.clear();
     lucent::info("cloud", "app {}: exit sync done sent (uploads required {}, completed {})",
                  app_id_, report.uploads_required, report.uploads_completed);
 }

@@ -2,6 +2,7 @@
 
 #include "account/session.h"
 #include "cloud/cloud_sync.h"
+#include "cloud/launch_record.h"
 #include "config/config.h"
 #include "content/install_store.h"
 #include "kv/key_values.h"
@@ -25,18 +26,21 @@ class AppCloud {
     AppCloud(const Config& config, account::Session& session, std::uint32_t app_id,
              const kv::Node& app_info);
 
-    // Other machines' pending work on the app, logged.
+    // Other machines' pending work on the app, logged; remembers this client instance for the
+    // exit sync.
     std::vector<cloud::PendingOperation> signal_launch_intent();
     cloud::SyncReport sync(const CloudRequest& request);
-    // After the game exited: the post-exit sync is done.
+    // After the game exited: the post-exit sync is done; forgets the launch's client instance.
     void signal_exit_sync_done(const cloud::SyncReport& report);
 
   private:
     AppCloud(const Config& config, account::Session& session, std::uint32_t app_id,
              const kv::Node& app_info, const std::optional<content::InstallRecord>& record);
 
+    account::Session& session_;
     std::uint32_t app_id_;
     std::uint64_t build_id_ = 0;
+    cloud::LaunchRecord launch_record_;
     cloud::CloudService service_;
     cloud::CloudSync sync_;
 };
