@@ -17,7 +17,8 @@ Owns the connection to a Steam connection manager (CM).
 - After logon the header carries the session's steam id and session id; the reader sends
   `ClientHeartBeat` on the interval from the logon response.
 - On a transport error the connection closes, every waiting job and expectation fails, and later
-  sends throw.
+  sends throw. It is logged as `connection lost` unless the session sent its last message with
+  `send_last` (the `ClientLogOff`), after which the server's close is expected (debug line only).
 
 Check it: `fumarole auth` logs `[cm] connected to <server>` and writes the QR within a second.
 Debug channel `cm` (`LUCENT_DEBUG=cm`) logs unhandled EMsgs.
