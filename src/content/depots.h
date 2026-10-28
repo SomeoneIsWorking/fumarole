@@ -1,6 +1,7 @@
 #pragma once
 
 #include "account/licences.h"
+#include "content/platform.h"
 #include "kv/key_values.h"
 
 #include <cstdint>
@@ -8,16 +9,6 @@
 #include <vector>
 
 namespace fumarole::content {
-
-// Which build of an app to install: Steam's oslist, osarch and language values.
-struct Platform {
-    std::string os;
-    std::string arch = "64";
-    std::string language = account::kClientLanguage;
-};
-
-// The host OS in Steam's oslist spelling.
-std::string host_os();
 
 struct DepotChoice {
     std::uint32_t depot_id = 0;

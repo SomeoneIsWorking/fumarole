@@ -65,6 +65,7 @@ add_library(fumarole_core STATIC
     account/steam_login.cpp
     content/manifest.cpp
     content/chunk.cpp
+    content/platform.cpp
     content/depots.cpp
     content/content_service.cpp
     content/cdn.cpp

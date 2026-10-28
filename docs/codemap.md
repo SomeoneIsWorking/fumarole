@@ -21,6 +21,7 @@
 | `src/account/tickets.*` | App ownership and encrypted app ticket requests, the ownership ticket layout and validity checks. |
 | `src/account/auth_tickets.*` | Auth session tickets: game connect token + session header + ownership ticket, registered by `ClientAuthList`. |
 | `src/fs/atomic_file.*` | Whole-file replace through a synced temp file and rename (POSIX and Windows). |
+| `src/content/platform.*` | `Platform` (oslist, osarch, language), the host OS, and whether an app info entry's `config` targets a platform. |
 | `src/content/depots.*` | Depot choice from PICS app info for an OS/arch/language and the account's licences. See `docs/content.md`. |
 | `src/content/content_service.*` | CM side of downloads: depot keys, manifest request codes, content server list. |
 | `src/content/cdn.*` | Content server pool and per-thread HTTP fetch of manifests and chunks with failover. |

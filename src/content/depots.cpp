@@ -13,28 +13,8 @@ template <class Number> bool parse_number(std::string_view text, Number& value) 
     return !text.empty() && ec == std::errc() && ptr == text.data() + text.size();
 }
 
-bool list_contains(std::string_view list, std::string_view wanted) {
-    size_t start = 0;
-    while (start <= list.size()) {
-        size_t end = list.find(',', start);
-        if (end == std::string_view::npos) {
-            end = list.size();
-        }
-        if (list.substr(start, end - start) == wanted) {
-            return true;
-        }
-        start = end + 1;
-    }
-    return false;
-}
-
 bool matches(const kv::Node& depot, const Platform& platform) {
-    std::string_view oslist = depot.text("config/oslist");
-    if (!oslist.empty() && !list_contains(oslist, platform.os)) {
-        return false;
-    }
-    std::string_view arch = depot.text("config/osarch");
-    if (!arch.empty() && arch != platform.arch) {
+    if (!targets(depot, platform)) {
         return false;
     }
     std::string_view language = depot.text("config/language");
@@ -45,16 +25,6 @@ bool matches(const kv::Node& depot, const Platform& platform) {
 }
 
 } // namespace
-
-std::string host_os() {
-#if defined(__APPLE__)
-    return "macos";
-#elif defined(_WIN32)
-    return "windows";
-#else
-    return "linux";
-#endif
-}
 
 std::vector<DepotChoice> select_depots(const kv::Node& app_info, const Platform& platform,
                                        const account::Licences& licences) {
