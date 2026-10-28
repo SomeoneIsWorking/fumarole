@@ -18,6 +18,12 @@ namespace fumarole::account {
 // language questions.
 inline constexpr const char* kClientLanguage = "english";
 
+// The machine name Steam shows for this client (logon, cloud uploads and launches).
+inline constexpr const char* kMachineName = "fumarole";
+
+// EOSType of a Linux client, the OS fumarole reports.
+inline constexpr int kOsTypeLinuxUnknown = -203;
+
 // A logged-on CM session for the stored account (refresh-token logon).
 class Session {
   public:
@@ -42,6 +48,10 @@ class Session {
     std::uint32_t server_time_at_logon() const {
         return server_time_at_logon_;
     }
+    // The id Steam gave this client instance at logon; cloud calls name the client by it.
+    std::uint64_t client_instance_id() const {
+        return client_instance_id_;
+    }
     // The account's public IPv4 address as the CM saw it, host order; 0 if not IPv4.
     std::uint32_t public_ip() const {
         return public_ip_;
@@ -59,6 +69,7 @@ class Session {
     std::uint32_t cell_id_ = 0;
     std::uint32_t server_time_at_logon_ = 0;
     std::uint32_t public_ip_ = 0;
+    std::uint64_t client_instance_id_ = 0;
     std::future<cm::Packet> licence_packet_;
     CMsgClientLicenseList licences_;
     bool licences_ready_ = false;

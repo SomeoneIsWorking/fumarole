@@ -1,6 +1,7 @@
 #include "account/qr_sign_in.h"
 
 #include "account/qr_image.h"
+#include "account/session.h"
 
 #include <steammessages_auth.steamclient.pb.h>
 
@@ -13,7 +14,6 @@ namespace fumarole::account {
 
 namespace {
 
-constexpr int kOsTypeLinuxUnknown = -203;
 constexpr auto kCallTimeout = std::chrono::seconds(20);
 
 CAuthentication_BeginAuthSessionViaQR_Response begin(cm::Client& client) {

@@ -87,6 +87,8 @@ class Client {
     // Unified service method ("Authentication.PollAuthSessionStatus#1").
     Packet call_service(std::string_view method, const google::protobuf::MessageLite& request,
                         bool authenticated, std::chrono::milliseconds timeout);
+    // Unified service notification: no job, no response.
+    void notify_service(std::string_view method, const google::protobuf::MessageLite& request);
 
     void set_session(std::uint64_t steam_id, std::int32_t session_id);
     void start_heartbeat(std::chrono::seconds interval);

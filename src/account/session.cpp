@@ -10,7 +10,6 @@ namespace fumarole::account {
 
 namespace {
 
-constexpr std::uint32_t kOsTypeLinuxUnknown = static_cast<std::uint32_t>(-203);
 constexpr std::uint32_t kPrivateIpMask = 0xBAADF00DU;
 constexpr std::uint32_t kLoopbackV4 = 0x7F000001U;
 constexpr std::uint64_t kDesktopInstanceSteamId = 0x0110000100000000ULL;
@@ -45,13 +44,13 @@ Session::Session(cm::Client& client, const StoredAccount& account) : client_(cli
 
     CMsgClientLogon logon;
     logon.set_protocol_version(cm::kProtocolVersion);
-    logon.set_client_os_type(kOsTypeLinuxUnknown);
+    logon.set_client_os_type(static_cast<std::uint32_t>(kOsTypeLinuxUnknown));
     logon.set_client_language(kClientLanguage);
     logon.set_cell_id(0);
     logon.set_client_package_version(1771);
     logon.set_supports_rate_limit_response(true);
     logon.set_should_remember_password(true);
-    logon.set_machine_name("fumarole");
+    logon.set_machine_name(kMachineName);
     logon.set_chat_mode(2);
     logon.mutable_obfuscated_private_ip()->set_v4(kLoopbackV4 ^ kPrivateIpMask);
     logon.set_deprecated_obfustucated_private_ip(kLoopbackV4 ^ kPrivateIpMask);
@@ -75,6 +74,7 @@ Session::Session(cm::Client& client, const StoredAccount& account) : client_(cli
     steam_id_ = packet.header.steamid();
     cell_id_ = body.cell_id();
     server_time_at_logon_ = body.rtime32_server_time();
+    client_instance_id_ = body.client_instance_id();
     if (body.has_public_ip() && body.public_ip().has_v4()) {
         public_ip_ = body.public_ip().v4();
     }

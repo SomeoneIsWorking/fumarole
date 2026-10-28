@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -26,6 +27,10 @@ class HttpClient {
     // Throws on a transport failure; any HTTP status is returned.
     HttpResponse get(const std::string& url, std::chrono::seconds timeout,
                      const HttpHeaders& headers = {});
+    // Any method with `body` sent as is; headers go out exactly as given, curl adds none of its own
+    // content type or `Expect`.
+    HttpResponse send(const std::string& method, const std::string& url, const std::string& body,
+                      std::chrono::seconds timeout, const HttpHeaders& headers);
 
   private:
     void* curl_ = nullptr;

@@ -207,6 +207,12 @@ Packet Client::call_service(std::string_view method, const google::protobuf::Mes
     return job->next(timeout);
 }
 
+void Client::notify_service(std::string_view method, const google::protobuf::MessageLite& request) {
+    CMsgProtoBufHeader header = session_header();
+    header.set_target_job_name(std::string(method));
+    send_frame(EMsg::ServiceMethodCallFromClient, header, request);
+}
+
 void Client::set_session(std::uint64_t steam_id, std::int32_t session_id) {
     std::lock_guard lock(mutex_);
     steam_id_ = steam_id;
