@@ -11,6 +11,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 @dataclass(frozen=True)
 class Dependency:
@@ -21,7 +23,35 @@ class Dependency:
     cmake_args: tuple[str, ...]
     # Directory of the top-level CMakeLists.txt inside the release tarball.
     source_subdir: str = "."
+    # Extra arguments when building for Windows.
+    windows_args: tuple[str, ...] = ()
 
+
+@dataclass(frozen=True)
+class Toolchain:
+    """A compiler and target: the host (clang) or Windows through clang-cl and xwin."""
+
+    # Windows architecture ("x86", "x86_64"), or None for the host.
+    windows_arch: str | None = None
+
+    def tag(self) -> str:
+        if self.windows_arch is None:
+            return f"clang{_clang_major('clang++')}"
+        return f"clang-cl{_clang_major('clang-cl')}-{self.windows_arch}"
+
+    def cmake_args(self) -> list[str]:
+        if self.windows_arch is None:
+            return ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
+        toolchain = ROOT / "cmake" / "toolchains" / "windows-clang-cl.cmake"
+        return [
+            f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
+            f"-DFUMAROLE_WINDOWS_ARCH={self.windows_arch}",
+        ]
+
+
+HOST = Toolchain()
+WINDOWS_X86 = Toolchain("x86")
+WINDOWS_X64 = Toolchain("x86_64")
 
 ABSEIL = Dependency(
     name="abseil-cpp",
@@ -29,6 +59,7 @@ ABSEIL = Dependency(
     url="https://github.com/abseil/abseil-cpp/releases/download/20260107.1/abseil-cpp-20260107.1.tar.gz",
     sha256="4314e2a7cbac89cac25a2f2322870f343d81579756ceff7f431803c2c9090195",
     cmake_args=("-DABSL_BUILD_TESTING=OFF", "-DABSL_PROPAGATE_CXX_STD=ON"),
+    windows_args=("-DABSL_MSVC_STATIC_RUNTIME=ON",),
 )
 
 PROTOBUF = Dependency(
@@ -45,6 +76,8 @@ PROTOBUF = Dependency(
         "-Dprotobuf_ABSL_PROVIDER=package",
         "-Dprotobuf_WITH_ZLIB=OFF",
     ),
+    # The host build's protoc generates the code; the runtime is all Windows needs.
+    windows_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF", "-Dprotobuf_MSVC_STATIC_RUNTIME=ON"),
 )
 
 XZ = Dependency(
@@ -81,22 +114,58 @@ ZSTD = Dependency(
     source_subdir="build/cmake",
 )
 
-ALL = (ABSEIL, PROTOBUF, XZ, ZSTD)
+ZLIB = Dependency(
+    name="zlib",
+    version="1.3.2",
+    url="https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
+    sha256="bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
+    cmake_args=("-DZLIB_BUILD_TESTING=OFF", "-DZLIB_BUILD_SHARED=OFF", "-DZLIB_BUILD_STATIC=ON"),
+)
+
+CURL = Dependency(
+    name="curl",
+    version="8.22.0",
+    url="https://github.com/curl/curl/releases/download/curl-8_22_0/curl-8.22.0.tar.gz",
+    sha256="d54dd598bf05927a726deb38df31c6a255ba83ff1de57c5d1464dac3ed8f44a1",
+    cmake_args=(
+        "-DBUILD_CURL_EXE=OFF",
+        "-DBUILD_STATIC_LIBS=ON",
+        "-DBUILD_TESTING=OFF",
+        "-DBUILD_EXAMPLES=OFF",
+        "-DBUILD_LIBCURL_DOCS=OFF",
+        "-DBUILD_MISC_DOCS=OFF",
+        "-DENABLE_CURL_MANUAL=OFF",
+        "-DENABLE_WEBSOCKETS=ON",
+        "-DCURL_USE_SCHANNEL=ON",
+        "-DCURL_USE_LIBPSL=OFF",
+        "-DCURL_USE_LIBSSH2=OFF",
+        "-DUSE_LIBIDN2=OFF",
+        "-DUSE_NGHTTP2=OFF",
+        "-DCURL_BROTLI=OFF",
+        "-DCURL_ZSTD=OFF",
+        "-DCURL_ZLIB=OFF",
+        "-DCURL_STATIC_CRT=ON",
+    ),
+)
+
+# What each toolchain needs: the host build links the system's curl, zlib and OpenSSL; the
+# Windows steamclient carries its own.
+HOST_DEPS = (ABSEIL, PROTOBUF, XZ, ZSTD)
+WINDOWS_DEPS = (ZLIB, ABSEIL, PROTOBUF, CURL)
 
 
-def toolchain_tag() -> str:
-    out = subprocess.run(["clang++", "--version"], check=True, capture_output=True, text=True)
-    major = out.stdout.split("version", 1)[1].split()[0].split(".")[0]
-    return f"clang{major}"
+def _clang_major(compiler: str) -> str:
+    out = subprocess.run([compiler, "--version"], check=True, capture_output=True, text=True)
+    return out.stdout.split("version", 1)[1].split()[0].split(".")[0]
 
 
-def prefix_root() -> Path:
+def prefix_root(toolchain: Toolchain) -> Path:
     base = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
-    return Path(base) / "fumarole-deps" / toolchain_tag()
+    return Path(base) / "fumarole-deps" / toolchain.tag()
 
 
-def prefix_of(dep: Dependency) -> Path:
-    return prefix_root() / f"{dep.name}-{dep.version}"
+def prefix_of(dep: Dependency, toolchain: Toolchain) -> Path:
+    return prefix_root(toolchain) / f"{dep.name}-{dep.version}"
 
 
 def _download(dep: Dependency, into: Path) -> Path:
@@ -124,22 +193,23 @@ def _extract(archive: Path, into: Path) -> Path:
     return top
 
 
-def build(dep: Dependency, work: Path) -> Path:
-    prefix = prefix_of(dep)
+def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], work: Path) -> Path:
+    prefix = prefix_of(dep, toolchain)
     stamp = prefix / ".fumarole-built"
     if stamp.exists():
         return prefix
     archive = _download(dep, work / "downloads")
-    source = _extract(archive, work / "src" / dep.name)
-    build_dir = work / "build" / dep.name
+    source = _extract(archive, work / "src" / toolchain.tag() / dep.name)
+    build_dir = work / "build" / toolchain.tag() / dep.name
     if build_dir.exists():
         shutil.rmtree(build_dir)
-    prefix_path = ";".join(str(prefix_of(d)) for d in ALL if d != dep)
+    prefix_path = ";".join(str(prefix_of(d, toolchain)) for d in deps if d != dep)
+    extra = dep.windows_args if toolchain.windows_arch else ()
     subprocess.run(
         [
             "cmake", "-S", str(source / dep.source_subdir), "-B", str(build_dir), "-G", "Ninja",
             "-DCMAKE_BUILD_TYPE=Release",
-            "-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++",
+            *toolchain.cmake_args(),
             "-DCMAKE_CXX_STANDARD=20",
             "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
             "-DCMAKE_CXX_VISIBILITY_PRESET=hidden",
@@ -148,6 +218,7 @@ def build(dep: Dependency, work: Path) -> Path:
             f"-DCMAKE_PREFIX_PATH={prefix_path}",
             f"-DCMAKE_INSTALL_PREFIX={prefix}",
             *dep.cmake_args,
+            *extra,
         ],
         check=True,
     )
@@ -159,5 +230,6 @@ def build(dep: Dependency, work: Path) -> Path:
     return prefix
 
 
-def provision(work: Path) -> list[Path]:
-    return [build(dep, work) for dep in ALL]
+def provision(toolchain: Toolchain, work: Path) -> list[Path]:
+    deps = WINDOWS_DEPS if toolchain.windows_arch else HOST_DEPS
+    return [build(dep, toolchain, deps, work) for dep in deps]

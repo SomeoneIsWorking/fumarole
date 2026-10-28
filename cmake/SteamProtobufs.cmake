@@ -18,6 +18,14 @@ set(_proto_dir "${CMAKE_BINARY_DIR}/steam-protobufs/${FUMAROLE_PROTOBUFS_COMMIT}
 set(_gen_dir "${CMAKE_BINARY_DIR}/steam-protobufs-gen")
 file(MAKE_DIRECTORY "${_gen_dir}")
 
+if(TARGET protobuf::protoc)
+    set(_protoc protobuf::protoc)
+elseif(FUMAROLE_PROTOC)
+    set(_protoc "${FUMAROLE_PROTOC}")
+else()
+    message(FATAL_ERROR "No protoc: set FUMAROLE_PROTOC to the host build's protoc")
+endif()
+
 set(_sources "")
 foreach(_entry IN LISTS FUMAROLE_PROTOBUFS_FILES)
     string(REPLACE "|" ";" _parts "${_entry}")
@@ -41,11 +49,11 @@ foreach(_entry IN LISTS FUMAROLE_PROTOBUFS_FILES)
     set(_h "${_gen_dir}/${_stem}.pb.h")
     add_custom_command(
         OUTPUT "${_cc}" "${_h}"
-        COMMAND protobuf::protoc
+        COMMAND ${_protoc}
             "--proto_path=${_proto_dir}"
             "--cpp_out=${_gen_dir}"
             "${_local}"
-        DEPENDS "${_local}" protobuf::protoc
+        DEPENDS "${_local}" ${_protoc}
         COMMENT "protoc ${_file}"
         VERBATIM)
     list(APPEND _sources "${_cc}")
@@ -54,4 +62,8 @@ endforeach()
 add_library(fumarole_steam_protobufs STATIC ${_sources})
 target_include_directories(fumarole_steam_protobufs SYSTEM PUBLIC "${_gen_dir}")
 target_link_libraries(fumarole_steam_protobufs PUBLIC protobuf::libprotobuf)
-target_compile_options(fumarole_steam_protobufs PRIVATE -w)
+if(MSVC)
+    target_compile_options(fumarole_steam_protobufs PRIVATE /w)
+else()
+    target_compile_options(fumarole_steam_protobufs PRIVATE -w)
+endif()

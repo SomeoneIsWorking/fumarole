@@ -1,4 +1,8 @@
-"""Fresh-clone setup: provision pinned dependencies, then configure and build fumarole."""
+"""Fresh-clone setup: provision pinned dependencies, then configure and build fumarole.
+
+Builds the host CLI into build/agent and the Windows steamclient (x86 and x64, with
+fumarole-launch.exe) into build/windows-x86 and build/windows-x64.
+"""
 
 from __future__ import annotations
 
@@ -11,19 +15,26 @@ from tools.fumarole_tools import deps
 ROOT = Path(__file__).resolve().parent
 
 
-def main() -> int:
-    prefixes = deps.provision(ROOT / "build" / "deps")
-    build_dir = ROOT / "build" / "agent"
+def configure_and_build(build_dir: Path, toolchain: deps.Toolchain, extra: list[str]) -> None:
+    prefixes = deps.provision(toolchain, ROOT / "build" / "deps")
     subprocess.run(
         [
             "cmake", "-S", str(ROOT), "-B", str(build_dir), "-G", "Ninja",
             "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
-            "-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++",
+            *toolchain.cmake_args(),
             "-DCMAKE_PREFIX_PATH=" + ";".join(str(p) for p in prefixes),
+            *extra,
         ],
         check=True,
     )
     subprocess.run(["cmake", "--build", str(build_dir)], check=True)
+
+
+def main() -> int:
+    configure_and_build(ROOT / "build" / "agent", deps.HOST, [])
+    protoc = deps.prefix_of(deps.PROTOBUF, deps.HOST) / "bin" / "protoc"
+    for name, toolchain in (("windows-x86", deps.WINDOWS_X86), ("windows-x64", deps.WINDOWS_X64)):
+        configure_and_build(ROOT / "build" / name, toolchain, [f"-DFUMAROLE_PROTOC={protoc}"])
     return 0
 
 
