@@ -57,7 +57,7 @@ For each cloud path (cloud files not synced to Windows, or forgotten, are left a
   conflict is unsettled nothing moves either way; the sync reports each with both timestamps.
   `--keep local` or `--keep cloud` settles all of them for the app, as Steam's dialog does.
 
-Without `--upload` (`--cloud-upload` on `launch`) local changes and deletes are only reported.
+With `--no-cloud-upload` local changes and deletes are only reported.
 Before an upload or delete the cloud copy of every affected file is downloaded into a backup;
 before a download or removal overwrites a local file that was never synced, the local copy is.
 After the batch the cloud is listed again: each upload must read back with its SHA-1, each delete
@@ -65,15 +65,16 @@ must be gone, and the record takes the new change number.
 
 ## Flow
 
-- `fumarole launch <appid>`: sign in, `SignalAppLaunchIntent`, sync; conflicts stop the launch
-  (exit status 3). Then Wine runs and the host waits for it, signs in again, syncs (uploading with
-  `--cloud-upload`) and sends `SignalAppExitSyncDone`. A game that crashes still gets the post-exit
-  sync.
+- `fumarole launch <appid>`: sign in, `SignalAppLaunchIntent`, sync; conflicts stop the launch (exit
+  status 3). The launch's client instance id is kept in `userdata/<appid>/launch.vdf`. Then Wine
+  runs and the host waits for it, signs in again asking for that client instance
+  (`client_instance_id` at logon), syncs and sends `SignalAppExitSyncDone`, then forgets the id. A
+  game that crashes still gets the post-exit sync.
 - `fumarole launch <appid> --json`: the same before the game; prints the Wine command with
   `pending_remote_operations`, or the conflicts as `{"app_id":..,"cloud_conflicts":[{"path",
   "local_time","cloud_time"}]}` with status 3. The caller runs the game, then
-  `fumarole cloud <appid> --exited [--upload]`.
-- `fumarole cloud <appid> [--upload] [--keep local|cloud] [--exited] [--json]`: one sync.
+  `fumarole cloud <appid> --exited`, which continues the launch's client instance the same way.
+- `fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] [--json]`: one sync.
 - `fumarole cloud <appid> --backup DIR`: every persisted cloud file and the listing into
   `DIR/<UTC time>-change<n>/`; read-only on the cloud.
 
@@ -86,5 +87,7 @@ On Upload Labs (3606890), whose cloud is backed up in `scratch/cloud-backup/3606
 `fumarole cloud 3606890 --keep cloud` logs `savegame.dat: local copy backed up to ...` and
 `downloaded` for `savegame.dat`, `schematics/X.dat` and `X1.dat`, placed under the prefix's
 `AppData/Roaming/Upload Labs`; the game then opens on the player's lab instead of the tutorial.
-After a run, `fumarole cloud 3606890 --exited --upload` logs `cloud copy backed up`,
+After a run, `fumarole cloud 3606890 --exited` logs `cloud copy backed up`,
 `uploaded, N bytes`, `read back from the cloud, SHA-1 ... matches` and `exit sync done sent`.
+`tools/fumarole_tools/wine_run.py 3606890 --host` runs plain `fumarole launch`; its `wine.log` shows
+`Wine exited with 0`, `client instance N asked for, Steam gave N` and the post-exit sync.

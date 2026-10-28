@@ -28,14 +28,14 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
     fumarole list               # owned games: app id and name
     fumarole ticket <appid>     # request ownership and encrypted app tickets; logs size and validity
     fumarole stats <appid>      # the account's achievements and stats for an app, read-only
-    fumarole cloud <appid> [--upload] [--keep local|cloud] [--exited] [--json]
-                                # sync the app's Steam Cloud with this machine; uploads only with --upload
+    fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] [--json]
+                                # sync the app's Steam Cloud with this machine both ways
     fumarole cloud <appid> --backup DIR
                                 # copy the app's whole Steam Cloud into DIR, read-only
     fumarole install <appid> [--os windows|macos|linux] [--path DIR] [--json]
                                 # download the app's depots for that OS (default: this one); rerun to resume
     fumarole verify <appid> [--json]  # check an install's sizes and SHA-1 against its manifests
-    fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--cloud-upload]
+    fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
                     [--keep local|cloud] [-- ARGS]
                                 # sync the app's cloud, run a Windows install under Wine with
                                 # fumarole's steamclient, sync again after it exits;
@@ -50,5 +50,6 @@ Installs default to `$XDG_DATA_HOME/fumarole/apps/<installdir>`; records and man
 them in `$XDG_DATA_HOME/fumarole` (see `docs/content.md`). `launch` keeps one Wine prefix per app
 in `$XDG_DATA_HOME/fumarole/prefixes/<appid>` and the steamclient's log in `logs/<appid>.log`
 (see `docs/launch.md`). Per-app user data, `ISteamRemoteStorage` files and cloud backups live in
-`userdata/<appid>`; Auto-Cloud saves live in the app's prefix. fumarole writes to Steam Cloud only
-with `--cloud-upload` / `--upload`, backing up each cloud copy first (see `docs/cloud.md`).
+`userdata/<appid>`; Auto-Cloud saves live in the app's prefix. Like Steam, fumarole uploads a game's
+saves after it exits (off with `--no-cloud-upload`), backing up each cloud copy first (see
+`docs/cloud.md`).

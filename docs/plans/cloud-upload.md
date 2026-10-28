@@ -1,6 +1,7 @@
 # Cloud upload
 
-Status: built (`docs/cloud.md`); upload stays opt-in (`--cloud-upload`, `fumarole cloud --upload`).
+Status: built (`docs/cloud.md`); upload is the default, as in Steam (`--no-cloud-upload` turns it
+off).
 
 ## Decisions (user, 2026-10-29): follow Steam's own client wherever it has a rule
 
@@ -19,6 +20,9 @@ Status: built (`docs/cloud.md`); upload stays opt-in (`--cloud-upload`, `fumarol
    reads them, and uploads read them from there.
 6. Before every upload and every delete the cloud copy goes to the app's backup store
    (`userdata/<appid>/backups`, kept), as does a local copy a download would overwrite.
+7. Upload by default, as Steam does, once the plain host launch and `--keep local` are proven;
+   `--no-cloud-upload` turns it off. The post-exit sign-in continues the launch's client instance
+   (`client_instance_id` at logon) if Steam allows it.
 
 ## Calls (`steammessages_cloud.steamclient.proto`)
 

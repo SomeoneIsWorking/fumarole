@@ -3,12 +3,12 @@
 Asks `fumarole launch <appid> --json` for the Wine command (the app's prefix, staged binaries,
 environment and launch option), runs it inside `gamescope --backend headless`, grabs one frame
 from Gamescope's PipeWire stream after a delay, then stops the run by PID, syncs the app's cloud
-as openSU does after a game exits (`fumarole cloud <appid> --exited`, uploading with
-`--cloud-upload`) and reports amdgpu kernel faults seen meanwhile. Valve's Steam client is not
-involved.
+as openSU does after a game exits (`fumarole cloud <appid> --exited`) and reports amdgpu kernel
+faults seen meanwhile. With `--host` Gamescope runs plain `fumarole launch` instead, which waits for
+Wine and syncs after the game ends. Valve's Steam client is not involved.
 
-Usage: wine_run.py <appid> [--seconds S] [--wine WINE] [--unity-log] [--cloud-upload]
-                   [--quit-keys ...] [--args ...]
+Usage: wine_run.py <appid> [--seconds S] [--wine WINE] [--unity-log] [--no-cloud-upload]
+                   [--keep local|cloud] [--host] [--quit-keys ...] [--args ...]
 """
 
 from __future__ import annotations
@@ -28,9 +28,10 @@ SCRATCH = ROOT / "scratch" / "wine"
 FUMAROLE = ROOT / "build" / "agent" / "src" / "fumarole"
 
 
-def launch_command(app_id: int, run_dir: Path, wine: str | None, args: list[str]) -> dict:
+def launch_command(app_id: int, run_dir: Path, wine: str | None, args: list[str],
+                   cloud: list[str]) -> dict:
     log = run_dir / "fumarole.log"
-    command = [str(FUMAROLE), "launch", str(app_id), "--json", "--log", str(log)]
+    command = [str(FUMAROLE), "launch", str(app_id), "--json", "--log", str(log), *cloud]
     if wine:
         command += ["--wine", wine]
     command += ["--", *args]
@@ -125,10 +126,8 @@ def send_keys(display: str, keys: list[str]) -> None:
         time.sleep(0.5)
 
 
-def sync_after_exit(app_id: int, run_dir: Path, upload: bool) -> None:
-    command = [str(FUMAROLE), "cloud", str(app_id), "--exited", "--json"]
-    if upload:
-        command.append("--upload")
+def sync_after_exit(app_id: int, run_dir: Path, cloud: list[str]) -> None:
+    command = [str(FUMAROLE), "cloud", str(app_id), "--exited", "--json", *cloud]
     with (run_dir / "cloud.log").open("w") as log:
         result = subprocess.run(command, stdout=subprocess.PIPE, stderr=log, text=True, check=False)
     print(f"cloud sync after exit: status {result.returncode}, log {run_dir / 'cloud.log'}")
@@ -144,6 +143,27 @@ def amdgpu_faults(since: str) -> list[str]:
     return [line for line in log.splitlines() if "amdgpu" in line]
 
 
+def cloud_flags(options: argparse.Namespace) -> list[str]:
+    flags = [] if options.cloud_upload else ["--no-cloud-upload"]
+    return flags + (["--keep", options.keep] if options.keep else [])
+
+
+def host_prefix(gamescope_pid: int) -> Path | None:
+    """WINEPREFIX of the Wine that `fumarole launch` started under this Gamescope."""
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if os.getsid(int(entry.name)) != gamescope_pid:
+                continue
+            for item in (entry / "environ").read_bytes().split(b"\0"):
+                if item.startswith(b"WINEPREFIX="):
+                    return Path(item[len(b"WINEPREFIX="):].decode())
+        except OSError:
+            continue
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("app_id", type=int)
@@ -151,7 +171,11 @@ def main() -> int:
     parser.add_argument("--wine")
     # Unity's player log into the run directory.
     parser.add_argument("--unity-log", action="store_true")
-    parser.add_argument("--cloud-upload", action="store_true")
+    # Upload is the default, as in Steam; this turns it off for the run's syncs.
+    parser.add_argument("--no-cloud-upload", dest="cloud_upload", action="store_false")
+    parser.add_argument("--keep", choices=["local", "cloud"])
+    # Run plain `fumarole launch` under Gamescope: the host waits for Wine and syncs after exit.
+    parser.add_argument("--host", action="store_true")
     # Keys typed into the game after the frame (e.g. a menu path to Quit), then wait for its exit.
     parser.add_argument("--quit-keys", nargs="*", default=[])
     parser.add_argument("--args", nargs=argparse.REMAINDER, default=[])
@@ -164,26 +188,38 @@ def main() -> int:
     game_args = list(options.args)
     if options.unity_log:
         game_args = ["-logFile", f"Z:{run_dir / 'game.log'}".replace("/", "\\"), *game_args]
-    launch = launch_command(options.app_id, run_dir, options.wine, game_args)
-    prefix = Path(launch["prefix"])
 
     env = dict(os.environ)
     env.setdefault("WINEDEBUG", "-all")
-    env.update(launch["env"])
     env.update({"TMPDIR": str(tmp), "WAYLAND_DISPLAY": ""})
-    command = [
-        "gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--",
-        "env", "WAYLAND_DISPLAY=", *launch["command"],
-    ]
+    gamescope_command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--",
+                         "env", "WAYLAND_DISPLAY="]
+    if options.host:
+        command = [*gamescope_command, str(FUMAROLE), "launch", str(options.app_id), "--log",
+                   str(run_dir / "fumarole.log"), *cloud_flags(options)]
+        if options.wine:
+            command += ["--wine", options.wine]
+        command += ["--", *game_args]
+        cwd = str(ROOT)
+        prefix = None
+    else:
+        launch = launch_command(options.app_id, run_dir, options.wine, game_args,
+                                cloud_flags(options))
+        prefix = Path(launch["prefix"])
+        env.update(launch["env"])
+        command = [*gamescope_command, *launch["command"]]
+        cwd = launch["working_dir"]
     since = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with (run_dir / "wine.log").open("w") as output:
         gamescope = subprocess.Popen(command, env=env, stdout=output, stderr=subprocess.STDOUT,
-                                     cwd=launch["working_dir"], start_new_session=True)
+                                     cwd=cwd, start_new_session=True)
     print(f"run {run_dir}, gamescope pid {gamescope.pid}", flush=True)
     try:
         deadline = time.monotonic() + options.seconds
         while time.monotonic() < deadline and gamescope.poll() is None:
             time.sleep(1)
+        if options.host:
+            prefix = host_prefix(gamescope.pid)
         node = gamescope_node(gamescope.pid)
         if gamescope.poll() is not None:
             print(f"gamescope exited early with {gamescope.returncode}")
@@ -193,12 +229,21 @@ def main() -> int:
             frame = run_dir / "frame.png"
             capture_frame(node, frame)
             print(f"frame {frame}")
-        if options.quit_keys and gamescope.poll() is None:
+        if options.quit_keys and gamescope.poll() is None and prefix is not None:
             send_keys(gamescope_display(gamescope.pid), options.quit_keys)
             quit_deadline = time.monotonic() + 30
             while launcher_running(prefix) and time.monotonic() < quit_deadline:
                 time.sleep(1)
             print("game quit" if not launcher_running(prefix) else "game still running")
+        if options.host and prefix is not None and gamescope.poll() is None:
+            # The game ends; `fumarole launch` outlives it, syncs and exits, and Gamescope with it.
+            subprocess.run(["wineserver", "-k"], env={**env, "WINEPREFIX": str(prefix)},
+                           check=False)
+            try:
+                gamescope.wait(timeout=180)
+                print(f"fumarole launch finished; gamescope exited with {gamescope.returncode}")
+            except subprocess.TimeoutExpired:
+                print("fumarole launch did not finish after the game ended")
     finally:
         if gamescope.poll() is None:
             os.killpg(gamescope.pid, signal.SIGTERM)
@@ -207,10 +252,13 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 os.killpg(gamescope.pid, signal.SIGKILL)
                 gamescope.wait()
-        subprocess.run(["wineserver", "-k"], env=env, check=False)
-        for pid in prefix_processes(prefix):
-            os.kill(pid, signal.SIGKILL)
-    sync_after_exit(options.app_id, run_dir, options.cloud_upload)
+        if prefix is not None:
+            subprocess.run(["wineserver", "-k"], env={**env, "WINEPREFIX": str(prefix)},
+                           check=False)
+            for pid in prefix_processes(prefix):
+                os.kill(pid, signal.SIGKILL)
+    if not options.host:
+        sync_after_exit(options.app_id, run_dir, cloud_flags(options))
     faults = amdgpu_faults(since)
     print(f"amdgpu kernel lines during the run: {len(faults)}")
     for line in faults:

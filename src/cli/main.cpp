@@ -369,12 +369,12 @@ int usage() {
     std::fprintf(
         stderr,
         "usage: fumarole auth [--from-steam] | list | ticket <appid> | stats <appid>\n"
-        "       fumarole cloud <appid> [--upload] [--keep local|cloud] [--exited] [--json] | "
-        "--backup DIR\n"
+        "       fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] "
+        "[--json] | --backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
         "[--json]\n"
         "       fumarole verify <appid> [--json]\n"
-        "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--cloud-upload] "
+        "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n");
     return 2;
 }
@@ -430,8 +430,8 @@ std::optional<CloudArguments> parse_cloud(int argc, char** argv) {
     arguments.app_id = *app_id;
     for (int i = 3; i < argc; ++i) {
         std::string_view flag(argv[i]);
-        if (flag == "--upload") {
-            arguments.request.upload = true;
+        if (flag == "--no-cloud-upload") {
+            arguments.request.upload = false;
         } else if (flag == "--exited") {
             arguments.exited = true;
         } else if (flag == "--json") {
@@ -466,8 +466,8 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
             arguments.json = true;
         } else if (flag == "--wine" && i + 1 < argc) {
             arguments.request.wine = std::filesystem::path(argv[++i]);
-        } else if (flag == "--cloud-upload") {
-            arguments.cloud.upload = true;
+        } else if (flag == "--no-cloud-upload") {
+            arguments.cloud.upload = false;
         } else if (flag == "--keep" && i + 1 < argc) {
             arguments.cloud.keep = parse_keep(argv[++i]);
             if (!arguments.cloud.keep) {

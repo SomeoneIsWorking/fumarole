@@ -1,8 +1,9 @@
 # Launch (`src/launch/`)
 
-`fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--cloud-upload] [--keep local|cloud]
-[-- game arguments]` starts an app that `fumarole install` put on disk. Today that is a Windows install under Wine with fumarole's
-Windows steamclient (`docs/steamclient.md`); native installs are refused.
+`fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
+[--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk. Today
+that is a Windows install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`);
+native installs are refused.
 
 ## Steps
 
@@ -33,11 +34,11 @@ Windows steamclient (`docs/steamclient.md`); native installs are refused.
      host config dir with the stored account), `FUMAROLE_DATA_DIR` (the host data dir with the
      app's user data and cloud store), `SteamAppId`, `LUCENT_LOG_FILE` (the steamclient's log as a
      `Z:` path; default `<data>/logs/<appid>.log`).
-4. Without `--json` Wine runs as a child in that directory with that environment and the host
-   waits for it; then it signs in again, syncs the cloud (uploading with `--cloud-upload`) and
-   signals the exit sync, also after a crash. `launch` exits with Wine's status (128 + signal when
-   killed). With `--json` it prints the plan and exits, so openSU runs it with its own runner and
-   then runs `fumarole cloud <appid> --exited [--upload]`:
+4. Without `--json` Wine runs as a child in that directory with that environment and the host waits
+   for it; then it signs in again as the launch's client instance, syncs the cloud (no uploads or
+   deletes with `--no-cloud-upload`) and signals the exit sync, also after a crash. `launch` exits
+   with Wine's status (128 + signal when killed). With `--json` it prints the plan and exits, so
+   openSU runs it with its own runner and then runs `fumarole cloud <appid> --exited`:
 
        {"app_id":357300,"executable":"...","working_dir":"...","prefix":"...","log":"...",
         "command":["/usr/bin/wine","C:\\fumarole\\fumarole-launch.exe","Z:\\...\\Snakebird.exe"],
@@ -47,6 +48,9 @@ Windows steamclient (`docs/steamclient.md`); native installs are refused.
 
 ## Check it
 
-`tools/fumarole_tools/wine_run.py <appid> [--cloud-upload]` runs `fumarole launch <appid> --json`,
-starts the command in a headless Gamescope and runs the post-exit cloud sync (`docs/steamclient.md`, Check it). The game reaches its menu in a
-prefix that did not exist before, and the log names the launch option and the staged files.
+`tools/fumarole_tools/wine_run.py <appid> [--no-cloud-upload] [--keep local|cloud] [--host]` runs
+`fumarole launch <appid> --json`, starts the command in a headless Gamescope and runs the post-exit
+cloud sync; with `--host` Gamescope runs plain `fumarole launch`, and the run ends the game with
+`wineserver -k` so the host's own post-exit sync shows in `wine.log` (`docs/steamclient.md`, Check
+it). The game reaches its menu in a prefix that did not exist before, and the log names the launch
+option and the staged files.

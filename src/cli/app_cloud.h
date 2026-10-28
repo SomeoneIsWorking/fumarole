@@ -15,7 +15,8 @@
 namespace fumarole::cli {
 
 struct CloudRequest {
-    bool upload = false;
+    // Upload local changes and mirror deletes, as Steam does; `--no-cloud-upload` turns it off.
+    bool upload = true;
     std::optional<cloud::Keep> keep;
 };
 
