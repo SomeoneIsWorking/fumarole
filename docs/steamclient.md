@@ -45,8 +45,10 @@ runs it under Wine.
   newer ones by their `SteamAPI_Steam<Name>_vNNN` accessors matched to the dll's version strings.
   A slot with no flat export (a deprecated method: `RunFrame`, `GetCSERIPPort`, the
   `CPostAPIResultInProcess` hooks) takes the slot of another version of the interface between the
-  same exported neighbours. Sources: Snakebird (SDK 1.32, `SteamClient017`) and Can of Wormholes
-  (`SteamClient020`, `SteamUser021`, `STEAMAPPS_INTERFACE_VERSION008`, ...). No SDK header is
+  same exported neighbours. A version string must be in the dll itself: a game's own binaries may
+  carry another SDK's. Sources: Snakebird (SDK 1.32, `SteamClient017`), Can of Wormholes
+  (`SteamClient020`, `SteamUser021`, `STEAMAPPS_INTERFACE_VERSION008`, ...) and Realm Grinder
+  (`SteamUser019`, `SteamUtils008`, `SteamController005`). No SDK header is
   used. `app_ticket_spec.h` adds `STEAMAPPTICKET_INTERFACE_VERSION001` (no flat exports).
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,
   `__thiscall` on x86; `serve()` derives their x86 stack words (a pointer is one word on either

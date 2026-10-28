@@ -5,10 +5,9 @@ interface's vtable with the method's arguments. The thunk gives the slot, the st
 method pops (x86 thiscall) and whether it returns a struct through a hidden pointer. Thunks that
 the linker folded together list every export name they stand for.
 
-Each SDK's dll serves one version per interface. Older dlls (SteamClient017 era) have no
-per-version accessors and use the 1.32 table below; newer ones export `SteamAPI_Steam<Name>_vNNN`
-accessors, matched to the version strings in the dll. A version seen in several SDKs must have the
-same slots in each.
+Each SDK's dll serves one version per interface, named by the version strings in the dll; newer
+dlls also export `SteamAPI_Steam<Name>_vNNN` accessors that
+pick among them. A version seen in several SDKs must have the same slots in each.
 
 Usage: flat_api.py <out.h> <label>=<decompile.c>:<steam_api.dll> [...]
 where each decompile is DecompileMatching.java `methods '.*'` output (ghidra-re skill).
@@ -21,37 +20,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# The SteamClient017-era dll's versions; it has no accessors to read them from.
-LEGACY_VERSIONS = {
-    "ISteamClient": "SteamClient017",
-    "ISteamUser": "SteamUser018",
-    "ISteamFriends": "SteamFriends015",
-    "ISteamUtils": "SteamUtils007",
-    "ISteamMatchmaking": "SteamMatchMaking009",
-    "ISteamMatchmakingServers": "SteamMatchMakingServers002",
-    "ISteamUserStats": "STEAMUSERSTATS_INTERFACE_VERSION011",
-    "ISteamApps": "STEAMAPPS_INTERFACE_VERSION007",
-    "ISteamNetworking": "SteamNetworking005",
-    "ISteamRemoteStorage": "STEAMREMOTESTORAGE_INTERFACE_VERSION012",
-    "ISteamScreenshots": "STEAMSCREENSHOTS_INTERFACE_VERSION002",
-    "ISteamHTTP": "STEAMHTTP_INTERFACE_VERSION002",
-    "ISteamUnifiedMessages": "STEAMUNIFIEDMESSAGES_INTERFACE_VERSION001",
-    "ISteamController": "STEAMCONTROLLER_INTERFACE_VERSION",
-    "ISteamUGC": "STEAMUGC_INTERFACE_VERSION003",
-    "ISteamAppList": "STEAMAPPLIST_INTERFACE_VERSION001",
-    "ISteamMusic": "STEAMMUSIC_INTERFACE_VERSION001",
-    "ISteamMusicRemote": "STEAMMUSICREMOTE_INTERFACE_VERSION001",
-    "ISteamHTMLSurface": "STEAMHTMLSURFACE_INTERFACE_VERSION_002",
-    "ISteamInventory": "STEAMINVENTORY_INTERFACE_V001",
-    "ISteamVideo": "STEAMVIDEO_INTERFACE_V001",
-    "ISteamGameServer": "SteamGameServer012",
-    "ISteamGameServerStats": "SteamGameServerStats001",
-}
 # Version strings whose stem is not `Steam<Name>`.
 STEM_ALIASES = {"steammatchgamesearch": "steamgamesearch"}
 
+EXPORT = re.compile(r"0x[0-9a-f]+\s+\d+\s+SteamAPI_(I\w+?)_(\w+)")
 ACCESSOR = re.compile(r"\bSteamAPI_Steam(\w+?)(?:_SteamAPI)?_v(\d{3})\b")
-VERSION_STRING = re.compile(rb"(?i)steam[a-z]+(?:_interface_v(?:ersion)?_?)?\d{3}")
+VERSION_STRING = re.compile(rb"(?i)steam[a-z]+(?:_interface_v(?:ersion)?_?\d{0,3}|\d{3})")
 
 
 def version_strings(dll: bytes) -> list[str]:
@@ -65,24 +39,33 @@ def stem(version: str) -> str:
 
 
 def versions_of(decompile: str, dll: bytes) -> dict[str, str]:
-    accessors = {(name, number) for name, number in ACCESSOR.findall(decompile)}
-    if not accessors:
-        return LEGACY_VERSIONS
-    strings = version_strings(dll)
-    versions = {}
-    for name, number in accessors:
+    """Flat family to the version string this dll serves it as.
+
+    Newer dlls name the version number in an accessor; otherwise the family's one version string
+    in the dll is the version. A family the dll names no version for is left out: the game's own
+    headers may be of another SDK.
+    """
+    accessors = {}
+    for name, number in ACCESSOR.findall(decompile):
         if name.startswith("GameServer") and name not in ("GameServer", "GameServerStats"):
             continue  # game server copies of user interfaces (SteamGameServerUGC_v016)
-        matches = [s for s in strings if s.endswith(number) and stem(s) == "steam" + name.lower()]
-        if len(matches) != 1:
-            raise ValueError(f"accessor Steam{name}_v{number}: version strings {matches}")
-        versions["ISteam" + name] = matches[0]
-    clients = [s for s in strings if stem(s) == "steamclient"]
-    versions["ISteamClient"] = max(clients)
+        accessors["ISteam" + name] = number
+    strings = version_strings(dll)
+    families = {name for name, _ in EXPORT.findall(decompile)}
+    versions = {}
+    for family in families:
+        matches = [s for s in strings if stem(s) == "steam" + family[len("ISteam") :].lower()]
+        if family in accessors:
+            matches = [s for s in matches if s.endswith(accessors[family])]
+        if family == "ISteamClient" and matches:
+            matches = [max(matches)]  # the dll's own version beside the older one it also tries
+        if len(matches) > 1:
+            raise ValueError(f"{family}: several version strings {matches}")
+        if matches:
+            versions[family] = matches[0]
     return versions
 
 
-EXPORT = re.compile(r"0x[0-9a-f]+\s+\d+\s+SteamAPI_(I\w+?)_(\w+)")
 # (**(code **)(*param_1 + 0x24))(args) or (**(code **)*param_1)(args): a vtable slot call on the
 # interface pointer (param_2 when the flat function itself returns a struct through param_1).
 CALL = re.compile(
@@ -170,18 +153,20 @@ def parse(text: str, versions: dict[str, str]) -> Interfaces:
 
 
 def merge(into: Interfaces, more: Interfaces) -> None:
-    """Adds an SDK's interfaces; a version both list must agree slot for slot in shape.
+    """Adds an SDK's interfaces; a slot both export must have the same shape.
 
     Newer flat APIs name overloads apart (GetUserStat0 became GetUserStatFloat); the later name
     is kept.
     """
     for key, slots in more.items():
-        if key in into:
-            shape = {i: (s.words, s.struct_return) for i, s in slots.items()}
-            known = {i: (s.words, s.struct_return) for i, s in into[key].items()}
-            if shape != known:
-                raise ValueError(f"{key[1]} differs between two steam_api.dll builds")
-        into[key] = slots
+        known = into.setdefault(key, {})
+        for index, slot in slots.items():
+            if index in known and (known[index].words, known[index].struct_return) != (
+                slot.words,
+                slot.struct_return,
+            ):
+                raise ValueError(f"{key[1]} slot {index} differs between two steam_api.dll builds")
+            known[index] = slot
 
 
 def fill_unexported(interfaces: Interfaces) -> None:
