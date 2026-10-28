@@ -38,7 +38,10 @@ struct ServedMethod {
 
 namespace detail {
 
-template <class T> inline constexpr int kStackWords = static_cast<int>((sizeof(T) + 3) / 4);
+// x86 stack words, the unit of the slot tables, on either build: a pointer is one word on x86.
+template <class T>
+inline constexpr int kStackWords =
+    std::is_pointer_v<T> ? 1 : static_cast<int>((sizeof(T) + 3) / 4);
 
 template <class T> struct IsReturned : std::false_type {};
 template <class T> struct IsReturned<Returned<T>*> : std::true_type {};
