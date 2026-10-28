@@ -109,7 +109,8 @@ its `stats::UserStats`; after `SteamServersConnected_t` the worker loads the sta
 at app start, and posts `UserStatsReceived_t` (1101); `RequestCurrentStats` does the same again.
 `StoreStats` runs on the worker and posts `UserStatsStored_t` (1102), then
 `UserAchievementStored_t` (1103) for each achievement Steam newly records. Remote storage answers
-from the local cloud store on the game's thread; async calls complete at once
+from the local cloud store on the game's thread (the host syncs it with the cloud before the game
+starts and after it exits; the DLL itself never uploads); async calls complete at once
 (`RemoteStorageFileWriteAsyncComplete_t` 1331, `RemoteStorageFileReadAsyncComplete_t` 1332). The
 session never sends `ClientGamesPlayed`, so it does not mark the account as playing; no game tried
 so far needed it.

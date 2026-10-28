@@ -124,7 +124,8 @@ bool Client::shut_down_if_all_pipes_closed() {
     }
     connection_.stop();
     std::set<std::string> changed = cloud_store_.changed();
-    lucent::info("steamclient", "cloud: {} files changed by the game, kept in {} (upload is off)",
+    lucent::info("steamclient",
+                 "cloud: {} files changed by the game in {}; the host syncs after exit",
                  changed.size(), user_data_.remote_dir().string());
     gaps_.summarize();
     return true;

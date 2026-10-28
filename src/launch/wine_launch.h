@@ -45,8 +45,9 @@ class WineLauncher {
     WineCommand prepare(const content::InstallRecord& record, const LaunchOption& option,
                         const WineLaunchRequest& request) const;
 
-    // Replaces this process with the command; returns only by throwing.
-    [[noreturn]] static void exec(const WineCommand& command);
+    // Runs the command and waits for Wine to exit; returns its exit status (128 + signal if
+    // killed).
+    static int run(const WineCommand& command);
 
   private:
     std::filesystem::path find_wine(const std::optional<std::filesystem::path>& wine) const;
@@ -56,6 +57,7 @@ class WineLauncher {
     std::filesystem::path data_dir_;
     std::filesystem::path windows_binaries_dir_;
     std::vector<std::filesystem::path> search_path_;
+    std::string user_name_;
 };
 
 // A host path as Wine's Z: drive (the host root) names it.

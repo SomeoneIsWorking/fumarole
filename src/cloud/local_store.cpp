@@ -1,9 +1,9 @@
 #include "cloud/local_store.h"
 
+#include "cloud/cloud_file_io.h"
 #include "fs/atomic_file.h"
 #include "fs/relative_path.h"
 
-#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -15,11 +15,7 @@ LocalStore::LocalStore(std::filesystem::path remote_dir) : dir_(std::move(remote
 
 std::optional<std::filesystem::path> LocalStore::path_of(std::string_view name) const {
     try {
-        std::filesystem::path relative = fs::relative_path(name);
-        if (relative.begin()->string().starts_with('%')) {
-            return std::nullopt;
-        }
-        return dir_ / relative;
+        return dir_ / fs::relative_path(name);
     } catch (const std::runtime_error&) {
         return std::nullopt;
     }
@@ -74,12 +70,7 @@ std::int64_t LocalStore::timestamp(std::string_view name) {
     if (!path || !std::filesystem::is_regular_file(*path, error)) {
         return 0;
     }
-    // Through the clocks' current offset: clock_cast would pull in the CRT's leap-second tables.
-    auto written = std::chrono::system_clock::now() +
-                   std::chrono::duration_cast<std::chrono::system_clock::duration>(
-                       std::filesystem::last_write_time(*path) -
-                       std::filesystem::file_time_type::clock::now());
-    return std::chrono::duration_cast<std::chrono::seconds>(written.time_since_epoch()).count();
+    return static_cast<std::int64_t>(file_timestamp(*path));
 }
 
 bool LocalStore::remove(std::string_view name) {
@@ -121,13 +112,8 @@ std::vector<StoredFile> LocalStore::files() {
     }
     for (auto it = std::filesystem::recursive_directory_iterator(dir_);
          it != std::filesystem::recursive_directory_iterator(); ++it) {
-        std::filesystem::path relative = it->path().lexically_relative(dir_);
-        if (relative.begin()->string().starts_with('%')) {
-            it.disable_recursion_pending();
-            continue;
-        }
         if (it->is_regular_file()) {
-            out.push_back({relative.generic_string(), it->file_size()});
+            out.push_back({it->path().lexically_relative(dir_).generic_string(), it->file_size()});
         }
     }
     return out;

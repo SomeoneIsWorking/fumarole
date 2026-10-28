@@ -1,63 +1,90 @@
-# Steam Cloud (`src/cloud/`, `src/userdata/`)
+# Steam Cloud (`src/cloud/`, `src/userdata/`, `src/cli/app_cloud.*`)
 
-Owns an app's Steam Cloud files for the signed-in account: reading the cloud, the local store a
-game reads and writes, and what was last synced. fumarole never writes to the cloud; uploading
-is not built (see `docs/plans/cloud-upload.md`).
+Owns an app's Steam Cloud files for the signed-in account: where each lives on this machine, the
+sync with the cloud by Steam's rules, the launch and exit signals, and the backups taken before
+anything is replaced or deleted. The decisions behind it are in `docs/plans/cloud-upload.md`.
 
-## Layout (`userdata/app_user_data.h`)
-
-Under the data directory, like Steam's `userdata/<account>/<app>` for the one signed-in account:
+## Layout
 
 - `userdata/<appid>/local`: the app's user data folder (`ISteamUser::GetUserDataFolder`).
-- `userdata/<appid>/remote`: the local cloud store. A file sits at its cloud path: an
-  `ISteamRemoteStorage` file (no path prefix) at its name, an Auto-Cloud file under its prefix
-  directory (`%WinAppDataRoaming%Upload Labs/savegame.dat`).
+- `userdata/<appid>/remote`: the app's `ISteamRemoteStorage` files, at their cloud names
+  (`userdata/app_user_data.h`).
+- Auto-Cloud files (`ufs/savefiles` in app info; cloud paths like
+  `%WinAppDataRoaming%Upload Labs/savegame.dat`) live where the game reads them, in its Wine prefix
+  (`launch/wine_prefix.*`): `%WinAppDataRoaming%`, `%WinAppDataLocal%`, `%WinAppDataLocalLow%`
+  under `drive_c/users/<login>/AppData`, `%WinMyDocuments%` (`Documents`), `%WinSavedGames%`
+  (`Saved Games`), `%GameInstall%` the install folder (`cloud/cloud_paths.*`). Folders Wine has not
+  made yet are made when a file is placed.
 - `userdata/<appid>/cloud.vdf`: the change number and, per cloud path, the SHA-1, timestamp and
-  size last synced.
+  size at the last sync.
+- `userdata/<appid>/backups/<UTC time>-change<n>/`: `cloud/<path>` and `local/<path>` copies taken
+  before fumarole replaced or deleted them, with Steam's listing in `listing.vdf`. Kept; nothing
+  prunes it.
 
-## Reading the cloud (`cloud_service.*`)
+## Which local files belong to the cloud (`save_locations.*`, `cloud_paths.*`)
 
-- List: `Cloud.GetAppFileChangelist#1` with `synced_change_number` 0 returns the whole list and
-  `current_change_number`. A file's path is `path_prefixes[path_prefix_index]` + `file_name`;
-  `raw_file_size`, `sha_file` (raw SHA-1), `time_stamp` (Unix seconds), `platforms_to_sync`
-  (ERemoteStoragePlatform bits, Windows = 1) and `persist_state` (0 persisted, 1 forgotten,
-  2 deleted).
-- Download: `Cloud.ClientFileDownload#1` gives `url_host`, `url_path`, `use_https` and
-  `request_headers` for an HTTP GET. A `file_size` below `raw_file_size` means the body is a
-  one-entry ZIP. `encrypted` files are refused. The result must have the listed size and SHA-1.
+Every file in `remote`, and every file a Windows `savefiles` rule matches: root folder + `path`
+(`{64BitSteamID}` and `{Steam3AccountID}` filled in), names matching `pattern` (`*`, `?`,
+case-insensitive), subfolders when `recursive`. Steam's `steam_autocloud.vdf` marker never is.
 
-## Pull (`cloud_sync.*`)
+## Cloud calls (`cloud_service.*`)
 
-`fumarole launch` pulls before Wine starts (also with `--json`); `fumarole cloud <appid>` pulls
-alone. Files not synced to Windows and forgotten files are skipped. For each other file, with
-"unchanged here" meaning the local file still has the recorded SHA-1 (or is absent and was never
-synced):
+- List: `Cloud.GetAppFileChangelist#1` (`synced_change_number` 0) returns every file and
+  `current_change_number`; a path is `path_prefixes[path_prefix_index]` + `file_name`.
+- Download: `Cloud.ClientFileDownload#1` gives the URL and headers for a GET; a `file_size` below
+  `raw_file_size` means a one-entry ZIP; the result must match the listed size and SHA-1.
+- Upload batch: `Cloud.BeginAppUploadBatch#1` (machine name `fumarole`, the logon's
+  `client_instance_id`, the installed build, every upload and delete), per file
+  `Cloud.ClientBeginFileUpload#1` (sent uncompressed: `file_size` = `raw_file_size`), each block
+  request sent with its method (EHTTPMethod), URL, headers verbatim and the given byte range, then
+  `Cloud.ClientCommitFileUpload#1` (committed as failed when a block failed: Steam refuses an
+  uncommitted file later); deletes `Cloud.ClientDeleteFile#1` (`is_explicit_delete`); then
+  `Cloud.CompleteAppUploadBatchBlocking#1` with the batch's EResult.
+- Signals: `Cloud.SignalAppLaunchIntent#1` before the game starts (its pending operations of other
+  machines are logged and passed on), `Cloud.SignalAppExitSyncDone#1` after the post-exit sync,
+  `Cloud.ClientConflictResolution#1` when the player settled a conflict.
 
-- local SHA-1 equals the cloud's: current, recorded.
-- changed here, cloud unchanged since the record: kept (`changed here, not uploaded`).
-- changed here and in the cloud: a conflict; the local file is kept and the cloud copy not fetched.
-- otherwise: downloaded (atomically, mtime set to the cloud timestamp) and recorded.
-- deleted in the cloud: removed here only if unchanged here.
+## Sync rule (`cloud_sync.*`)
 
-A local file that was never synced is never overwritten. The record's change number is Steam's
-`current_change_number` at the pull.
+For each cloud path (cloud files not synced to Windows, or forgotten, are left alone):
 
-## The game's view (`local_store.*`, `docs/steamclient.md`)
+- Local and cloud SHA-1 equal: current.
+- Changed here (SHA-1 differs from the record, a new file, or gone) and not in the cloud: uploaded,
+  or deleted in the cloud. The cloud counts as changed only when its change number moved since the
+  record, and then only for files whose SHA-1 differs from the record.
+- Changed only in the cloud: downloaded (mtime set to the cloud timestamp), or removed here.
+- Changed on both sides, or different where the record says neither changed: a conflict. While any
+  conflict is unsettled nothing moves either way; the sync reports each with both timestamps.
+  `--keep local` or `--keep cloud` settles all of them for the app, as Steam's dialog does.
 
-`ISteamRemoteStorage` is served from `remote`, minus `%Prefix%` directories. Writes, deletes and
-forgets change only the local store; at shutdown the steamclient logs how many files the game
-changed. Auto-Cloud files are pulled into the store but not placed where the game looks for them
-in the Wine prefix (see `docs/issues/autocloud-placement.md`).
+Without `--upload` (`--cloud-upload` on `launch`) local changes and deletes are only reported.
+Before an upload or delete the cloud copy of every affected file is downloaded into a backup;
+before a download or removal overwrites a local file that was never synced, the local copy is.
+After the batch the cloud is listed again: each upload must read back with its SHA-1, each delete
+must be gone, and the record takes the new change number.
 
-## Back up
+## Flow
 
-`fumarole cloud <appid> --backup DIR` copies every persisted cloud file to `DIR/files/<path>`
-(SHA-1 checked) with the listing in `DIR/listing.vdf`. Read-only on the cloud.
+- `fumarole launch <appid>`: sign in, `SignalAppLaunchIntent`, sync; conflicts stop the launch
+  (exit status 3). Then Wine runs and the host waits for it, signs in again, syncs (uploading with
+  `--cloud-upload`) and sends `SignalAppExitSyncDone`. A game that crashes still gets the post-exit
+  sync.
+- `fumarole launch <appid> --json`: the same before the game; prints the Wine command with
+  `pending_remote_operations`, or the conflicts as `{"app_id":..,"cloud_conflicts":[{"path",
+  "local_time","cloud_time"}]}` with status 3. The caller runs the game, then
+  `fumarole cloud <appid> --exited [--upload]`.
+- `fumarole cloud <appid> [--upload] [--keep local|cloud] [--exited] [--json]`: one sync.
+- `fumarole cloud <appid> --backup DIR`: every persisted cloud file and the listing into
+  `DIR/<UTC time>-change<n>/`; read-only on the cloud.
+
+The steamclient serves `ISteamRemoteStorage` from `remote` (`docs/steamclient.md`); a game's
+writes stay there until the host's post-exit sync.
 
 ## Check it
 
-`fumarole launch 1794680 --json` logs `SaveData: downloaded, 161054 bytes` and the pull summary
-`cloud change 35, 1 files listed: 1 downloaded`; the game's log then shows
-`GetFileSize(SaveData) -> 161054 (cloud store)`, `FileRead(SaveData) -> 161054 bytes` and its own
-`FileWriteAsync(SaveData, ...) -> true (local cloud store)`. The next pull reports that file as
-`changed here, not uploaded`.
+On Upload Labs (3606890), whose cloud is backed up in `scratch/cloud-backup/3606890`:
+`fumarole cloud 3606890 --keep cloud` logs `savegame.dat: local copy backed up to ...` and
+`downloaded` for `savegame.dat`, `schematics/X.dat` and `X1.dat`, placed under the prefix's
+`AppData/Roaming/Upload Labs`; the game then opens on the player's lab instead of the tutorial.
+After a run, `fumarole cloud 3606890 --exited --upload` logs `cloud copy backed up`,
+`uploaded, N bytes`, `read back from the cloud, SHA-1 ... matches` and `exit sync done sent`.

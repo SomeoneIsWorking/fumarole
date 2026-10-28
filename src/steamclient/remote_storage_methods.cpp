@@ -1,3 +1,4 @@
+#include "cloud/save_locations.h"
 #include "steamclient/client.h"
 #include "steamclient/served.h"
 
@@ -119,7 +120,7 @@ bool FUMAROLE_THISCALL set_sync_platforms(Interface* self, const char* name,
 }
 
 std::uint32_t FUMAROLE_THISCALL sync_platforms(Interface* self, const char* name) {
-    return store(self).exists(name_of(name)) ? kRemoteStoragePlatformAll : 0;
+    return store(self).exists(name_of(name)) ? cloud::kPlatformAll : 0;
 }
 
 StreamHandle FUMAROLE_THISCALL stream_open(Interface* self, const char* name) {

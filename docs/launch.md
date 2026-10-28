@@ -1,8 +1,7 @@
 # Launch (`src/launch/`)
 
-`fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--cloud-upload] [-- game arguments]`
-starts an app
-that `fumarole install` put on disk. Today that is a Windows install under Wine with fumarole's
+`fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--cloud-upload] [--keep local|cloud]
+[-- game arguments]` starts an app that `fumarole install` put on disk. Today that is a Windows install under Wine with fumarole's
 Windows steamclient (`docs/steamclient.md`); native installs are refused.
 
 ## Steps
@@ -12,13 +11,15 @@ Windows steamclient (`docs/steamclient.md`); native installs are refused.
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every
    `config/ownsdlc` app owned; then type `default`, `option1`, `option2`, ..., then untyped or
-   `none`, first in key order on a tie. The same session pulls the app's Steam Cloud into the
-   local store (`docs/cloud.md`); a failed pull fails the launch. The session logs off before Wine
+   `none`, first in key order on a tie. The same session signals the launch to Steam Cloud and
+   syncs the app's cloud files (`docs/cloud.md`); a failed sync fails the launch, conflicts stop it
+   with exit status 3 until `--keep local|cloud` settles them. The session logs off before Wine
    starts.
 3. `wine_launch.*`:
    - Wine: `--wine` (a path, or a name looked up on PATH), else `wine` on PATH. Which Wine build
      to use (system, a bundled runner) is the caller's choice; openSU passes it later.
-   - Prefix: `<data>/prefixes/<appid>`, one per app. Wine populates it on its first start
+   - Prefix: `<data>/prefixes/<appid>` (`wine_prefix.*`, which also maps the Windows user's
+     folders for Auto-Cloud files), one per app. Wine populates it on its first start
      (`WINEDLLOVERRIDES=mscoree,mshtml=` keeps the Mono and Gecko prompts away).
    - Staging: `steamclient.dll`, `steamclient64.dll` and `fumarole-launch.exe` from `windows/`
      beside the `fumarole` executable (`Config::windows_binaries_dir`; the Windows build trees copy
@@ -32,18 +33,20 @@ Windows steamclient (`docs/steamclient.md`); native installs are refused.
      host config dir with the stored account), `FUMAROLE_DATA_DIR` (the host data dir with the
      app's user data and cloud store), `SteamAppId`, `LUCENT_LOG_FILE` (the steamclient's log as a
      `Z:` path; default `<data>/logs/<appid>.log`).
-4. Without `--json` the process becomes Wine (`execv`) in that directory with that environment.
-   With `--json` it prints the plan and exits, so openSU runs it with its own runner:
+4. Without `--json` Wine runs as a child in that directory with that environment and the host
+   waits for it; then it signs in again, syncs the cloud (uploading with `--cloud-upload`) and
+   signals the exit sync, also after a crash. `launch` exits with Wine's status (128 + signal when
+   killed). With `--json` it prints the plan and exits, so openSU runs it with its own runner and
+   then runs `fumarole cloud <appid> --exited [--upload]`:
 
        {"app_id":357300,"executable":"...","working_dir":"...","prefix":"...","log":"...",
         "command":["/usr/bin/wine","C:\\fumarole\\fumarole-launch.exe","Z:\\...\\Snakebird.exe"],
         "env":{"WINEPREFIX":"...","WINEDLLOVERRIDES":"mscoree,mshtml=","FUMAROLE_CONFIG_DIR":"...",
-               "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","LUCENT_LOG_FILE":"Z:\\..."}}
-
-`--cloud-upload` is refused: uploading to Steam Cloud is not built (`docs/plans/cloud-upload.md`).
+               "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","LUCENT_LOG_FILE":"Z:\\..."},
+        "pending_remote_operations":[]}
 
 ## Check it
 
-`tools/fumarole_tools/wine_run.py <appid>` runs `fumarole launch <appid> --json` and starts the
-command in a headless Gamescope (`docs/steamclient.md`, Check it). The game reaches its menu in a
+`tools/fumarole_tools/wine_run.py <appid> [--cloud-upload]` runs `fumarole launch <appid> --json`,
+starts the command in a headless Gamescope and runs the post-exit cloud sync (`docs/steamclient.md`, Check it). The game reaches its menu in a
 prefix that did not exist before, and the log names the launch option and the staged files.

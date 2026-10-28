@@ -1,4 +1,4 @@
-# Prior art
+and the upload batch and commit-even-on-failure order used in `docs/plans/cloud-upload.md`; the upload block requests (EHTTPMethod numbering, headers sent verbatim, `explicit_body_data` or a byte range) in `CloudUtils.TransferAsync`; the `ufs/savefiles` reading (root, path with `{64BitSteamID}`/`{Steam3AccountID}`, pattern, recursive, platforms; `gameinstall` spelled `GameInstall` in cloud paths; Windows roots under `C:/Users/<user>`; `steam_autocloud.vdf` skipped) in `SteamBus.DBus/SteamClient.cs` `GetSavePathPatternsAsync` and `Steam.Cloud/SteamCloud.cs` `MapFilePaths`. Its own conflict rule (timestamps) is not taken; fumarole uses Steam's change-number rule. |# Prior art
 
 What exists for the Steam client protocol and the Steamworks in-process interfaces, its licence,
 and what fumarole takes from it.

@@ -1,9 +1,11 @@
 #include "launch/wine_launch.h"
 
 #include "fs/atomic_file.h"
+#include "launch/wine_prefix.h"
 
 #include <lucent/log.h>
 
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -21,6 +23,9 @@ constexpr const char* kLauncher = "fumarole-launch.exe";
 constexpr const char* kBinaries[] = {kLauncher, "steamclient.dll", "steamclient64.dll"};
 // Where the binaries sit inside the prefix, as Windows sees it.
 constexpr const char* kStagedDir = "C:\\fumarole";
+// Exit status of a child whose exec failed, as shells report it.
+constexpr int kExecFailed = 127;
+constexpr int kSignalBase = 128;
 
 std::string read_file(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
@@ -101,7 +106,8 @@ std::vector<std::string> split_command_line(std::string_view line) {
 
 WineLauncher::WineLauncher(const Config& config)
     : config_dir_(config.config_dir()), data_dir_(config.data_dir()),
-      windows_binaries_dir_(config.windows_binaries_dir()), search_path_(config.search_path()) {
+      windows_binaries_dir_(config.windows_binaries_dir()), search_path_(config.search_path()),
+      user_name_(config.user_name()) {
 }
 
 std::filesystem::path
@@ -155,7 +161,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                               ? command.executable.parent_path()
                               : install_relative(record.path, option.working_dir);
 
-    command.prefix = data_dir_ / "prefixes" / std::to_string(record.app_id);
+    command.prefix = WinePrefix(data_dir_, record.app_id, user_name_).root();
     stage_binaries(command.prefix);
 
     command.log = std::filesystem::absolute(
@@ -182,23 +188,39 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     return command;
 }
 
-void WineLauncher::exec(const WineCommand& command) {
-    for (const auto& [name, value] : command.environment) {
-        if (::setenv(name.c_str(), value.c_str(), 1) != 0) {
-            throw std::runtime_error("cannot set " + name + ": " + std::strerror(errno));
-        }
-    }
-    std::filesystem::current_path(command.working_dir);
+int WineLauncher::run(const WineCommand& command) {
     std::string wine = command.wine.string();
+    std::vector<std::string> arguments = command.arguments;
     std::vector<char*> argv;
     argv.push_back(wine.data());
-    std::vector<std::string> arguments = command.arguments;
     for (std::string& argument : arguments) {
         argv.push_back(argument.data());
     }
     argv.push_back(nullptr);
-    ::execv(wine.c_str(), argv.data());
-    throw std::runtime_error("cannot run " + wine + ": " + std::strerror(errno));
+    pid_t child = ::fork();
+    if (child < 0) {
+        throw std::runtime_error(std::string("cannot start Wine: ") + std::strerror(errno));
+    }
+    if (child == 0) {
+        for (const auto& [name, value] : command.environment) {
+            ::setenv(name.c_str(), value.c_str(), 1);
+        }
+        if (::chdir(command.working_dir.c_str()) == 0) {
+            ::execv(wine.c_str(), argv.data());
+        }
+        ::_exit(kExecFailed);
+    }
+    lucent::info("launch", "app {}: Wine running as pid {}", command.app_id, child);
+    int status = 0;
+    while (::waitpid(child, &status, 0) < 0) {
+        if (errno != EINTR) {
+            throw std::runtime_error(std::string("waiting for Wine failed: ") +
+                                     std::strerror(errno));
+        }
+    }
+    int code = WIFEXITED(status) ? WEXITSTATUS(status) : kSignalBase + WTERMSIG(status);
+    lucent::info("launch", "app {}: Wine exited with {}", command.app_id, code);
+    return code;
 }
 
 } // namespace fumarole::launch

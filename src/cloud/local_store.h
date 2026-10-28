@@ -19,8 +19,8 @@ struct StoredFile {
 
 // The ISteamRemoteStorage files of one app: its local cloud store (`AppUserData::remote_dir`),
 // which `fumarole launch` brings up to the cloud before the game starts. Files carry
-// `/`-separated relative names; Auto-Cloud files (under a `%Prefix%` directory) are not part of
-// it. Writes stay local. Safe to use from any thread.
+// `/`-separated relative names. Writes stay local until the host syncs after the game exits. Safe
+// to use from any thread.
 class LocalStore {
   public:
     explicit LocalStore(std::filesystem::path remote_dir);

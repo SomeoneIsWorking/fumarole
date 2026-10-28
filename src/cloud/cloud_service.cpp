@@ -4,8 +4,10 @@
 
 #include <steammessages_cloud.steamclient.pb.h>
 
+#include <lucent/log.h>
 #include <lucent/zip.h>
 
+#include <array>
 #include <cstdint>
 #include <stdexcept>
 
@@ -14,8 +16,24 @@ namespace fumarole::cloud {
 namespace {
 
 constexpr auto kCallTimeout = std::chrono::seconds(30);
-constexpr auto kDownloadTimeout = std::chrono::seconds(120);
+constexpr auto kTransferTimeout = std::chrono::seconds(120);
 constexpr long kHttpOk = 200;
+constexpr long kHttpLastSuccess = 299;
+
+// EHTTPMethod, as Steam numbers it in upload block requests.
+constexpr std::array<const char*, 8> kHttpMethods = {"",    "GET",    "HEAD",    "POST",
+                                                     "PUT", "DELETE", "OPTIONS", "PATCH"};
+
+template <class Response>
+Response call(cm::Client& client, const char* method, const google::protobuf::MessageLite& request,
+              const std::string& subject) {
+    cm::Packet packet = client.call_service(method, request, true, kCallTimeout);
+    if (packet.eresult() != cm::kResultOk) {
+        throw std::runtime_error(std::string(method) + " for " + subject +
+                                 " refused with EResult " + std::to_string(packet.eresult()));
+    }
+    return packet.parse<Response>();
+}
 
 } // namespace
 
@@ -23,13 +41,9 @@ CloudListing CloudService::list(std::uint32_t app_id) {
     CCloud_GetAppFileChangelist_Request request;
     request.set_appid(app_id);
     request.set_synced_change_number(0);
-    cm::Packet packet =
-        client_.call_service("Cloud.GetAppFileChangelist#1", request, true, kCallTimeout);
-    if (packet.eresult() != cm::kResultOk) {
-        throw std::runtime_error("cloud file list of app " + std::to_string(app_id) +
-                                 " refused with EResult " + std::to_string(packet.eresult()));
-    }
-    auto response = packet.parse<CCloud_GetAppFileChangelist_Response>();
+    auto response = call<CCloud_GetAppFileChangelist_Response>(
+        session_.client(), "Cloud.GetAppFileChangelist#1", request,
+        "app " + std::to_string(app_id));
     CloudListing listing;
     listing.change_number = response.current_change_number();
     for (const auto& file : response.files()) {
@@ -39,7 +53,6 @@ CloudListing CloudService::list(std::uint32_t app_id) {
             std::cmp_less(file.path_prefix_index(), response.path_prefixes_size())) {
             prefix = response.path_prefixes(static_cast<int>(file.path_prefix_index()));
         }
-        entry.api_file = prefix.empty();
         entry.path = prefix + file.file_name();
         entry.sha = file.sha_file();
         entry.timestamp = file.time_stamp();
@@ -55,13 +68,8 @@ std::string CloudService::download(std::uint32_t app_id, const CloudFile& file) 
     CCloud_ClientFileDownload_Request request;
     request.set_appid(app_id);
     request.set_filename(file.path);
-    cm::Packet packet =
-        client_.call_service("Cloud.ClientFileDownload#1", request, true, kCallTimeout);
-    if (packet.eresult() != cm::kResultOk) {
-        throw std::runtime_error("download of cloud file " + file.path + " refused with EResult " +
-                                 std::to_string(packet.eresult()));
-    }
-    auto response = packet.parse<CCloud_ClientFileDownload_Response>();
+    auto response = call<CCloud_ClientFileDownload_Response>(
+        session_.client(), "Cloud.ClientFileDownload#1", request, file.path);
     if (response.encrypted()) {
         throw std::runtime_error("cloud file " + file.path + " is encrypted; not supported");
     }
@@ -71,7 +79,7 @@ std::string CloudService::download(std::uint32_t app_id, const CloudFile& file) 
     }
     std::string url = std::string(response.use_https() ? "https://" : "http://") +
                       response.url_host() + response.url_path();
-    net::HttpResponse body = http_.get(url, kDownloadTimeout, headers);
+    net::HttpResponse body = http_.get(url, kTransferTimeout, headers);
     if (body.status != kHttpOk) {
         throw std::runtime_error("cloud file " + file.path + ": HTTP " +
                                  std::to_string(body.status));
@@ -93,6 +101,167 @@ std::string CloudService::download(std::uint32_t app_id, const CloudFile& file) 
                                  " does not match its size or SHA-1 in the listing");
     }
     return contents;
+}
+
+void CloudService::upload(std::uint32_t app_id, std::uint64_t batch_id, const Upload& file) {
+    std::string sha = crypto::sha1(file.contents);
+    auto size = static_cast<std::uint32_t>(file.contents.size());
+    CCloud_ClientBeginFileUpload_Request begin;
+    begin.set_appid(app_id);
+    // Sent uncompressed: equal sizes tell Steam the body is the file itself.
+    begin.set_file_size(size);
+    begin.set_raw_file_size(size);
+    begin.set_file_sha(sha);
+    begin.set_time_stamp(file.timestamp);
+    begin.set_filename(file.path);
+    begin.set_platforms_to_sync(file.platforms);
+    begin.set_cell_id(session_.cell_id());
+    begin.set_can_encrypt(false);
+    begin.set_upload_batch_id(batch_id);
+    auto blocks = call<CCloud_ClientBeginFileUpload_Response>(
+        session_.client(), "Cloud.ClientBeginFileUpload#1", begin, file.path);
+
+    std::string failure;
+    if (blocks.encrypt_file()) {
+        failure = "Steam asked for an encrypted upload; not supported";
+    }
+    for (const auto& block : blocks.block_requests()) {
+        if (!failure.empty()) {
+            break;
+        }
+        std::string body =
+            block.has_explicit_body_data()
+                ? block.explicit_body_data()
+                : file.contents.substr(block.block_offset(), block.has_block_length()
+                                                                 ? block.block_length()
+                                                                 : file.contents.size());
+        if (block.http_method() <= 0 ||
+            std::cmp_greater_equal(block.http_method(), kHttpMethods.size())) {
+            failure = "unknown HTTP method " + std::to_string(block.http_method());
+            break;
+        }
+        net::HttpHeaders headers;
+        for (const auto& header : block.request_headers()) {
+            headers.emplace_back(header.name(), header.value());
+        }
+        std::string url = std::string(block.use_https() ? "https://" : "http://") +
+                          block.url_host() + block.url_path();
+        try {
+            net::HttpResponse response =
+                http_.send(kHttpMethods.at(static_cast<std::size_t>(block.http_method())), url,
+                           body, kTransferTimeout, headers);
+            if (response.status < kHttpOk || response.status > kHttpLastSuccess) {
+                failure = "HTTP " + std::to_string(response.status);
+            }
+        } catch (const std::runtime_error& error) {
+            failure = error.what();
+        }
+    }
+    // Steam refuses later uploads of a begun file that was never committed, so a failed transfer
+    // is committed too, as failed.
+    CCloud_ClientCommitFileUpload_Request commit;
+    commit.set_transfer_succeeded(failure.empty());
+    commit.set_appid(app_id);
+    commit.set_file_sha(sha);
+    commit.set_filename(file.path);
+    auto committed = call<CCloud_ClientCommitFileUpload_Response>(
+        session_.client(), "Cloud.ClientCommitFileUpload#1", commit, file.path);
+    if (!failure.empty()) {
+        throw std::runtime_error("upload of " + file.path + " failed: " + failure);
+    }
+    if (!committed.file_committed()) {
+        throw std::runtime_error("Steam did not commit the upload of " + file.path);
+    }
+    lucent::info("cloud", "{}: uploaded, {} bytes", file.path, size);
+}
+
+void CloudService::write(std::uint32_t app_id, std::uint64_t build_id,
+                         const std::vector<Upload>& uploads,
+                         const std::vector<std::string>& deletes) {
+    std::string subject = "app " + std::to_string(app_id);
+    CCloud_BeginAppUploadBatch_Request begin;
+    begin.set_appid(app_id);
+    begin.set_machine_name(account::kMachineName);
+    for (const Upload& file : uploads) {
+        begin.add_files_to_upload(file.path);
+    }
+    for (const std::string& path : deletes) {
+        begin.add_files_to_delete(path);
+    }
+    begin.set_client_id(session_.client_instance_id());
+    begin.set_app_build_id(build_id);
+    auto batch = call<CCloud_BeginAppUploadBatch_Response>(
+        session_.client(), "Cloud.BeginAppUploadBatch#1", begin, subject);
+    lucent::info("cloud", "app {}: upload batch {} begun at change {}: {} uploads, {} deletes",
+                 app_id, batch.batch_id(), batch.app_change_number(), uploads.size(),
+                 deletes.size());
+
+    int result = cm::kResultOk;
+    std::string failure;
+    try {
+        for (const Upload& file : uploads) {
+            upload(app_id, batch.batch_id(), file);
+        }
+        for (const std::string& path : deletes) {
+            CCloud_ClientDeleteFile_Request remove;
+            remove.set_appid(app_id);
+            remove.set_filename(path);
+            // The game deleted it: Steam's FileDelete is an explicit delete.
+            remove.set_is_explicit_delete(true);
+            remove.set_upload_batch_id(batch.batch_id());
+            call<CCloud_ClientDeleteFile_Response>(session_.client(), "Cloud.ClientDeleteFile#1",
+                                                   remove, path);
+            lucent::info("cloud", "{}: deleted in the cloud", path);
+        }
+    } catch (const std::runtime_error& error) {
+        result = cm::kResultFail;
+        failure = error.what();
+    }
+    CCloud_CompleteAppUploadBatch_Request complete;
+    complete.set_appid(app_id);
+    complete.set_batch_id(batch.batch_id());
+    complete.set_batch_eresult(static_cast<std::uint32_t>(result));
+    call<CCloud_CompleteAppUploadBatch_Response>(
+        session_.client(), "Cloud.CompleteAppUploadBatchBlocking#1", complete, subject);
+    if (!failure.empty()) {
+        throw std::runtime_error(failure);
+    }
+}
+
+std::vector<PendingOperation> CloudService::signal_launch_intent(std::uint32_t app_id) {
+    CCloud_AppLaunchIntent_Request request;
+    request.set_appid(app_id);
+    request.set_client_id(session_.client_instance_id());
+    request.set_machine_name(account::kMachineName);
+    request.set_ignore_pending_operations(false);
+    request.set_os_type(account::kOsTypeLinuxUnknown);
+    auto response =
+        call<CCloud_AppLaunchIntent_Response>(session_.client(), "Cloud.SignalAppLaunchIntent#1",
+                                              request, "app " + std::to_string(app_id));
+    std::vector<PendingOperation> pending;
+    for (const auto& operation : response.pending_remote_operations()) {
+        pending.push_back(PendingOperation{static_cast<int>(operation.operation()),
+                                           operation.machine_name(),
+                                           operation.time_last_updated()});
+    }
+    return pending;
+}
+
+void CloudService::signal_exit_sync_done(std::uint32_t app_id, bool uploads_completed,
+                                         bool uploads_required) {
+    CCloud_AppExitSyncDone_Notification notification;
+    notification.set_appid(app_id);
+    notification.set_client_id(session_.client_instance_id());
+    notification.set_uploads_completed(uploads_completed);
+    notification.set_uploads_required(uploads_required);
+    session_.client().notify_service("Cloud.SignalAppExitSyncDone#1", notification);
+}
+
+void CloudService::report_conflict_resolution(std::uint32_t app_id, bool chose_local_files) {
+    CCloud_ClientConflictResolution_Notification notification;
+    notification.set_appid(app_id);
+    notification.set_chose_local_files(chose_local_files);
+    session_.client().notify_service("Cloud.ClientConflictResolution#1", notification);
 }
 
 } // namespace fumarole::cloud

@@ -7,6 +7,11 @@
 #include <lucent/config.h>
 #include <lucent/platform.h>
 
+#ifndef _WIN32
+#include <pwd.h>
+#include <unistd.h>
+#endif
+
 #include <charconv>
 #include <stdexcept>
 #include <string>
@@ -118,6 +123,12 @@ Config Config::from_environment() {
     config.search_path_ = split_search_path(lucent::config::text("PATH"));
 
 #ifndef _WIN32
+    config.user_name_ = lucent::config::text("USER");
+    if (config.user_name_.empty()) {
+        if (const passwd* entry = ::getpwuid(::getuid())) {
+            config.user_name_ = entry->pw_name;
+        }
+    }
     const std::filesystem::path home_path(home);
     config.steam_roots_ = {
         home_path / ".local" / "share" / "Steam",

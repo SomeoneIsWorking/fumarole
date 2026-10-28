@@ -2,11 +2,13 @@
 
 Asks `fumarole launch <appid> --json` for the Wine command (the app's prefix, staged binaries,
 environment and launch option), runs it inside `gamescope --backend headless`, grabs one frame
-from Gamescope's PipeWire stream after a delay, then stops the run by PID and reports amdgpu
-kernel faults seen meanwhile. Valve's Steam client is not involved.
+from Gamescope's PipeWire stream after a delay, then stops the run by PID, syncs the app's cloud
+as openSU does after a game exits (`fumarole cloud <appid> --exited`, uploading with
+`--cloud-upload`) and reports amdgpu kernel faults seen meanwhile. Valve's Steam client is not
+involved.
 
-Usage: wine_run.py <appid> [--seconds S] [--wine WINE] [--unity-log] [--quit-keys ...]
-                   [--args ...]
+Usage: wine_run.py <appid> [--seconds S] [--wine WINE] [--unity-log] [--cloud-upload]
+                   [--quit-keys ...] [--args ...]
 """
 
 from __future__ import annotations
@@ -123,6 +125,17 @@ def send_keys(display: str, keys: list[str]) -> None:
         time.sleep(0.5)
 
 
+def sync_after_exit(app_id: int, run_dir: Path, upload: bool) -> None:
+    command = [str(FUMAROLE), "cloud", str(app_id), "--exited", "--json"]
+    if upload:
+        command.append("--upload")
+    with (run_dir / "cloud.log").open("w") as log:
+        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=log, text=True, check=False)
+    print(f"cloud sync after exit: status {result.returncode}, log {run_dir / 'cloud.log'}")
+    if result.stdout:
+        print(result.stdout.strip())
+
+
 def amdgpu_faults(since: str) -> list[str]:
     log = subprocess.run(
         ["journalctl", "-k", "--since", since, "--no-pager", "-q"],
@@ -138,6 +151,7 @@ def main() -> int:
     parser.add_argument("--wine")
     # Unity's player log into the run directory.
     parser.add_argument("--unity-log", action="store_true")
+    parser.add_argument("--cloud-upload", action="store_true")
     # Keys typed into the game after the frame (e.g. a menu path to Quit), then wait for its exit.
     parser.add_argument("--quit-keys", nargs="*", default=[])
     parser.add_argument("--args", nargs=argparse.REMAINDER, default=[])
@@ -196,6 +210,7 @@ def main() -> int:
         subprocess.run(["wineserver", "-k"], env=env, check=False)
         for pid in prefix_processes(prefix):
             os.kill(pid, signal.SIGKILL)
+    sync_after_exit(options.app_id, run_dir, options.cloud_upload)
     faults = amdgpu_faults(since)
     print(f"amdgpu kernel lines during the run: {len(faults)}")
     for line in faults:

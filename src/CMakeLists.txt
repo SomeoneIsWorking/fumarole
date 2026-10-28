@@ -17,6 +17,7 @@ add_library(fumarole_session STATIC
     account/dlc.cpp
     stats/user_stats.cpp
     cloud/local_store.cpp
+    cloud/cloud_file_io.cpp
 )
 target_include_directories(fumarole_session PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(fumarole_session
@@ -85,7 +86,10 @@ endif()
 add_library(fumarole_core STATIC
     crypto/symmetric.cpp
     crypto/sha1.cpp
+    cloud/save_locations.cpp
+    cloud/cloud_paths.cpp
     cloud/cloud_service.cpp
+    cloud/cloud_backup.cpp
     cloud/cloud_sync.cpp
     account/qr_image.cpp
     account/qr_sign_in.cpp
@@ -101,6 +105,7 @@ add_library(fumarole_core STATIC
     content/installer.cpp
     content/verifier.cpp
     launch/launch_option.cpp
+    launch/wine_prefix.cpp
     launch/wine_launch.cpp
 )
 target_link_libraries(fumarole_core
@@ -110,6 +115,6 @@ target_link_libraries(fumarole_core
 target_compile_options(fumarole_session PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 
-add_executable(fumarole cli/main.cpp)
+add_executable(fumarole cli/main.cpp cli/app_cloud.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)
 target_compile_options(fumarole PRIVATE -Wall -Wextra)

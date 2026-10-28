@@ -1,23 +1,20 @@
 #pragma once
 
-#include "cm/client.h"
+#include "account/session.h"
 #include "net/http_client.h"
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fumarole::cloud {
-
-// ERemoteStoragePlatform bit of Windows, the platform fumarole runs games for.
-inline constexpr std::uint32_t kPlatformWindows = 1U << 0U;
 
 // One file in an app's Steam Cloud, as the changelist describes it.
 struct CloudFile {
     // Path prefix (`%WinAppDataLocalLow%...` for Auto-Cloud, empty for ISteamRemoteStorage files)
     // and file name joined.
     std::string path;
-    bool api_file = false;
     // Raw SHA-1 of the file's contents.
     std::string sha;
     std::uint64_t timestamp = 0;
@@ -27,16 +24,35 @@ struct CloudFile {
     int persist_state = 0;
 };
 
+inline constexpr int kPersisted = 0;
+inline constexpr int kDeleted = 2;
+
 struct CloudListing {
     std::uint64_t change_number = 0;
     std::vector<CloudFile> files;
 };
 
-// The CM side of an app's Steam Cloud (`Cloud.*` service methods), read-only: the full file list
-// with Steam's change number, and a file's contents from the URL Steam hands out.
+// What another machine is doing with the app (ECloudPendingRemoteOperation).
+struct PendingOperation {
+    int operation = 0;
+    std::string machine_name;
+    std::uint32_t updated = 0;
+};
+
+// One file to upload: its cloud path, contents and last write time (Unix seconds).
+struct Upload {
+    std::string path;
+    std::string contents;
+    std::uint64_t timestamp = 0;
+    std::uint32_t platforms = 0;
+};
+
+// The CM side of an app's Steam Cloud (`Cloud.*` service methods) for this client instance: the
+// file list with Steam's change number, downloads and uploads from the URLs Steam hands out, and
+// the launch and exit signals other devices see.
 class CloudService {
   public:
-    explicit CloudService(cm::Client& client) : client_(client) {
+    explicit CloudService(account::Session& session) : session_(session) {
     }
 
     CloudListing list(std::uint32_t app_id);
@@ -44,8 +60,19 @@ class CloudService {
     // matches the listing.
     std::string download(std::uint32_t app_id, const CloudFile& file);
 
+    // One upload batch: every file is sent and committed, every delete made, then the batch is
+    // completed, failed if any step threw. Throws on the first failure.
+    void write(std::uint32_t app_id, std::uint64_t build_id, const std::vector<Upload>& uploads,
+               const std::vector<std::string>& deletes);
+
+    std::vector<PendingOperation> signal_launch_intent(std::uint32_t app_id);
+    void signal_exit_sync_done(std::uint32_t app_id, bool uploads_completed, bool uploads_required);
+    void report_conflict_resolution(std::uint32_t app_id, bool chose_local_files);
+
   private:
-    cm::Client& client_;
+    void upload(std::uint32_t app_id, std::uint64_t batch_id, const Upload& file);
+
+    account::Session& session_;
     net::HttpClient http_;
 };
 

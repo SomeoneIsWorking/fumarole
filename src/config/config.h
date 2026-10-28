@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace fumarole {
@@ -38,6 +39,11 @@ class Config {
     const std::filesystem::path& windows_binaries_dir() const {
         return windows_binaries_dir_;
     }
+    // The login name (USER, else the password database); Wine names the prefix's Windows user
+    // after it. Empty on Windows.
+    const std::string& user_name() const {
+        return user_name_;
+    }
     // PATH's directories, in order.
     const std::vector<std::filesystem::path>& search_path() const {
         return search_path_;
@@ -51,6 +57,7 @@ class Config {
     std::vector<std::filesystem::path> steam_roots_;
     std::filesystem::path windows_binaries_dir_;
     std::vector<std::filesystem::path> search_path_;
+    std::string user_name_;
 };
 
 } // namespace fumarole

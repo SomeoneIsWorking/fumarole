@@ -49,8 +49,6 @@ inline constexpr int kRemoteStorageFileWriteAsyncComplete = 1331;
 inline constexpr int kRemoteStorageFileReadAsyncComplete = 1332;
 inline constexpr int kSteamInventoryDefinitionUpdate = 4702;
 
-// ERemoteStoragePlatform: every platform.
-inline constexpr std::uint32_t kRemoteStoragePlatformAll = 0xFFFFFFFFU;
 inline constexpr std::size_t kAchievementNameSize = 128;
 
 struct SteamServerConnectFailurePayload {

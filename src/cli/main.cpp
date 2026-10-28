@@ -5,7 +5,8 @@
 #include "account/steam_login.h"
 #include "account/tickets.h"
 #include "account/token_store.h"
-#include "cloud/cloud_sync.h"
+#include "cli/app_cloud.h"
+#include "cloud/cloud_backup.h"
 #include "cm/client.h"
 #include "config/config.h"
 #include "content/installer.h"
@@ -27,6 +28,9 @@
 namespace fumarole::cli {
 
 namespace {
+
+// Exit status when cloud conflicts stopped a sync or a launch.
+constexpr int kConflictStatus = 3;
 
 account::StoredAccount stored_or_throw(const account::TokenStore& store) {
     auto account = store.load();
@@ -139,19 +143,38 @@ int stats(const Config& config, std::uint32_t app_id) {
     return 0;
 }
 
-// The app's Steam Cloud: pulled into fumarole's local store, or with `--backup DIR` copied whole
-// into DIR. Never writes to the cloud.
-int cloud_files(const Config& config, std::uint32_t app_id,
-                const std::optional<std::filesystem::path>& backup) {
+struct CloudArguments {
+    std::uint32_t app_id = 0;
+    CloudRequest request;
+    std::optional<std::filesystem::path> backup;
+    // The game has exited: signal the exit sync as Steam does.
+    bool exited = false;
+    bool json = false;
+};
+
+// The app's Steam Cloud synced with this machine, or with `--backup DIR` copied whole into DIR.
+// Exit status 3 when conflicts stopped the sync.
+int cloud_files(const Config& config, const CloudArguments& arguments) {
     account::TokenStore tokens(config.config_dir());
     cm::Client client;
     account::Session session(client, stored_or_throw(tokens));
-    cloud::CloudService service(client);
-    if (backup) {
-        cloud::back_up(service, app_id, *backup);
+    if (arguments.backup) {
+        cloud::CloudService service(session);
+        cloud::back_up(service, arguments.app_id, *arguments.backup);
         return 0;
     }
-    cloud::CloudSync(service, app_id, userdata::AppUserData(config.data_dir(), app_id)).pull();
+    kv::Node info = account::ProductInfo(client).app(arguments.app_id);
+    AppCloud cloud(config, session, arguments.app_id, info);
+    cloud::SyncReport report = cloud.sync(arguments.request);
+    if (!report.conflicts.empty()) {
+        if (arguments.json) {
+            std::printf("%s\n", conflicts_json(arguments.app_id, report).c_str());
+        }
+        return kConflictStatus;
+    }
+    if (arguments.exited) {
+        cloud.signal_exit_sync_done(report);
+    }
     return 0;
 }
 
@@ -239,10 +262,12 @@ int verify(const Config& config, std::uint32_t app_id, bool json) {
 struct LaunchArguments {
     std::uint32_t app_id = 0;
     launch::WineLaunchRequest request;
+    CloudRequest cloud;
     bool json = false;
 };
 
-void print_launch_json(const launch::WineCommand& command) {
+void print_launch_json(const launch::WineCommand& command,
+                       const std::vector<cloud::PendingOperation>& pending) {
     std::string out = "{\"app_id\":" + std::to_string(command.app_id) +
                       ",\"executable\":" + lucent::text::json_quote(command.executable.string()) +
                       ",\"working_dir\":" + lucent::text::json_quote(command.working_dir.string()) +
@@ -258,10 +283,20 @@ void print_launch_json(const launch::WineCommand& command) {
         out += lucent::text::json_quote(command.environment[i].first) + ":" +
                lucent::text::json_quote(command.environment[i].second);
     }
-    out += "}}";
+    out += "},\"pending_remote_operations\":[";
+    for (size_t i = 0; i < pending.size(); ++i) {
+        out += (i == 0 ? "" : ",");
+        out += "{\"operation\":" + std::to_string(pending[i].operation) +
+               ",\"machine_name\":" + lucent::text::json_quote(pending[i].machine_name) +
+               ",\"updated\":" + std::to_string(pending[i].updated) + "}";
+    }
+    out += "]}";
     std::printf("%s\n", out.c_str());
 }
 
+// Signs in, signals the launch and syncs the cloud, then runs the game under Wine and syncs again
+// after it exits. With `--json` it prints the Wine command instead of running it; the caller runs
+// `fumarole cloud <appid> --exited` after the game exits.
 int launch_app(const Config& config, const LaunchArguments& arguments) {
     content::InstallStore store(config.data_dir());
     std::optional<content::InstallRecord> record = store.load(arguments.app_id);
@@ -279,6 +314,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                                  " install");
     }
     std::optional<launch::LaunchOption> option;
+    std::vector<cloud::PendingOperation> pending;
     {
         account::TokenStore tokens(config.config_dir());
         cm::Client client;
@@ -286,10 +322,18 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         account::Licences licences(session);
         kv::Node info = account::ProductInfo(client).app(arguments.app_id);
         option = launch::choose_launch_option(info, record->platform, licences);
-        cloud::CloudService service(client);
-        cloud::CloudSync(service, arguments.app_id,
-                         userdata::AppUserData(config.data_dir(), arguments.app_id))
-            .pull();
+        AppCloud cloud(config, session, arguments.app_id, info);
+        pending = cloud.signal_launch_intent();
+        cloud::SyncReport report = cloud.sync(arguments.cloud);
+        if (!report.conflicts.empty()) {
+            if (arguments.json) {
+                std::printf("%s\n", conflicts_json(arguments.app_id, report).c_str());
+            }
+            lucent::error("launch",
+                          "app {}: cloud conflicts; launch again with --keep local or --keep cloud",
+                          arguments.app_id);
+            return kConflictStatus;
+        }
     }
     if (!option) {
         throw std::runtime_error("app " + std::to_string(arguments.app_id) +
@@ -301,22 +345,29 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     launch::WineCommand command =
         launch::WineLauncher(config).prepare(*record, *option, arguments.request);
     if (arguments.json) {
-        print_launch_json(command);
+        print_launch_json(command, pending);
         return 0;
     }
-    launch::WineLauncher::exec(command);
+    int status = launch::WineLauncher::run(command);
+    CloudArguments after;
+    after.app_id = arguments.app_id;
+    after.request.upload = arguments.cloud.upload;
+    after.exited = true;
+    int synced = cloud_files(config, after);
+    return synced != 0 ? synced : status;
 }
 
 int usage() {
     std::fprintf(
         stderr,
         "usage: fumarole auth [--from-steam] | list | ticket <appid> | stats <appid>\n"
-        "       fumarole cloud <appid> [--backup DIR]\n"
+        "       fumarole cloud <appid> [--upload] [--keep local|cloud] [--exited] [--json] | "
+        "--backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
         "[--json]\n"
         "       fumarole verify <appid> [--json]\n"
         "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--cloud-upload] "
-        "[-- game arguments]\n");
+        "[--keep local|cloud] [-- game arguments]\n");
     return 2;
 }
 
@@ -359,6 +410,38 @@ std::optional<InstallArguments> parse_install(int argc, char** argv) {
     return arguments;
 }
 
+std::optional<CloudArguments> parse_cloud(int argc, char** argv) {
+    if (argc < 3) {
+        return std::nullopt;
+    }
+    CloudArguments arguments;
+    std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+    if (!app_id) {
+        return std::nullopt;
+    }
+    arguments.app_id = *app_id;
+    for (int i = 3; i < argc; ++i) {
+        std::string_view flag(argv[i]);
+        if (flag == "--upload") {
+            arguments.request.upload = true;
+        } else if (flag == "--exited") {
+            arguments.exited = true;
+        } else if (flag == "--json") {
+            arguments.json = true;
+        } else if (flag == "--keep" && i + 1 < argc) {
+            arguments.request.keep = parse_keep(argv[++i]);
+            if (!arguments.request.keep) {
+                return std::nullopt;
+            }
+        } else if (flag == "--backup" && i + 1 < argc && argc == 5) {
+            arguments.backup = std::filesystem::path(argv[++i]);
+        } else {
+            return std::nullopt;
+        }
+    }
+    return arguments;
+}
+
 std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
     if (argc < 3) {
         return std::nullopt;
@@ -376,8 +459,12 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
         } else if (flag == "--wine" && i + 1 < argc) {
             arguments.request.wine = std::filesystem::path(argv[++i]);
         } else if (flag == "--cloud-upload") {
-            throw std::runtime_error("--cloud-upload: uploading to Steam Cloud is not built yet; "
-                                     "game saves stay in fumarole's local cloud store");
+            arguments.cloud.upload = true;
+        } else if (flag == "--keep" && i + 1 < argc) {
+            arguments.cloud.keep = parse_keep(argv[++i]);
+            if (!arguments.cloud.keep) {
+                return std::nullopt;
+            }
         } else if (flag == "--log" && i + 1 < argc) {
             arguments.request.log = std::filesystem::path(argv[++i]);
         } else if (flag == "--") {
@@ -414,14 +501,9 @@ int run(int argc, char** argv) {
         std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
         return app_id ? stats(config, *app_id) : usage();
     }
-    if (command == "cloud" &&
-        (argc == 3 || (argc == 5 && std::string_view(argv[3]) == "--backup"))) {
-        std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
-        std::optional<std::filesystem::path> backup;
-        if (argc == 5) {
-            backup = std::filesystem::path(argv[4]);
-        }
-        return app_id ? cloud_files(config, *app_id, backup) : usage();
+    if (command == "cloud") {
+        std::optional<CloudArguments> arguments = parse_cloud(argc, argv);
+        return arguments ? cloud_files(config, *arguments) : usage();
     }
     if (command == "install") {
         std::optional<InstallArguments> arguments = parse_install(argc, argv);
