@@ -1,14 +1,14 @@
-# EnumCastOutOfRange is off: it reports the MSVC STL's own bitmask enum (__std_fs_stats_flags in
-# xfilesystem_abi.h) on every std::filesystem size or time query in the Windows build.
 Checks: >
   bugprone-*,
   clang-analyzer-*,
-  -clang-analyzer-optin.core.EnumCastOutOfRange,
   performance-*,
   readability-braces-around-statements
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*[/\\]fumarole[/\\](src|tools)[/\\].*'
 FormatStyle: file
+# The analyzer does not step into the C++ standard library in system headers (the MSVC STL casts
+# bit combinations to its own enum types).
+ExtraArgsBefore: [-Xclang, -analyzer-config, -Xclang, c++-stdlib-inlining=false]
 CheckOptions:
   - key: readability-braces-around-statements.ShortStatementLines
     value: '0'

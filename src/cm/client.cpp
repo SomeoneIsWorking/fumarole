@@ -5,9 +5,11 @@
 #include <steammessages_clientserver_login.pb.h>
 
 #include <lucent/log.h>
+
 #include <zlib.h>
 
 #include <cstring>
+#include <exception>
 #include <stdexcept>
 
 namespace fumarole::cm {
@@ -108,10 +110,16 @@ Client::Client() {
 
 Client::~Client() {
     stop_ = true;
-    if (reader_.joinable()) {
-        reader_.join();
+    try {
+        if (reader_.joinable()) {
+            reader_.join();
+        }
+        fail_all("client closed");
+    } catch (...) {
+        // Only allocation failure or a broken runtime gets here; end as a throwing destructor
+        // would.
+        std::terminate();
     }
-    fail_all("client closed");
 }
 
 void Client::on(EMsg emsg, Handler handler) {
