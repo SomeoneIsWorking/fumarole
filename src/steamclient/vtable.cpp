@@ -4,6 +4,7 @@
 #include "steamclient/client.h"
 #include "steamclient/interface_specs.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -54,9 +55,10 @@ const void* unserved_entry(std::index_sequence<I...> /*words*/) {
 
 template <const InterfaceSpec& Spec, std::size_t... Slot>
 std::vector<const void*> unserved_table(std::index_sequence<Slot...> /*slots*/) {
+    // x64 stubs ignore their arguments, so a slot of unknown x86 shape takes none.
     return {unserved_entry<Spec, Slot>(
         std::make_index_sequence<static_cast<std::size_t>(
-            Spec.slots[Slot].words - (Spec.slots[Slot].struct_return ? 1 : 0))>())...};
+            std::max(0, Spec.slots[Slot].words - (Spec.slots[Slot].struct_return ? 1 : 0)))>())...};
 }
 
 template <std::size_t K> std::vector<const void*> unserved_table_of() {
@@ -86,23 +88,26 @@ std::vector<const void*> build_vtable(const InterfaceSpec& spec,
     if (table.size() != spec.slots.size()) {
         throw std::logic_error("no stubs for " + std::string(spec.version));
     }
+    if constexpr (sizeof(void*) == 4) {
+        for (const SlotSpec& slot : spec.slots) {
+            if (slot.words < 0) {
+                throw std::logic_error(std::string(spec.version) +
+                                       " is known only from a 64-bit steam_api; no x86 shapes");
+            }
+        }
+    }
     for (const ServedMethod& method : served) {
-        bool placed = false;
         for (std::size_t slot = 0; slot < spec.slots.size(); ++slot) {
             const SlotSpec& expected = spec.slots[slot];
             if (expected.method != method.name) {
                 continue;
             }
-            if (expected.words != method.words || expected.struct_return != method.struct_return) {
+            bool words_differ = expected.words >= 0 && expected.words != method.words;
+            if (words_differ || expected.struct_return != method.struct_return) {
                 throw std::logic_error(std::string(spec.version) + "::" + std::string(method.name) +
                                        " is declared with a different stack shape than its slot");
             }
             table[slot] = method.function;
-            placed = true;
-        }
-        if (!placed) {
-            throw std::logic_error(std::string(spec.version) + " has no method " +
-                                   std::string(method.name));
         }
     }
     return table;

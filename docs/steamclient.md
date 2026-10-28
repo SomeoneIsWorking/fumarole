@@ -46,9 +46,13 @@ runs it under Wine.
   A slot with no flat export (a deprecated method: `RunFrame`, `GetCSERIPPort`, the
   `CPostAPIResultInProcess` hooks) takes the slot of another version of the interface between the
   same exported neighbours. A version string must be in the dll itself: a game's own binaries may
-  carry another SDK's. Sources: Snakebird (SDK 1.32, `SteamClient017`), Can of Wormholes
-  (`SteamClient020`, `SteamUser021`, `STEAMAPPS_INTERFACE_VERSION008`, ...) and Realm Grinder
-  (`SteamUser019`, `SteamUtils008`, `SteamController005`). No SDK header is
+  carry another SDK's. A 64-bit `steam_api64.dll` gives the slot (offset / 8) and struct return
+  (a local passed first whose address the call returns) but not x86 stack words; a version only
+  such a dll showed has words -1, serves x64 games only (`build_vtable` refuses it on x86), and its
+  served methods are matched by name and struct return. Sources: Snakebird (SDK 1.32,
+  `SteamClient017`), Can of Wormholes (`SteamClient020`, `SteamUser021`), Realm Grinder
+  (`SteamUser019`, `SteamUtils008`), and the 64-bit dlls of Vampire Survivors (`SteamUser023`),
+  Upload Labs (`SteamClient021`) and Bloons TD 6 (`STEAMUGC_INTERFACE_VERSION020`). No SDK header is
   used. `app_ticket_spec.h` adds `STEAMAPPTICKET_INTERFACE_VERSION001` (no flat exports).
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,
   `__thiscall` on x86; `serve()` derives their x86 stack words (a pointer is one word on either
@@ -57,6 +61,7 @@ runs it under Wine.
   a hidden pointer after `this`), so the same tables hold. Every other slot is a generated stub that
   pops the slot's words, logs `not served: ISteamX::Method (version)` once, counts, and returns
   0/false/null (a zeroed struct for struct returns). `BShutdownIfAllPipesClosed` lists the counts.
+  A served name a version lacks (a removed accessor) is skipped.
 - Served: ISteamClient (pipes, user, all accessors, hooks accepted); ISteamUser (`GetHSteamUser`,
   `BLoggedOn`, `GetSteamID`, `GetAuthSessionTicket`, `CancelAuthTicket`,
   `RequestEncryptedAppTicket`, `GetEncryptedAppTicket`); ISteamApps (`BIsSubscribed`,
@@ -76,7 +81,9 @@ the worker and complete their `SteamAPICall_t` with `EncryptedAppTicketResponse_
 `SteamAPICallCompleted_t` (703). Auth session tickets (`account::AuthTickets`) are a game connect
 token, a 24-byte session header and the app ownership ticket; the token and header are registered
 through `ClientAuthList`, and `ClientAuthListAck` posts `GetAuthSessionTicketResponse_t` (163).
-The session never sends `ClientGamesPlayed`, so it does not mark the account as playing.
+The session never sends `ClientGamesPlayed`, so it does not mark the account as playing; no game
+tried so far needed it. `SteamUser022`+ pass a remote identity to `GetAuthSessionTicket`; it is not
+yet bound into the ticket.
 
 ## Build
 
@@ -88,9 +95,15 @@ generates) and curl (Schannel, WebSockets) are pinned in `deps.py` and built per
 
 ## Check it
 
-    uv run --frozen python -m tools.fumarole_tools.wine_run 357300 --seconds 60
+    uv run --frozen python -m tools.fumarole_tools.wine_run 3606890 --seconds 150
 
-It asks `fumarole launch 357300 --json` for the command (`docs/launch.md`), runs it inside
+Upload Labs (3606890, x64, `SteamClient021`, the regression install in `scratch/games/UploadLabs`)
+asks both questions at start: `fumarole.log` shows `GetAuthSessionTicket(3606890) -> EResult 1
+from Steam, 234 bytes`, `Steam acknowledged auth session ticket 1`, and one
+`BIsDlcInstalled(<dlc>) -> false (licence list from Steam, ...)` per DLC; the frame shows the lab
+after about two minutes of loading. Snakebird (357300, x86) is the `SteamClient017` check.
+
+`wine_run` asks `fumarole launch <appid> --json` for the command (`docs/launch.md`), runs it inside
 `gamescope --backend headless` (child `WAYLAND_DISPLAY` empty), saves a frame from Gamescope's
 PipeWire stream and reports amdgpu kernel lines. `--quit-keys` types keys only into the X display
 of Gamescope's own child and refuses one equal to the desktop's `DISPLAY` or `WAYLAND_DISPLAY`;

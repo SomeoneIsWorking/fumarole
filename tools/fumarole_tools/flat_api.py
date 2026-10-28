@@ -1,9 +1,11 @@
-"""Interface slot tables from Ghidra decompiles of games' Valve steam_api.dll (x86).
+"""Interface slot tables from Ghidra decompiles of games' Valve steam_api.dll and steam_api64.dll.
 
 Each `SteamAPI_<Interface>_<Method>` export of the flat API is a thunk that calls slot N of the
 interface's vtable with the method's arguments. The thunk gives the slot, the stack bytes the
 method pops (x86 thiscall) and whether it returns a struct through a hidden pointer. Thunks that
-the linker folded together list every export name they stand for.
+the linker folded together list every export name they stand for. A 64-bit dll's thunks give the
+slot (offset / 8) and struct return but not x86 stack words; its slots get -1 unless an x86 dll
+gave the same version.
 
 Each SDK's dll serves one version per interface, named by the version strings in the dll; newer
 dlls also export `SteamAPI_Steam<Name>_vNNN` accessors that
@@ -71,6 +73,7 @@ def versions_of(decompile: str, dll: bytes) -> dict[str, str]:
 CALL = re.compile(
     r"\(\*\*\(code \*\*\)(?:\(\*(param_\d+) \+ (0x[0-9a-f]+|\d+)\)|\*(param_\d+))\)\s*\("
 )
+RESULT_POINTER = re.compile(r"\w+ = \(\w+ \*\)\s*$")
 RETURN = re.compile(r"\breturn\b([^;]*);")
 # What a forwarding thunk returns: nothing, the call's result, or the struct it copied.
 RETURN_FORWARD = re.compile(r"|\*?\w+|\(\w+\)\w+")
@@ -104,7 +107,8 @@ class Slot:
 Interfaces = dict[tuple[str, str], dict[int, Slot]]
 
 
-def parse(text: str, versions: dict[str, str]) -> Interfaces:
+def parse(text: str, versions: dict[str, str], x64: bool) -> Interfaces:
+    """Slots per version from the thunks; a 64-bit dll gives no x86 stack words (-1)."""
     interfaces: Interfaces = {}
     pure: dict[tuple[str, int], bool] = {}
     for block in text.split("\n// ==== ")[1:]:
@@ -115,7 +119,8 @@ def parse(text: str, versions: dict[str, str]) -> Interfaces:
         if call is None:
             raise ValueError(f"no vtable call in thunk for {names}")
         self_param = call.group(1) or call.group(3)
-        index = int(call.group(2), 0) // 4 if call.group(2) else 0
+        offset = int(call.group(2), 0) if call.group(2) else 0
+        index = offset // (8 if x64 else 4)
         signature = block.split("{", 1)[0]
         sizes = {
             name: (2 if kind in ("undefined8", "ulonglong", "longlong") else 1)
@@ -124,15 +129,22 @@ def parse(text: str, versions: dict[str, str]) -> Interfaces:
         # Parameters before the interface pointer are the flat function's own return slot.
         own = {f"param_{n}" for n in range(1, int(self_param.split("_")[1]) + 1)}
         args = call_arguments(block, call.end())
-        # A local's address first: the method returns a struct through it.
+        if x64 and args and args[0] == self_param:
+            args = args[1:]  # x64 passes `this` as the first argument
+        # A local's address first: the method returns a struct through it. On x64 a struct passed
+        # by value also goes as a local's address, so the call's result must be dereferenced too.
         struct_return = bool(args) and (args[0].startswith("local_") or "&" in args[0])
+        if x64:
+            struct_return = struct_return and bool(RESULT_POINTER.search(block[: call.start()]))
         words = sum(sizes.get(a, 1) for a in args)
         declared = sum(size for name, size in sizes.items() if name not in own)
         literal = sum(1 for a in args[1 if struct_return else 0 :] if not a.startswith("param_"))
         forwards = literal == 0 and all(
             RETURN_FORWARD.fullmatch(r.strip()) for r in RETURN.findall(block)
         )
-        if forwards and declared + (1 if struct_return else 0) != words:
+        if x64:
+            words = -1
+        elif forwards and declared + (1 if struct_return else 0) != words:
             raise ValueError(f"{names[0]}: thunk declares {declared} words, passes {words}")
         for interface, method in names:
             if interface not in versions:
@@ -152,8 +164,15 @@ def parse(text: str, versions: dict[str, str]) -> Interfaces:
     return interfaces
 
 
+def is_x64(dll: bytes) -> bool:
+    pe = int.from_bytes(dll[0x3C:0x40], "little")
+    return int.from_bytes(dll[pe + 4 : pe + 6], "little") == 0x8664
+
+
 def merge(into: Interfaces, more: Interfaces) -> None:
     """Adds an SDK's interfaces; a slot both export must have the same shape.
+
+    A 64-bit dll's slot takes the stack words an x86 dll gave the same slot.
 
     Newer flat APIs name overloads apart (GetUserStat0 became GetUserStatFloat); the later name
     is kept.
@@ -161,11 +180,14 @@ def merge(into: Interfaces, more: Interfaces) -> None:
     for key, slots in more.items():
         known = into.setdefault(key, {})
         for index, slot in slots.items():
-            if index in known and (known[index].words, known[index].struct_return) != (
-                slot.words,
-                slot.struct_return,
-            ):
-                raise ValueError(f"{key[1]} slot {index} differs between two steam_api.dll builds")
+            if index in known:
+                old = known[index]
+                if old.struct_return != slot.struct_return or (
+                    old.words >= 0 and slot.words >= 0 and old.words != slot.words
+                ):
+                    raise ValueError(f"{key[1]} slot {index} differs between two dll builds")
+                if slot.words < 0:
+                    slot = Slot(slot.method, index, old.words, slot.struct_return)
             known[index] = slot
 
 
@@ -231,7 +253,7 @@ def emit(interfaces: Interfaces, sources: list[str]) -> str:
         "",
         "// Generated by tools/fumarole_tools/flat_api.py from the flat-API thunks of the",
         "// steam_api.dll of: " + ", ".join(sources) + ".",
-        "// Do not edit; regenerate from decompiles of games' x86 steam_api.dll.",
+        "// Do not edit; regenerate from decompiles of games' steam_api(64).dll.",
         "",
         '#include "steamclient/interface_spec.h"',
         "",
@@ -270,7 +292,8 @@ def main() -> int:
         label, paths = argument.split("=", 1)
         decompile, dll = paths.rsplit(":", 1)
         text = Path(decompile).read_text()
-        merge(interfaces, parse(text, versions_of(text, Path(dll).read_bytes())))
+        data = Path(dll).read_bytes()
+        merge(interfaces, parse(text, versions_of(text, data), is_x64(data)))
         sources.append(label)
     fill_unexported(interfaces)
     target.write_text(emit(interfaces, sources))

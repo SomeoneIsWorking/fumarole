@@ -57,7 +57,8 @@ ServedMethod serve(std::string_view name, R(FUMAROLE_THISCALL* function)(Interfa
 }
 
 // The vtable for `spec`: served methods by name, every other slot a stub that records the gap
-// and returns zero (false, null, 0). Throws if a served method's ABI shape differs from its slot.
+// and returns zero (false, null, 0); a served name the version lacks is skipped. Throws if a
+// served method's ABI shape differs from its slot.
 std::vector<const void*> build_vtable(const InterfaceSpec& spec,
                                       std::span<const ServedMethod> served);
 

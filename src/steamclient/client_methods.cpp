@@ -90,7 +90,12 @@ std::vector<ServedMethod> client_methods() {
                                   "GetISteamMusicRemote",
                                   "GetISteamHTMLSurface",
                                   "GetISteamInventory",
-                                  "GetISteamVideo"}) {
+                                  "GetISteamVideo",
+                                  "GetISteamGameSearch",
+                                  "GetISteamParentalSettings",
+                                  "GetISteamInput",
+                                  "GetISteamParties",
+                                  "GetISteamRemotePlay"}) {
         methods.push_back(serve(name, &user_interface));
     }
     return methods;
