@@ -69,8 +69,7 @@ Session::Session(cm::Client& client, const StoredAccount& account) : client_(cli
                         ? body.legacy_out_of_game_heartbeat_seconds()
                         : body.heartbeat_seconds();
     client_.start_heartbeat(std::chrono::seconds(std::max(heartbeat, 5)));
-    lucent::info("session", "logged on as {} (steam id {}), heartbeat {} s", account.account_name,
-                 steam_id_, heartbeat);
+    lucent::info("session", "logged on, heartbeat {} s", heartbeat);
 }
 
 Session::~Session() {
