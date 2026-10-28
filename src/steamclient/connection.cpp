@@ -13,7 +13,8 @@ constexpr auto kSignInTimeout = std::chrono::seconds(90);
 
 } // namespace
 
-Connection::Connection(const Config& config, Callbacks& callbacks) : callbacks_(callbacks) {
+Connection::Connection(const Config& config, Callbacks& callbacks)
+    : callbacks_(callbacks), app_id_(config.app_id().value_or(0)) {
     std::optional<account::StoredAccount> stored;
     try {
         stored = account::TokenStore(config.config_dir()).load();
@@ -41,6 +42,14 @@ Connection::Connection(const Config& config, Callbacks& callbacks) : callbacks_(
             signed_in->auth_tickets->on_acknowledged([this](std::uint32_t crc) {
                 auth_ticket_acknowledged(crc);
             });
+            if (app_id_ != 0) {
+                account::ProductInfo product_info(signed_in->client);
+                signed_in->app_info = product_info.app(app_id_);
+                signed_in->dlc =
+                    account::app_dlc(product_info, signed_in->app_info, *signed_in->licences);
+                signed_in->user_stats = std::make_unique<stats::UserStats>(
+                    signed_in->client, app_id_, signed_in->session->steam_id());
+            }
         } catch (const std::exception& failure) {
             lucent::error("steamclient", "sign-in failed: {}", failure.what());
             {
@@ -62,6 +71,12 @@ Connection::Connection(const Config& config, Callbacks& callbacks) : callbacks_(
         lucent::info("steamclient", "signed in: {} active licences from Steam",
                      account_->licences->active_packages());
         callbacks_.post(kSteamServersConnected, std::string(1, '\0'));
+        if (app_id_ != 0) {
+            // Steam fetches the running app's stats when it starts.
+            run_on_worker([this] {
+                request_user_stats();
+            });
+        }
         run_worker();
     });
 }
@@ -111,7 +126,7 @@ void Connection::run_worker() {
     }
 }
 
-void Connection::post_task(std::function<void()> task) {
+void Connection::run_on_worker(std::function<void()> task) {
     {
         std::lock_guard lock(mutex_);
         tasks_.push_back(std::move(task));
@@ -183,7 +198,7 @@ account::OwnershipTicket Connection::ownership_ticket(AppId app) {
 }
 
 void Connection::request_encrypted_ticket(SteamAPICall call, AppId app, std::string user_data) {
-    post_task([this, call, app, user_data = std::move(user_data)] {
+    run_on_worker([this, call, app, user_data = std::move(user_data)] {
         EncryptedAppTicketResponsePayload payload{cm::kResultFail};
         account::Tickets* tickets = nullptr;
         if (wait_signed_in()) {
@@ -215,7 +230,7 @@ std::optional<std::string> Connection::encrypted_ticket() {
     return encrypted_ticket_;
 }
 
-IssuedAuthTicket Connection::issue_auth_ticket(AppId app) {
+IssuedAuthTicket Connection::issue_auth_ticket(AppId app, const std::string& remote_identity) {
     account::AuthTickets* auth = nullptr;
     if (wait_signed_in()) {
         std::lock_guard lock(mutex_);
@@ -225,7 +240,7 @@ IssuedAuthTicket Connection::issue_auth_ticket(AppId app) {
     if (auth == nullptr) {
         return issued;
     }
-    account::AuthSessionTicket ticket = auth->issue(app);
+    account::AuthSessionTicket ticket = auth->issue(app, remote_identity);
     lucent::info("steamclient", "GetAuthSessionTicket({}) -> EResult {} from Steam, {} bytes", app,
                  ticket.eresult, ticket.bytes.size());
     if (ticket.eresult != cm::kResultOk) {
@@ -261,6 +276,78 @@ void Connection::cancel_auth_ticket(HAuthTicket handle) {
     }
     if (auth != nullptr) {
         auth->cancel(crc);
+    }
+}
+
+std::vector<account::Dlc> Connection::dlc() {
+    if (!wait_signed_in()) {
+        return {};
+    }
+    std::lock_guard lock(mutex_);
+    return account_ ? account_->dlc : std::vector<account::Dlc>();
+}
+
+std::string Connection::app_info_value(std::string_view keys) {
+    if (!wait_signed_in()) {
+        return {};
+    }
+    std::lock_guard lock(mutex_);
+    return account_ ? std::string(account_->app_info.text(keys)) : std::string();
+}
+
+stats::UserStats* Connection::user_stats() {
+    if (!wait_signed_in()) {
+        return nullptr;
+    }
+    std::lock_guard lock(mutex_);
+    return account_ ? account_->user_stats.get() : nullptr;
+}
+
+void Connection::request_user_stats() {
+    stats::UserStats* stats = user_stats();
+    int eresult = cm::kResultFail;
+    if (stats != nullptr) {
+        try {
+            eresult = stats->loaded() ? cm::kResultOk : stats->load();
+        } catch (const std::exception& failure) {
+            lucent::error("steamclient", "user stats request failed: {}", failure.what());
+        }
+    }
+    lucent::info("steamclient",
+                 "user stats of app {} -> EResult {} from Steam, UserStatsReceived posted", app_id_,
+                 eresult);
+    post_user_stats_received(eresult);
+}
+
+void Connection::post_user_stats_received(int eresult) {
+    UserStatsReceivedPayload payload{app_id_, eresult, SteamId{steam_id()}};
+    callbacks_.post(kUserStatsReceived, payload);
+}
+
+void Connection::store_user_stats() {
+    stats::UserStats* stats = user_stats();
+    stats::StoreResult result;
+    result.eresult = cm::kResultFail;
+    if (stats != nullptr && stats->loaded()) {
+        try {
+            result = stats->store();
+        } catch (const std::exception& failure) {
+            lucent::error("steamclient", "storing user stats failed: {}", failure.what());
+            result.eresult = cm::kResultFail;
+        }
+    }
+    lucent::info("steamclient",
+                 "StoreStats({}) -> EResult {} from Steam, {} stats sent, {} reverted, {} "
+                 "achievements newly unlocked",
+                 app_id_, result.eresult, result.stats_sent, result.reverted,
+                 result.unlocked.size());
+    callbacks_.post(kUserStatsStored, UserStatsStoredPayload{app_id_, result.eresult});
+    for (const std::string& name : result.unlocked) {
+        lucent::info("steamclient", "achievement {} unlocked on the account", name);
+        UserAchievementStoredPayload payload{};
+        payload.game_id = app_id_;
+        name.copy(payload.name, sizeof payload.name - 1);
+        callbacks_.post(kUserAchievementStored, payload);
     }
 }
 

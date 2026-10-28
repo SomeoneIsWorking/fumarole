@@ -31,7 +31,10 @@ class AuthTickets {
 
     // Runs on the CM reader thread for each ticket Steam acknowledges as registered.
     void on_acknowledged(Acknowledged handler);
-    AuthSessionTicket issue(std::uint32_t app_id);
+    // `remote_identity` binds the ticket to the system that will validate it: the identity's string
+    // form ("steamid:...", "ip:...", "str:...") registered as the ticket's server secret; empty for
+    // an unbound ticket.
+    AuthSessionTicket issue(std::uint32_t app_id, const std::string& remote_identity);
     void cancel(std::uint32_t crc);
 
   private:

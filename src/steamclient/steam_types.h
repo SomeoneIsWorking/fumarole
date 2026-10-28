@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 // Steamworks ABI types, written from the public API reference (partner.steamgames.com/doc/api).
@@ -32,12 +33,25 @@ struct CallbackMsg {
     std::int32_t param_size;
 };
 
-// Callback ids and payloads (k_iSteamUserCallbacks = 100, k_iSteamUtilsCallbacks = 700).
+// Callback ids and payloads (k_iSteamUserCallbacks = 100, k_iSteamUtilsCallbacks = 700,
+// k_iSteamUserStatsCallbacks = 1100, k_iClientRemoteStorageCallbacks = 1300,
+// k_iSteamInventoryCallbacks = 4700). Payloads use the Windows SDK's 8-byte packing, which is
+// natural alignment for these fields.
 inline constexpr int kSteamServersConnected = 101;
 inline constexpr int kSteamServerConnectFailure = 102;
 inline constexpr int kEncryptedAppTicketResponse = 154;
 inline constexpr int kGetAuthSessionTicketResponse = 163;
 inline constexpr int kSteamApiCallCompleted = 703;
+inline constexpr int kUserStatsReceived = 1101;
+inline constexpr int kUserStatsStored = 1102;
+inline constexpr int kUserAchievementStored = 1103;
+inline constexpr int kRemoteStorageFileWriteAsyncComplete = 1331;
+inline constexpr int kRemoteStorageFileReadAsyncComplete = 1332;
+inline constexpr int kSteamInventoryDefinitionUpdate = 4702;
+
+// ERemoteStoragePlatform: every platform.
+inline constexpr std::uint32_t kRemoteStoragePlatformAll = 0xFFFFFFFFU;
+inline constexpr std::size_t kAchievementNameSize = 128;
 
 struct SteamServerConnectFailurePayload {
     std::int32_t result;
@@ -51,6 +65,43 @@ struct EncryptedAppTicketResponsePayload {
 struct GetAuthSessionTicketResponsePayload {
     HAuthTicket ticket;
     std::int32_t result;
+};
+
+struct UserStatsReceivedPayload {
+    std::uint64_t game_id;
+    std::int32_t result;
+    SteamId user;
+};
+
+struct UserStatsStoredPayload {
+    std::uint64_t game_id;
+    std::int32_t result;
+};
+
+struct UserAchievementStoredPayload {
+    std::uint64_t game_id;
+    bool group_achievement;
+    char name[kAchievementNameSize];
+    std::uint32_t current_progress;
+    std::uint32_t max_progress;
+};
+
+struct RemoteStorageFileWriteAsyncCompletePayload {
+    std::int32_t result;
+};
+
+struct RemoteStorageFileReadAsyncCompletePayload {
+    SteamAPICall call;
+    std::int32_t result;
+    std::uint32_t offset;
+    std::uint32_t read;
+};
+
+// SteamNetworkingIdentity: a type, a size, then 128 bytes whose meaning the type gives.
+struct NetworkingIdentity {
+    std::int32_t type;
+    std::int32_t size;
+    std::uint8_t data[128];
 };
 
 struct SteamApiCallCompletedPayload {

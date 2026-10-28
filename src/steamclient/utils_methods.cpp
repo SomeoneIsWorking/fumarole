@@ -1,6 +1,8 @@
 #include "steamclient/client.h"
 #include "steamclient/served.h"
 
+#include <lucent/log.h>
+
 // ISteamUtils: the app id, Steam's clock and country, and API call results.
 namespace fumarole::steamclient {
 
@@ -55,6 +57,14 @@ const char* FUMAROLE_THISCALL ui_language(Interface* /*self*/) {
     return account::kClientLanguage;
 }
 
+// fumarole runs games under Wine on a desktop, not in Steam Deck's Steam.
+bool FUMAROLE_THISCALL running_on_steam_deck(Interface* self) {
+    if (self->client->first_call("IsSteamRunningOnSteamDeck")) {
+        lucent::info("steamclient", "IsSteamRunningOnSteamDeck -> false");
+    }
+    return false;
+}
+
 } // namespace
 
 std::vector<ServedMethod> utils_methods() {
@@ -71,6 +81,7 @@ std::vector<ServedMethod> utils_methods() {
         serve("SetWarningMessageHook", &accept_warning_hook),
         serve("GetAppID", &app_id),
         serve("GetSteamUILanguage", &ui_language),
+        serve("IsSteamRunningOnSteamDeck", &running_on_steam_deck),
     };
 }
 

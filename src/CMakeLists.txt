@@ -14,6 +14,7 @@ add_library(fumarole_session STATIC
     account/licences.cpp
     account/tickets.cpp
     account/auth_tickets.cpp
+    account/dlc.cpp
     stats/user_stats.cpp
     cloud/local_store.cpp
 )
@@ -45,6 +46,13 @@ if(WIN32)
         steamclient/utils_methods.cpp
         steamclient/friends_methods.cpp
         steamclient/app_ticket_methods.cpp
+        steamclient/user_stats_methods.cpp
+        steamclient/remote_storage_methods.cpp
+        steamclient/remote_storage_state.cpp
+        steamclient/networking_methods.cpp
+        steamclient/input_methods.cpp
+        steamclient/inventory_methods.cpp
+        steamclient/networking_identity.cpp
     )
     set_target_properties(steamclient PROPERTIES OUTPUT_NAME ${_steamclient_name} PREFIX "")
     target_link_libraries(steamclient PRIVATE fumarole_session)

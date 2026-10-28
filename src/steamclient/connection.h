@@ -1,11 +1,13 @@
 #pragma once
 
 #include "account/auth_tickets.h"
+#include "account/dlc.h"
 #include "account/licences.h"
 #include "account/session.h"
 #include "account/tickets.h"
 #include "cm/client.h"
 #include "config/config.h"
+#include "stats/user_stats.h"
 #include "steamclient/callbacks.h"
 #include "steamclient/steam_types.h"
 
@@ -20,7 +22,9 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <vector>
 
 namespace fumarole::steamclient {
 
@@ -41,6 +45,8 @@ class Connection {
 
     // Logs off and joins the worker. Idempotent.
     void stop();
+    // Runs `task` on the session's worker thread after the ones before it.
+    void run_on_worker(std::function<void()> task);
 
     bool signed_in();
     // Waits for sign-in to finish; true if it succeeded.
@@ -61,10 +67,24 @@ class Connection {
     // EncryptedAppTicketResponse_t.
     void request_encrypted_ticket(SteamAPICall call, AppId app, std::string user_data);
     std::optional<std::string> encrypted_ticket();
-    // Builds and registers an auth session ticket; GetAuthSessionTicketResponse_t follows when
-    // Steam acknowledges it.
-    IssuedAuthTicket issue_auth_ticket(AppId app);
+    // Builds and registers an auth session ticket, bound to `remote_identity` when it is not
+    // empty; GetAuthSessionTicketResponse_t follows when Steam acknowledges it.
+    IssuedAuthTicket issue_auth_ticket(AppId app, const std::string& remote_identity);
     void cancel_auth_ticket(HAuthTicket handle);
+
+    // The running app's DLC from its app info and the licences; empty if not signed in.
+    std::vector<account::Dlc> dlc();
+    // A value from the running app's PICS app info ("ufs/quota"); empty if absent.
+    std::string app_info_value(std::string_view keys);
+
+    // The account's stats for the running app; null if not signed in. Loaded once on the worker
+    // after sign-in.
+    stats::UserStats* user_stats();
+    // On the worker: loads the stats if they are not loaded and posts UserStatsReceived_t.
+    void request_user_stats();
+    // On the worker: sends changed stats and posts UserStatsStored_t, then
+    // UserAchievementStored_t for each achievement Steam now records as unlocked.
+    void store_user_stats();
 
   private:
     struct Account {
@@ -73,16 +93,21 @@ class Connection {
         std::unique_ptr<account::Licences> licences;
         std::unique_ptr<account::Tickets> tickets;
         std::unique_ptr<account::AuthTickets> auth_tickets;
+        kv::Node app_info;
+        std::vector<account::Dlc> dlc;
+        std::unique_ptr<stats::UserStats> user_stats;
     };
     enum class State : std::uint8_t { SigningIn, SignedIn, Failed, Stopped };
 
     void sign_in(const Config& config);
     void run_worker();
-    void post_task(std::function<void()> task);
     void auth_ticket_acknowledged(std::uint32_t crc);
     void post_auth_ticket_response(HAuthTicket handle);
 
+    void post_user_stats_received(int eresult);
+
     Callbacks& callbacks_;
+    AppId app_id_ = 0;
     std::mutex mutex_;
     std::condition_variable changed_;
     State state_ = State::SigningIn;

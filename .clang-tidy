@@ -1,6 +1,9 @@
+# EnumCastOutOfRange is off: it reports the MSVC STL's own bitmask enum (__std_fs_stats_flags in
+# xfilesystem_abi.h) on every std::filesystem size or time query in the Windows build.
 Checks: >
   bugprone-*,
   clang-analyzer-*,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
   performance-*,
   readability-braces-around-statements
 WarningsAsErrors: '*'

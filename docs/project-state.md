@@ -18,7 +18,14 @@ macOS Wine.
 | `fumarole launch` (prefix, staging, environment, launch option from PICS, `--json`) | verified: Snakebird (357300) starts from `launch --json` in a new per-app prefix and reaches its title menu in headless Gamescope |
 | macOS host build and Wine run | missing |
 | Native `steamclient.so` (Linux games) | missing |
-| Auth session tickets | verified: Upload Labs, Bloons TD 6 and Realm Grinder get a 234-byte ticket from `GetAuthSessionTicket` and Steam acknowledges it (`ClientAuthListAck`); the `SteamUser022`+ remote identity is not yet bound |
+| Auth session tickets | verified: Upload Labs, Bloons TD 6 and Realm Grinder get a 234-byte ticket from `GetAuthSessionTicket` and Steam acknowledges it (`ClientAuthListAck`); the `SteamUser022`+ remote identity is bound as the ticket's server secret (Bloons TD 6 passes an IP identity, Steam acknowledges) |
+| DLC list (`GetDLCCount`, `BGetDLCDataByIndex`) | verified: Vampire Survivors gets its 8 DLC from app info, 6 owned per the licences |
+| Stats and achievements, read (`fumarole stats`, `ISteamUserStats`) | verified: Vampire Survivors, Bloons TD 6 and Upload Labs read schema and the account's values; Vampire Survivors reads all 243 achievements in game |
+| Stats and achievements, store (`StoreStats`) | partial: built; no tested game sets a stat or achievement during startup, so the store message has not been exercised |
+| Steam Cloud read (`fumarole cloud`, pull at launch, `ISteamRemoteStorage` from the local store) | verified: Vampire Survivors' `SaveData` downloaded, SHA-1 checked, read by the game; its write stays local |
+| Steam Cloud upload | missing: designed in `docs/plans/cloud-upload.md`, waiting for the user's decisions |
+| Auto-Cloud files placed in the Wine prefix | missing: pulled into the store only (`docs/issues/autocloud-placement.md`) |
+| Inventory item definitions | missing: answered as not available |
 | `fumarole install` (depot choice, keys, request codes, manifests, parallel chunks, flags, resume) | verified: Snakebird (357300) Windows depot, 188 files byte-identical to Valve's install of the same manifest; Terraria (105600) Windows depot, 16017 files, interrupted and resumed (1495 chunks kept); about 4 MiB/s fetched on a ~5 MiB/s line |
 | `fumarole verify` | verified: 0 missing / 0 wrong on both; a flipped byte is reported and the next `install` refetches one chunk |
 | CDN auth tokens (403 from third-party CDNs) | missing: fails with the 403 |

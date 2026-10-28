@@ -37,5 +37,11 @@
   identifies it in `CMsgClientAuthList` (all active tickets, re-sent on each change), and
   `ClientAuthListAck` lists acknowledged CRCs. The game gets that part plus `u32 len + app
   ownership ticket`.
+  `issue` takes a remote identity string; when set, it plus a NUL goes in the ticket's
+  `server_secret` (SteamKit `SteamAuthTicket.cs` does the same with `str:<identity>` for web API
+  tickets).
+- DLC (`dlc.*`): `extended/listofdlc` of the app's PICS info, each DLC's own info for
+  `common/name` and `common/releasestate` (`released` = available), owned per the licences. A
+  listed DLC without app info is left out.
 - Tickets: `ClientGetAppOwnershipTicket` and `ClientRequestEncryptedAppTicket`, logged by size and
   validity (ownership: steam id, app id, expiry, length; encrypted: CRC) only.

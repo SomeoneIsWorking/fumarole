@@ -52,6 +52,46 @@ Returned<SteamId>* FUMAROLE_THISCALL app_owner(Interface* self, Returned<SteamId
     return out;
 }
 
+int FUMAROLE_THISCALL dlc_count(Interface* self) {
+    std::vector<account::Dlc> dlc = self->client->connection().dlc();
+    if (self->client->first_call("GetDLCCount")) {
+        std::size_t owned = 0;
+        for (const account::Dlc& entry : dlc) {
+            owned += entry.owned ? 1 : 0;
+        }
+        lucent::info("steamclient", "GetDLCCount() -> {} (app info from Steam, {} owned)",
+                     dlc.size(), owned);
+    }
+    return static_cast<int>(dlc.size());
+}
+
+// The Steamworks ABI fixes this signature.
+// NOLINTBEGIN(bugprone-easily-swappable-parameters)
+bool FUMAROLE_THISCALL dlc_data_by_index(Interface* self, int index, AppId* app, bool* available,
+                                         char* name, int name_size) {
+    // NOLINTEND(bugprone-easily-swappable-parameters)
+    std::vector<account::Dlc> dlc = self->client->connection().dlc();
+    if (index < 0 || static_cast<std::size_t>(index) >= dlc.size()) {
+        return false;
+    }
+    const account::Dlc& entry = dlc[static_cast<std::size_t>(index)];
+    if (app != nullptr) {
+        *app = entry.app_id;
+    }
+    if (available != nullptr) {
+        *available = entry.available;
+    }
+    if (name != nullptr && name_size > 0) {
+        std::size_t copied = entry.name.copy(name, static_cast<std::size_t>(name_size) - 1);
+        name[copied] = '\0';
+    }
+    if (self->client->first_call("BGetDLCDataByIndex " + std::to_string(index))) {
+        lucent::info("steamclient", "BGetDLCDataByIndex({}) -> {} available {} owned {}", index,
+                     entry.app_id, entry.available, entry.owned);
+    }
+    return true;
+}
+
 } // namespace
 
 std::vector<ServedMethod> apps_methods() {
@@ -63,6 +103,8 @@ std::vector<ServedMethod> apps_methods() {
         serve("GetCurrentGameLanguage", &current_game_language),
         serve("GetCurrentBetaName", &current_beta_name),
         serve("GetAppOwner", &app_owner),
+        serve("GetDLCCount", &dlc_count),
+        serve("BGetDLCDataByIndex", &dlc_data_by_index),
     };
 }
 

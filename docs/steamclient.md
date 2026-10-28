@@ -32,6 +32,9 @@ runs it under Wine.
 - `FUMAROLE_CONFIG_DIR`: the host's fumarole config dir holding the stored account. Under Wine a
   host path (`/home/...`) is mapped to a Windows path with Wine's `wine_get_dos_file_name`; Wine does
   not pass `HOME` to Windows processes. Without it: `%APPDATA%\fumarole`.
+- `FUMAROLE_DATA_DIR`: the host's fumarole data dir, mapped the same way; it holds the app's user
+  data folder and local cloud store (`docs/cloud.md`). Without it: Lucent's data directory in the
+  prefix.
 - `LUCENT_LOG_FILE`: where the DLL logs (a Windows path, e.g. `Z:\...`).
 
 ## Interfaces
@@ -64,11 +67,24 @@ runs it under Wine.
   A served name a version lacks (a removed accessor) is skipped.
 - Served: ISteamClient (pipes, user, all accessors, hooks accepted); ISteamUser (`GetHSteamUser`,
   `BLoggedOn`, `GetSteamID`, `GetAuthSessionTicket`, `CancelAuthTicket`,
-  `RequestEncryptedAppTicket`, `GetEncryptedAppTicket`); ISteamApps (`BIsSubscribed`,
-  `BIsSubscribedApp`, `BIsDlcInstalled` = owned, `BIsLowViolence` = false,
-  `GetCurrentGameLanguage`, `GetCurrentBetaName` = public, `GetAppOwner`); ISteamUtils (`GetAppID`,
-  time, IP country, universe, UI language, API call results, `RunFrame`); ISteamFriends
-  (`GetPersonaName`); ISteamAppTicket (`GetAppOwnershipTicketData`).
+  `RequestEncryptedAppTicket`, `GetEncryptedAppTicket`, `GetUserDataFolder` =
+  `<data>/userdata/<appid>/local`, `GetVoiceOptimalSampleRate` = 0, no voice); ISteamApps
+  (`BIsSubscribed`, `BIsSubscribedApp`, `BIsDlcInstalled` = owned, `BIsLowViolence` = false,
+  `GetCurrentGameLanguage`, `GetCurrentBetaName` = public, `GetAppOwner`, `GetDLCCount` and
+  `BGetDLCDataByIndex` from `account::app_dlc`); ISteamUtils (`GetAppID`, time, IP country,
+  universe, UI language, API call results, `RunFrame`, `IsSteamRunningOnSteamDeck` = false);
+  ISteamFriends (`GetPersonaName`); ISteamAppTicket (`GetAppOwnershipTicketData`);
+  ISteamUserStats (`RequestCurrentStats`, `GetStat`/`SetStat` int and float,
+  `GetAchievement`, `GetAchievementAndUnlockTime`, `SetAchievement`, `StoreStats`,
+  `GetAchievementDisplayAttribute`, `GetNumAchievements`, `GetAchievementName`; `docs/stats.md`);
+  ISteamRemoteStorage (file write, read, async, streams, exists, size, timestamp, count, names,
+  quota from app info `ufs/quota`, cloud enabled when that quota is set; `docs/cloud.md`).
+- Served as not available, with the documented values: ISteamNetworking `AllowP2PPacketRelay` =
+  true (always true); ISteamNetworkingUtils `CheckPingDataUpToDate` = false (no ping data);
+  ISteamController/ISteamInput `RunFrame` (nothing to poll; games read controllers from the OS);
+  ISteamInventory `LoadItemDefinitions` = true with `SteamInventoryDefinitionUpdate_t` (4702)
+  posted at once, `GetItemDefinitionIDs` = false with count 0. Item definitions would need
+  `Inventory.GetItemDefMeta` plus the definition archive and its properties; not built.
 
 ## Data flow
 
@@ -81,9 +97,22 @@ the worker and complete their `SteamAPICall_t` with `EncryptedAppTicketResponse_
 `SteamAPICallCompleted_t` (703). Auth session tickets (`account::AuthTickets`) are a game connect
 token, a 24-byte session header and the app ownership ticket; the token and header are registered
 through `ClientAuthList`, and `ClientAuthListAck` posts `GetAuthSessionTicketResponse_t` (163).
-The session never sends `ClientGamesPlayed`, so it does not mark the account as playing; no game
-tried so far needed it. `SteamUser022`+ pass a remote identity to `GetAuthSessionTicket`; it is not
-yet bound into the ticket.
+`SteamUser022`+ pass a remote identity (`SteamNetworkingIdentity`) to `GetAuthSessionTicket`:
+its string form (`networking_identity.*`, GameNetworkingSockets' `ToString` format:
+`steamid:<id>`, `ip:<a.b.c.d[:port]>`, `str:<text>`, ...) plus a NUL is registered as the
+ticket's `server_secret` in `ClientAuthList`, as SteamKit does for web API tickets; a null or
+invalid identity leaves the ticket unbound. Bloons TD 6 passes an IP identity and Steam
+acknowledges the bound ticket.
+
+At sign-in the session also reads the running app's PICS info (DLC list, cloud quota) and creates
+its `stats::UserStats`; after `SteamServersConnected_t` the worker loads the stats, as Steam does
+at app start, and posts `UserStatsReceived_t` (1101); `RequestCurrentStats` does the same again.
+`StoreStats` runs on the worker and posts `UserStatsStored_t` (1102), then
+`UserAchievementStored_t` (1103) for each achievement Steam newly records. Remote storage answers
+from the local cloud store on the game's thread; async calls complete at once
+(`RemoteStorageFileWriteAsyncComplete_t` 1331, `RemoteStorageFileReadAsyncComplete_t` 1332). The
+session never sends `ClientGamesPlayed`, so it does not mark the account as playing; no game tried
+so far needed it.
 
 ## Build
 
@@ -98,10 +127,14 @@ generates) and curl (Schannel, WebSockets) are pinned in `deps.py` and built per
     uv run --frozen python -m tools.fumarole_tools.wine_run 3606890 --seconds 150
 
 Upload Labs (3606890, x64, `SteamClient021`, the regression install in `scratch/games/UploadLabs`)
-asks both questions at start: `fumarole.log` shows `GetAuthSessionTicket(3606890) -> EResult 1
-from Steam, 234 bytes`, `Steam acknowledged auth session ticket 1`, and one
-`BIsDlcInstalled(<dlc>) -> false (licence list from Steam, ...)` per DLC; the frame shows the lab
-after about two minutes of loading. Snakebird (357300, x86) is the `SteamClient017` check.
+shows `user stats of app 3606890 -> EResult 1 from Steam`, `GetAuthSessionTicket(3606890) ->
+EResult 1 from Steam, 234 bytes`, `auth session ticket bound to remote identity: none` and `Steam
+acknowledged auth session ticket 1`; the frame shows the lab after about two minutes of loading.
+Vampire Survivors (1794680) adds `GetDLCCount() -> 8`, one `BGetDLCDataByIndex` per DLC, one
+`GetAchievement(<name>) -> unlocked (stats from Steam)` per achievement and the cloud save read
+from the store; Bloons TD 6 (960090) the IP-bound ticket and the inventory and user data folder
+answers. None of the three logs a `not served:` line. Snakebird (357300, x86) is the
+`SteamClient017` check.
 
 `wine_run` asks `fumarole launch <appid> --json` for the command (`docs/launch.md`), runs it inside
 `gamescope --backend headless` (child `WAYLAND_DISPLAY` empty), saves a frame from Gamescope's

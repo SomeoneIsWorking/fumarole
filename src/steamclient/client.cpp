@@ -14,7 +14,8 @@ constexpr HSteamUser kGlobalUser = 1;
 
 Client::Client(const Config& config)
     : app_id_(config.app_id().value_or(0)), started_(std::chrono::steady_clock::now()),
-      callbacks_(kGlobalUser), connection_(config, callbacks_) {
+      callbacks_(kGlobalUser), user_data_(config.data_dir(), app_id_),
+      cloud_store_(user_data_.remote_dir()), connection_(config, callbacks_) {
     lucent::info("steamclient", "fumarole steamclient loaded for app {}", app_id_);
     if (app_id_ == 0) {
         lucent::error("steamclient", "no app id: SteamAppId and SteamGameId are unset");
@@ -36,7 +37,7 @@ Interface* Client::interface(std::string_view version) {
             continue;
         }
         auto instance = std::make_unique<Instance>();
-        instance->vtable = build_vtable(*spec, served_methods(spec->family));
+        instance->vtable = build_vtable(*spec, served_methods(*spec));
         instance->object.vtable = instance->vtable.data();
         instance->object.client = this;
         instance->object.spec = spec;
@@ -100,6 +101,16 @@ const char* Client::ip_country() {
     return keep(ip_country_, std::move(value));
 }
 
+bool Client::first_call(std::string key) {
+    std::lock_guard lock(mutex_);
+    return seen_calls_.insert(std::move(key)).second;
+}
+
+const char* Client::kept(std::string text) {
+    std::lock_guard lock(mutex_);
+    return kept_strings_.insert(std::move(text)).first->c_str();
+}
+
 bool Client::shut_down_if_all_pipes_closed() {
     {
         std::lock_guard lock(mutex_);
@@ -112,6 +123,9 @@ bool Client::shut_down_if_all_pipes_closed() {
         shut_down_ = true;
     }
     connection_.stop();
+    std::set<std::string> changed = cloud_store_.changed();
+    lucent::info("steamclient", "cloud: {} files changed by the game, kept in {} (upload is off)",
+                 changed.size(), user_data_.remote_dir().string());
     gaps_.summarize();
     return true;
 }

@@ -1,13 +1,16 @@
 #include "steamclient/served.h"
 
+#include <string_view>
+
 namespace fumarole::steamclient {
 
-std::vector<ServedMethod> served_methods(std::string_view family) {
+std::vector<ServedMethod> served_methods(const InterfaceSpec& spec) {
+    std::string_view family = spec.family;
     if (family == "ISteamClient") {
         return client_methods();
     }
     if (family == "ISteamUser") {
-        return user_methods();
+        return user_methods(spec);
     }
     if (family == "ISteamApps") {
         return apps_methods();
@@ -20,6 +23,27 @@ std::vector<ServedMethod> served_methods(std::string_view family) {
     }
     if (family == "ISteamAppTicket") {
         return app_ticket_methods();
+    }
+    if (family == "ISteamUserStats") {
+        return user_stats_methods();
+    }
+    if (family == "ISteamRemoteStorage") {
+        return remote_storage_methods();
+    }
+    if (family == "ISteamNetworking") {
+        return networking_methods();
+    }
+    if (family == "ISteamNetworkingUtils") {
+        return networking_utils_methods();
+    }
+    if (family == "ISteamController") {
+        return controller_methods();
+    }
+    if (family == "ISteamInput") {
+        return input_methods();
+    }
+    if (family == "ISteamInventory") {
+        return inventory_methods();
     }
     return {};
 }

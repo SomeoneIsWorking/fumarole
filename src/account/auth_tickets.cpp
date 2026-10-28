@@ -52,7 +52,7 @@ void AuthTickets::on_acknowledged(Acknowledged handler) {
     acknowledged_ = std::move(handler);
 }
 
-AuthSessionTicket AuthTickets::issue(std::uint32_t app_id) {
+AuthSessionTicket AuthTickets::issue(std::uint32_t app_id, const std::string& remote_identity) {
     AuthSessionTicket out;
     OwnershipTicket ownership = tickets_.app_ownership_ticket(app_id);
     if (ownership.eresult != cm::kResultOk) {
@@ -86,6 +86,10 @@ AuthSessionTicket AuthTickets::issue(std::uint32_t app_id) {
     entry.set_gameid(app_id);
     entry.set_ticket(registered);
     entry.set_ticket_crc(out.crc);
+    if (!remote_identity.empty()) {
+        // Steam's client registers the identity NUL-terminated.
+        entry.set_server_secret(remote_identity + std::string(1, '\0'));
+    }
     {
         std::lock_guard lock(mutex_);
         active_[out.crc] = std::move(entry);

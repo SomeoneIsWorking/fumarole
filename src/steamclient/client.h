@@ -1,11 +1,14 @@
 #pragma once
 
+#include "cloud/local_store.h"
 #include "config/config.h"
 #include "steamclient/callbacks.h"
 #include "steamclient/connection.h"
 #include "steamclient/gap_log.h"
+#include "steamclient/remote_storage_state.h"
 #include "steamclient/steam_types.h"
 #include "steamclient/vtable.h"
+#include "userdata/app_user_data.h"
 
 #include <chrono>
 #include <map>
@@ -53,6 +56,19 @@ class Client {
     GapLog& gaps() {
         return gaps_;
     }
+    const userdata::AppUserData& user_data() const {
+        return user_data_;
+    }
+    cloud::LocalStore& cloud_store() {
+        return cloud_store_;
+    }
+    RemoteStorageState& remote_storage() {
+        return remote_storage_;
+    }
+    // True the first time `key` is seen, for logging a frequently called method once per subject.
+    bool first_call(std::string key);
+    // A C string that stays valid for the client's life; the same text gives the same pointer.
+    const char* kept(std::string text);
     std::chrono::steady_clock::time_point started() const {
         return started_;
     }
@@ -67,6 +83,9 @@ class Client {
     std::chrono::steady_clock::time_point started_;
     Callbacks callbacks_;
     GapLog gaps_;
+    userdata::AppUserData user_data_;
+    cloud::LocalStore cloud_store_;
+    RemoteStorageState remote_storage_;
     Connection connection_;
     mutable std::mutex mutex_;
     std::map<std::string, std::unique_ptr<Instance>, std::less<>> instances_;
@@ -74,6 +93,8 @@ class Client {
     HSteamPipe next_pipe_ = 1;
     bool user_connected_ = false;
     bool shut_down_ = false;
+    std::set<std::string, std::less<>> seen_calls_;
+    std::set<std::string, std::less<>> kept_strings_;
     std::string persona_name_;
     std::string ip_country_;
 };
