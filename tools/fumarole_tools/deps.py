@@ -19,6 +19,8 @@ class Dependency:
     url: str
     sha256: str
     cmake_args: tuple[str, ...]
+    # Directory of the top-level CMakeLists.txt inside the release tarball.
+    source_subdir: str = "."
 
 
 ABSEIL = Dependency(
@@ -45,7 +47,41 @@ PROTOBUF = Dependency(
     ),
 )
 
-ALL = (ABSEIL, PROTOBUF)
+XZ = Dependency(
+    name="xz",
+    version="5.8.4",
+    url="https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz",
+    sha256="0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9",
+    cmake_args=(
+        "-DBUILD_TESTING=OFF",
+        "-DXZ_NLS=OFF",
+        "-DXZ_DOC=OFF",
+        "-DXZ_TOOL_XZ=OFF",
+        "-DXZ_TOOL_XZDEC=OFF",
+        "-DXZ_TOOL_LZMADEC=OFF",
+        "-DXZ_TOOL_LZMAINFO=OFF",
+        "-DXZ_TOOL_SCRIPTS=OFF",
+        "-DXZ_TOOL_SYMLINKS=OFF",
+        "-DXZ_TOOL_SYMLINKS_LZMA=OFF",
+    ),
+)
+
+ZSTD = Dependency(
+    name="zstd",
+    version="1.5.7",
+    url="https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+    sha256="eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+    cmake_args=(
+        "-DZSTD_BUILD_PROGRAMS=OFF",
+        "-DZSTD_BUILD_SHARED=OFF",
+        "-DZSTD_BUILD_STATIC=ON",
+        "-DZSTD_BUILD_TESTS=OFF",
+        "-DZSTD_LEGACY_SUPPORT=OFF",
+    ),
+    source_subdir="build/cmake",
+)
+
+ALL = (ABSEIL, PROTOBUF, XZ, ZSTD)
 
 
 def toolchain_tag() -> str:
@@ -101,7 +137,7 @@ def build(dep: Dependency, work: Path) -> Path:
     prefix_path = ";".join(str(prefix_of(d)) for d in ALL if d != dep)
     subprocess.run(
         [
-            "cmake", "-S", str(source), "-B", str(build_dir), "-G", "Ninja",
+            "cmake", "-S", str(source / dep.source_subdir), "-B", str(build_dir), "-G", "Ninja",
             "-DCMAKE_BUILD_TYPE=Release",
             "-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++",
             "-DCMAKE_CXX_STANDARD=20",
