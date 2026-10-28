@@ -25,9 +25,12 @@ endif()
 
 find_package(absl CONFIG REQUIRED)
 find_package(protobuf CONFIG REQUIRED)
+find_package(liblzma CONFIG REQUIRED)
+find_package(zstd CONFIG REQUIRED)
 
-# Lucent is the project logger and config reader. Shared, not vendored.
+# Lucent is the project logger, config reader and ZIP reader. Shared, not vendored.
 set(LUCENT_ROOT "$ENV{HOME}/repo/lucent" CACHE PATH "Shared Lucent checkout")
+set(LUCENT_BUILD_ZIP ON)
 add_subdirectory("${LUCENT_ROOT}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
 
 include(cmake/SteamProtobufs.cmake)

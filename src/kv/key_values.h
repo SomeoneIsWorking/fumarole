@@ -24,6 +24,9 @@ class Node {
 // Text KeyValues ("VDF"): quoted or bare tokens, // comments, [$PLATFORM] conditionals ignored.
 Node parse_text(std::string_view text);
 
+// Text KeyValues for `root`'s children, tab-indented; a node with children is a block.
+std::string write_text(const Node& root);
+
 // Binary KeyValues as carried in PICS package buffers.
 Node parse_binary(std::span<const std::byte> bytes);
 

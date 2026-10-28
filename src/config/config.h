@@ -15,6 +15,10 @@ class Config {
     const std::filesystem::path& config_dir() const {
         return config_dir_;
     }
+    // Application data: install records, saved manifests, default install root.
+    const std::filesystem::path& data_dir() const {
+        return data_dir_;
+    }
     const std::filesystem::path& scratch_dir() const {
         return scratch_dir_;
     }
@@ -29,6 +33,7 @@ class Config {
 
   private:
     std::filesystem::path config_dir_;
+    std::filesystem::path data_dir_;
     std::filesystem::path scratch_dir_;
     std::optional<std::uint32_t> app_id_;
     std::vector<std::filesystem::path> steam_roots_;

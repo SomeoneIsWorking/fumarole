@@ -9,6 +9,9 @@ set(FUMAROLE_PROTOBUFS_FILES
     "steammessages_clientserver.proto|fca809d35108dd06b60ec7bd09427505b0bb30d8c03d98b0fff3d7634b5165aa"
     "steammessages_clientserver_login.proto|beedb1526f280ddc59133f4ca8987c1043837003d38fa50f3079c4bee24ced1b"
     "steammessages_clientserver_appinfo.proto|493713f7e293fcab7deffdd3d9a0a4bbea964b1d34f9901c9f4facd0ff0d9121"
+    "steammessages_clientserver_2.proto|29772a64601c8c3a1ce3427d4401e2483f0397f2e55ab0fdc861289a92833421"
+    "steammessages_contentsystem.steamclient.proto|2315d394e32e72e001b42e91be412df1e8e4a649651551833095ed415232db72"
+    "content_manifest.proto|104b66386fd09b195bda60998aaa3568c668c52576143f50d8bae197c4955b04"
 )
 
 set(_proto_dir "${CMAKE_BINARY_DIR}/steam-protobufs/${FUMAROLE_PROTOBUFS_COMMIT}")

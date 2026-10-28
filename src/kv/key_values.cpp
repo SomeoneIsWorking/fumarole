@@ -285,4 +285,56 @@ Node parse_binary(std::span<const std::byte> bytes) {
     return BinaryParser(bytes).parse_root();
 }
 
+namespace {
+
+void write_quoted(std::string& out, std::string_view text) {
+    out.push_back('"');
+    for (char c : text) {
+        switch (c) {
+        case '"':
+        case '\\':
+            out.push_back('\\');
+            out.push_back(c);
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            out.push_back(c);
+            break;
+        }
+    }
+    out.push_back('"');
+}
+
+void write_children(std::string& out, const Node& parent, size_t depth) {
+    for (const Node& node : parent.children) {
+        out.append(depth, '\t');
+        write_quoted(out, node.key);
+        if (node.children.empty()) {
+            out += "\t\t";
+            write_quoted(out, node.value);
+            out.push_back('\n');
+            continue;
+        }
+        out.push_back('\n');
+        out.append(depth, '\t');
+        out += "{\n";
+        write_children(out, node, depth + 1);
+        out.append(depth, '\t');
+        out += "}\n";
+    }
+}
+
+} // namespace
+
+std::string write_text(const Node& root) {
+    std::string out;
+    write_children(out, root, 0);
+    return out;
+}
+
 } // namespace fumarole::kv

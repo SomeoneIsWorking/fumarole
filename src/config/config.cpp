@@ -1,6 +1,7 @@
 #include "config/config.h"
 
 #include <lucent/config.h>
+#include <lucent/platform.h>
 
 #include <charconv>
 #include <stdexcept>
@@ -33,6 +34,18 @@ Config Config::from_environment() {
     std::filesystem::path config_root = xdg_config.empty() ? std::filesystem::path(home) / ".config"
                                                            : std::filesystem::path(xdg_config);
     config.config_dir_ = config_root / "fumarole";
+
+    lucent::platform::Environment environment;
+    environment.home = home;
+    environment.xdg_data_home = lucent::config::text("XDG_DATA_HOME");
+    environment.appdata = lucent::config::text("APPDATA");
+    environment.local_appdata = lucent::config::text("LOCALAPPDATA");
+    std::optional<std::filesystem::path> data =
+        lucent::platform::resolve_data_directory("fumarole", environment);
+    if (!data) {
+        throw std::runtime_error("no data directory for this platform");
+    }
+    config.data_dir_ = *data;
 
     const std::string& scratch = lucent::config::text("FUMAROLE_SCRATCH");
     config.scratch_dir_ = scratch.empty() ? std::filesystem::current_path() / "scratch"

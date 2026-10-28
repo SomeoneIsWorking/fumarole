@@ -24,6 +24,10 @@ class Session {
     std::uint64_t steam_id() const {
         return steam_id_;
     }
+    // The CM's cell for this connection, for picking nearby content servers.
+    std::uint32_t cell_id() const {
+        return cell_id_;
+    }
     cm::Client& client() {
         return client_;
     }
@@ -35,6 +39,7 @@ class Session {
   private:
     cm::Client& client_;
     std::uint64_t steam_id_ = 0;
+    std::uint32_t cell_id_ = 0;
     std::future<cm::Packet> licence_packet_;
     CMsgClientLicenseList licences_;
     bool licences_ready_ = false;

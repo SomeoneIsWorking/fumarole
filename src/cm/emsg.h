@@ -22,6 +22,8 @@ enum class EMsg : std::uint16_t {
     ClientGetAppOwnershipTicket = 857,
     ClientGetAppOwnershipTicketResponse = 858,
     ClientServerUnavailable = 5500,
+    ClientGetDepotDecryptionKey = 5438,
+    ClientGetDepotDecryptionKeyResponse = 5439,
     ClientLogon = 5514,
     ClientRequestEncryptedAppTicket = 5526,
     ClientRequestEncryptedAppTicketResponse = 5527,
@@ -41,6 +43,7 @@ inline constexpr std::uint64_t kNoJob = ~0ULL;
 inline constexpr int kResultOk = 1;
 inline constexpr int kResultFail = 2;
 inline constexpr int kResultFileNotFound = 9;
+inline constexpr int kResultAccessDenied = 15;
 inline constexpr int kResultExpired = 27;
 
 } // namespace fumarole::cm

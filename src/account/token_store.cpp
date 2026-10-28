@@ -1,11 +1,7 @@
 #include "account/token_store.h"
 
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include "fs/atomic_file.h"
 
-#include <cerrno>
-#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -52,22 +48,7 @@ void TokenStore::save(const StoredAccount& account) const {
     text << "account_name=" << account.account_name << '\n'
          << "steam_id=" << account.steam_id << '\n'
          << "refresh_token=" << account.refresh_token << '\n';
-    std::string bytes = text.str();
-
-    std::filesystem::path temp = path_;
-    temp += ".new";
-    int fd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
-    if (fd < 0) {
-        throw std::runtime_error("cannot write " + temp.string() + ": " + std::strerror(errno));
-    }
-    bool ok = ::fchmod(fd, 0600) == 0 &&
-              ::write(fd, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()) &&
-              ::fsync(fd) == 0;
-    ::close(fd);
-    if (!ok || ::rename(temp.c_str(), path_.c_str()) != 0) {
-        std::filesystem::remove(temp);
-        throw std::runtime_error("cannot write " + path_.string());
-    }
+    fs::write_file_atomically(path_, text.str(), 0600);
 }
 
 } // namespace fumarole::account

@@ -64,6 +64,7 @@ Session::Session(cm::Client& client, const StoredAccount& account) : client_(cli
                                  " (extended " + std::to_string(body.eresult_extended()) + ")");
     }
     steam_id_ = packet.header.steamid();
+    cell_id_ = body.cell_id();
     client_.set_session(steam_id_, packet.header.client_sessionid());
     int heartbeat = body.legacy_out_of_game_heartbeat_seconds() > 0
                         ? body.legacy_out_of_game_heartbeat_seconds()

@@ -1,6 +1,7 @@
 # Project state
 
-Current focus: first proof (sign-in, licence list, tickets, then one native game to its title).
+Current focus: macOS Windows games: `install` done; next `update`, then the in-process Windows
+`steamclient` under Wine.
 
 | Capability | State |
 |---|---|
@@ -13,6 +14,10 @@ Current focus: first proof (sign-in, licence list, tickets, then one native game
 | Encrypted app tickets | partial: request works; Steam declines (EResult Fail) for apps with no developer-configured encrypted-ticket key |
 | In-process `steamclient.so` | missing |
 | Auth session tickets | missing |
-| install / update / verify / uninstall | missing |
+| `fumarole install` (depot choice, keys, request codes, manifests, parallel chunks, flags, resume) | verified: Snakebird (357300) Windows depot, 188 files byte-identical to Valve's install of the same manifest; Terraria (105600) Windows depot, 16017 files, interrupted and resumed (1495 chunks kept); about 4 MiB/s fetched on a ~5 MiB/s line |
+| `fumarole verify` | verified: 0 missing / 0 wrong on both; a flipped byte is reported and the next `install` refetches one chunk |
+| CDN auth tokens (403 from third-party CDNs) | missing: fails with the 403 |
+| Beta branches, encrypted branch manifests, shared-install redistributables | missing |
+| update / uninstall | missing |
 
 Baseline: Valve's Steam client on the same account.

@@ -6,12 +6,16 @@
 #include "account/token_store.h"
 #include "cm/client.h"
 #include "config/config.h"
+#include "content/installer.h"
+#include "content/verifier.h"
 
 #include <lucent/log.h>
+#include <lucent/text.h>
 
 #include <charconv>
 #include <cstdio>
 #include <ctime>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -99,9 +103,132 @@ int ticket(const Config& config, std::uint32_t app_id) {
     return 0;
 }
 
+struct InstallArguments {
+    content::InstallRequest request;
+    bool json = false;
+};
+
+constexpr double kMegabyte = 1024.0 * 1024.0;
+
+void print_install_json(const content::InstallReport& report) {
+    const content::InstallRecord& record = report.record;
+    std::string out = "{\"app_id\":" + std::to_string(record.app_id) +
+                      ",\"name\":" + lucent::text::json_quote(record.name) +
+                      ",\"path\":" + lucent::text::json_quote(record.path.string()) +
+                      ",\"os\":" + lucent::text::json_quote(record.platform.os) +
+                      ",\"build_id\":" + lucent::text::json_quote(record.build_id) +
+                      ",\"depots\":[";
+    for (size_t i = 0; i < record.depots.size(); ++i) {
+        const content::InstalledDepot& depot = record.depots[i];
+        out += (i == 0 ? "" : ",");
+        out += "{\"depot_id\":" + std::to_string(depot.depot_id) + ",\"manifest_id\":\"" +
+               std::to_string(depot.manifest_id) + "\",\"size\":" + std::to_string(depot.size) +
+               "}";
+    }
+    out += "],\"files\":" + std::to_string(report.totals.files) +
+           ",\"chunks_fetched\":" + std::to_string(report.totals.chunks_fetched) +
+           ",\"chunks_present\":" + std::to_string(report.totals.chunks_present) +
+           ",\"bytes_fetched\":" + std::to_string(report.totals.bytes_fetched) +
+           ",\"bytes_written\":" + std::to_string(report.totals.bytes_written) +
+           ",\"seconds\":" + std::to_string(report.seconds) + "}";
+    std::printf("%s\n", out.c_str());
+}
+
+int install(const Config& config, const InstallArguments& arguments) {
+    account::TokenStore tokens(config.config_dir());
+    cm::Client client;
+    account::Session session(client, stored_or_throw(tokens));
+    content::InstallStore store(config.data_dir());
+    content::Installer installer(session, store, config.data_dir() / "apps");
+    content::InstallReport report = installer.install(arguments.request);
+    double seconds = std::max(report.seconds, 0.001);
+    lucent::info("install",
+                 "app {} installed: {} files, {} chunks fetched ({:.1f} MiB), {} already present, "
+                 "{:.1f} MiB written in {:.1f} s ({:.1f} MiB/s fetched)",
+                 report.record.app_id, report.totals.files, report.totals.chunks_fetched,
+                 static_cast<double>(report.totals.bytes_fetched) / kMegabyte,
+                 report.totals.chunks_present,
+                 static_cast<double>(report.totals.bytes_written) / kMegabyte, seconds,
+                 static_cast<double>(report.totals.bytes_fetched) / kMegabyte / seconds);
+    if (arguments.json) {
+        print_install_json(report);
+    }
+    return 0;
+}
+
+int verify(const Config& config, std::uint32_t app_id, bool json) {
+    content::InstallStore store(config.data_dir());
+    std::optional<content::InstallRecord> record = store.load(app_id);
+    if (!record) {
+        throw std::runtime_error("app " + std::to_string(app_id) + " is not installed by fumarole");
+    }
+    content::VerifyReport report = content::Verifier(store).verify(*record);
+    for (const std::string& path : report.missing) {
+        lucent::warn("verify", "missing: {}", path);
+    }
+    for (const std::string& path : report.wrong) {
+        lucent::warn("verify", "wrong size or hash: {}", path);
+    }
+    lucent::info("verify",
+                 "app {}: {} files, {:.1f} MiB checked in {:.1f} s; {} missing, {} wrong{}", app_id,
+                 report.files, static_cast<double>(report.bytes) / kMegabyte, report.seconds,
+                 report.missing.size(), report.wrong.size(),
+                 record->complete ? "" : " (install incomplete)");
+    if (json) {
+        std::printf("{\"app_id\":%u,\"ok\":%s,\"complete\":%s,\"files\":%zu,\"bytes\":%llu,"
+                    "\"missing\":%zu,\"wrong\":%zu}\n",
+                    app_id, report.ok() ? "true" : "false", record->complete ? "true" : "false",
+                    report.files, static_cast<unsigned long long>(report.bytes),
+                    report.missing.size(), report.wrong.size());
+    }
+    return report.ok() && record->complete ? 0 : 1;
+}
+
 int usage() {
-    std::fprintf(stderr, "usage: fumarole auth [--from-steam] | list | ticket <appid>\n");
+    std::fprintf(stderr, "usage: fumarole auth [--from-steam] | list | ticket <appid>\n"
+                         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
+                         "[--json]\n"
+                         "       fumarole verify <appid> [--json]\n");
     return 2;
+}
+
+std::optional<std::uint32_t> parse_app_id(std::string_view text) {
+    std::uint32_t app_id = 0;
+    auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), app_id);
+    if (ec != std::errc() || ptr != text.data() + text.size() || app_id == 0) {
+        return std::nullopt;
+    }
+    return app_id;
+}
+
+std::optional<InstallArguments> parse_install(int argc, char** argv) {
+    if (argc < 3) {
+        return std::nullopt;
+    }
+    InstallArguments arguments;
+    std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+    if (!app_id) {
+        return std::nullopt;
+    }
+    arguments.request.app_id = *app_id;
+    arguments.request.platform.os = content::host_os();
+    for (int i = 3; i < argc; ++i) {
+        std::string_view flag(argv[i]);
+        if (flag == "--json") {
+            arguments.json = true;
+        } else if (flag == "--os" && i + 1 < argc) {
+            std::string_view os(argv[++i]);
+            if (os != "windows" && os != "macos" && os != "linux") {
+                return std::nullopt;
+            }
+            arguments.request.platform.os = os;
+        } else if (flag == "--path" && i + 1 < argc) {
+            arguments.request.path = std::filesystem::path(argv[++i]);
+        } else {
+            return std::nullopt;
+        }
+    }
+    return arguments;
 }
 
 int run(int argc, char** argv) {
@@ -121,13 +248,17 @@ int run(int argc, char** argv) {
         return list(config);
     }
     if (command == "ticket" && argc == 3) {
-        std::uint32_t app_id = 0;
-        std::string_view text(argv[2]);
-        auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), app_id);
-        if (ec != std::errc() || ptr != text.data() + text.size()) {
-            return usage();
-        }
-        return ticket(config, app_id);
+        std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+        return app_id ? ticket(config, *app_id) : usage();
+    }
+    if (command == "install") {
+        std::optional<InstallArguments> arguments = parse_install(argc, argv);
+        return arguments ? install(config, *arguments) : usage();
+    }
+    if (command == "verify" &&
+        (argc == 3 || (argc == 4 && std::string_view(argv[3]) == "--json"))) {
+        std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+        return app_id ? verify(config, *app_id, argc == 4) : usage();
     }
     return usage();
 }

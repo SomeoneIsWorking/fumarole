@@ -1,0 +1,51 @@
+#pragma once
+
+#include "content/depots.h"
+#include "content/manifest.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace fumarole::content {
+
+struct InstalledDepot {
+    std::uint32_t depot_id = 0;
+    std::uint64_t manifest_id = 0;
+    std::uint64_t size = 0;
+};
+
+// What fumarole installed for one app; `complete` is false while an install is under way or was
+// interrupted, which the next `install` resumes.
+struct InstallRecord {
+    std::uint32_t app_id = 0;
+    std::string name;
+    std::filesystem::path path;
+    Platform platform;
+    std::string build_id;
+    bool complete = false;
+    std::vector<InstalledDepot> depots;
+};
+
+// Install records (`installed/<appid>.vdf`) and the clear-name manifests they point at
+// (`manifests/<depot>_<manifest>.manifest`), under fumarole's data directory.
+class InstallStore {
+  public:
+    explicit InstallStore(std::filesystem::path data_dir);
+
+    std::optional<InstallRecord> load(std::uint32_t app_id) const;
+    void save(const InstallRecord& record) const;
+
+    void save_manifest(const Manifest& manifest) const;
+    std::optional<Manifest> load_manifest(std::uint32_t depot_id, std::uint64_t manifest_id) const;
+
+  private:
+    std::filesystem::path record_path(std::uint32_t app_id) const;
+    std::filesystem::path manifest_path(std::uint32_t depot_id, std::uint64_t manifest_id) const;
+
+    std::filesystem::path dir_;
+};
+
+} // namespace fumarole::content
