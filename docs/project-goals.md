@@ -11,6 +11,11 @@ Success means:
 - A CLI with Legendary's command shape (`auth`, `list`, `install`, `update`, `verify`,
   `uninstall`, `launch`, JSON output) so openSU can drive it.
 
+- macOS first: Steam on macOS has no Proton, so a Windows game from the user's library installs
+  through fumarole's `install` (Windows depots) and runs under Wine on macOS with fumarole's
+  Windows `steamclient` in process. openSU's macOS build drives it (user, 2026-10-28: "I'm asking
+  fumarole mainly for macOS maybe because macOS Steam has no proton").
+
 Non-goals:
 - Emulation. Never answer "owned" or make up a ticket. No Goldberg code or design.
 - Vendoring the Steamworks SDK headers (licence forbids redistribution).
