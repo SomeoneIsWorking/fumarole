@@ -12,6 +12,8 @@ class Config {
   public:
     static Config from_environment();
 
+    // FUMAROLE_CONFIG_DIR (a host path under Wine), else $XDG_CONFIG_HOME/fumarole (POSIX) or
+    // %APPDATA%\fumarole (Windows). Holds the stored account.
     const std::filesystem::path& config_dir() const {
         return config_dir_;
     }
@@ -26,7 +28,7 @@ class Config {
     std::optional<std::uint32_t> app_id() const {
         return app_id_;
     }
-    // Candidate desktop Steam client roots on this machine, most preferred first.
+    // Candidate desktop Steam client roots on this machine, most preferred first; none on Windows.
     const std::vector<std::filesystem::path>& steam_roots() const {
         return steam_roots_;
     }

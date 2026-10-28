@@ -1,7 +1,12 @@
 #include "cm/web_socket.h"
 
 #include <curl/curl.h>
+
+#ifdef _WIN32
+#include <winsock2.h>
+#else
 #include <poll.h>
+#endif
 
 #include <array>
 #include <stdexcept>
@@ -20,6 +25,24 @@ curl_socket_t socket_of(CURL* curl) {
         return CURL_SOCKET_BAD;
     }
     return sock;
+}
+
+// Whether the socket became ready for `events` (POLLIN or POLLOUT) within the timeout.
+bool wait_socket(curl_socket_t sock, short events, std::chrono::milliseconds timeout) {
+    if (sock == CURL_SOCKET_BAD) {
+        throw std::runtime_error("WebSocket has no socket");
+    }
+#ifdef _WIN32
+    WSAPOLLFD fd{};
+    fd.fd = sock;
+    fd.events = events;
+    return WSAPoll(&fd, 1, static_cast<INT>(timeout.count())) > 0;
+#else
+    pollfd fd{};
+    fd.fd = sock;
+    fd.events = events;
+    return poll(&fd, 1, static_cast<int>(timeout.count())) > 0;
+#endif
 }
 
 } // namespace
@@ -51,23 +74,11 @@ WebSocket::~WebSocket() {
 }
 
 bool WebSocket::wait_readable(std::chrono::milliseconds timeout) {
-    pollfd fd{};
-    fd.fd = socket_of(handle(curl_));
-    fd.events = POLLIN;
-    if (fd.fd == CURL_SOCKET_BAD) {
-        throw std::runtime_error("WebSocket has no socket");
-    }
-    return poll(&fd, 1, static_cast<int>(timeout.count())) > 0;
+    return wait_socket(socket_of(handle(curl_)), POLLIN, timeout);
 }
 
 bool WebSocket::wait_writable() {
-    pollfd fd{};
-    fd.fd = socket_of(handle(curl_));
-    fd.events = POLLOUT;
-    if (fd.fd == CURL_SOCKET_BAD) {
-        throw std::runtime_error("WebSocket has no socket");
-    }
-    return poll(&fd, 1, 5000) > 0;
+    return wait_socket(socket_of(handle(curl_)), POLLOUT, std::chrono::seconds(5));
 }
 
 void WebSocket::send(std::string_view message) {

@@ -48,7 +48,7 @@ void TokenStore::save(const StoredAccount& account) const {
     text << "account_name=" << account.account_name << '\n'
          << "steam_id=" << account.steam_id << '\n'
          << "refresh_token=" << account.refresh_token << '\n';
-    fs::write_file_atomically(path_, text.str(), 0600);
+    fs::write_file_atomically(path_, text.str(), fs::kPrivateFile);
 }
 
 } // namespace fumarole::account

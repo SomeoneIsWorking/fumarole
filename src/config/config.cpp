@@ -1,5 +1,9 @@
 #include "config/config.h"
 
+#ifdef _WIN32
+#include "platform/wine.h"
+#endif
+
 #include <lucent/config.h>
 #include <lucent/platform.h>
 
@@ -22,23 +26,48 @@ std::optional<std::uint32_t> parse_app_id(const std::string& text) {
     return static_cast<std::uint32_t>(value & 0xFFFFFFU);
 }
 
+// FUMAROLE_CONFIG_DIR as given; under Wine a host path is mapped onto Wine's drives.
+std::filesystem::path configured_dir(const std::string& value) {
+#ifdef _WIN32
+    if (value.starts_with('/')) {
+        if (std::optional<std::filesystem::path> mapped = platform::wine_host_path(value)) {
+            return *mapped;
+        }
+    }
+#endif
+    return std::filesystem::path(value);
+}
+
 } // namespace
 
 Config Config::from_environment() {
     Config config;
     const std::string& home = lucent::config::text("HOME");
-    if (home.empty()) {
-        throw std::runtime_error("HOME is not set");
+    const std::string& appdata = lucent::config::text("APPDATA");
+    const std::string& configured = lucent::config::text("FUMAROLE_CONFIG_DIR");
+    if (!configured.empty()) {
+        config.config_dir_ = configured_dir(configured);
+    } else {
+#ifdef _WIN32
+        if (appdata.empty()) {
+            throw std::runtime_error("APPDATA is not set");
+        }
+        config.config_dir_ = std::filesystem::path(appdata) / "fumarole";
+#else
+        if (home.empty()) {
+            throw std::runtime_error("HOME is not set");
+        }
+        const std::string& xdg_config = lucent::config::text("XDG_CONFIG_HOME");
+        config.config_dir_ = (xdg_config.empty() ? std::filesystem::path(home) / ".config"
+                                                 : std::filesystem::path(xdg_config)) /
+                             "fumarole";
+#endif
     }
-    const std::string& xdg_config = lucent::config::text("XDG_CONFIG_HOME");
-    std::filesystem::path config_root = xdg_config.empty() ? std::filesystem::path(home) / ".config"
-                                                           : std::filesystem::path(xdg_config);
-    config.config_dir_ = config_root / "fumarole";
 
     lucent::platform::Environment environment;
     environment.home = home;
     environment.xdg_data_home = lucent::config::text("XDG_DATA_HOME");
-    environment.appdata = lucent::config::text("APPDATA");
+    environment.appdata = appdata;
     environment.local_appdata = lucent::config::text("LOCALAPPDATA");
     std::optional<std::filesystem::path> data =
         lucent::platform::resolve_data_directory("fumarole", environment);
@@ -56,12 +85,14 @@ Config Config::from_environment() {
         config.app_id_ = parse_app_id(lucent::config::text("SteamGameId"));
     }
 
+#ifndef _WIN32
     const std::filesystem::path home_path(home);
     config.steam_roots_ = {
         home_path / ".local" / "share" / "Steam",
         home_path / ".steam" / "steam",
         home_path / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam",
     };
+#endif
     return config;
 }
 
