@@ -22,6 +22,11 @@
 | `src/account/auth_tickets.*` | Auth session tickets: game connect token + session header + ownership ticket, registered by `ClientAuthList`. |
 | `src/fs/relative_path.*` | A Steam-given file name (`\` or `/` separated) as a safe relative path: manifest entries, cloud files. |
 | `src/crypto/sha1.*` | SHA-1 of bytes and files, and lower-case hex of digests. |
+| `src/stats/user_stats.*` | The account's stats and achievements for an app: schema, values, store. See `docs/stats.md`. |
+| `src/userdata/app_user_data.h` | Per-app user data layout under the data dir: `local`, `remote` (cloud store), `cloud.vdf`. |
+| `src/cloud/cloud_service.*` | Read-only Steam Cloud calls: file changelist and file download. See `docs/cloud.md`. |
+| `src/cloud/cloud_sync.*` | Pull of an app's cloud into the local store with the sync record; whole-cloud backup. |
+| `src/cloud/local_store.*` | The ISteamRemoteStorage files of the local store, local writes only. |
 | `src/fs/atomic_file.*` | Whole-file replace through a synced temp file and rename (POSIX and Windows). |
 | `src/content/platform.*` | `Platform` (oslist, osarch, language), the host OS, and whether an app info entry's `config` targets a platform. |
 | `src/content/depots.*` | Depot choice from PICS app info for an OS/arch/language and the account's licences. See `docs/content.md`. |
@@ -46,7 +51,7 @@
 | `src/launch/launch_option.*` | The launch option Steam picks from PICS `config/launch` for a platform. See `docs/launch.md`. |
 | `src/launch/wine_launch.*` | `launch` under Wine: per-app prefix, staged Windows binaries, environment, command; exec or JSON plan. |
 | `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, runs the game in its working directory, waits. |
-| `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `install`, `verify`, `launch`. |
+| `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `stats`, `cloud`, `install`, `verify`, `launch`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |
 | `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd; Windows: zlib, abseil, protobuf, curl) into the shared prefix. |
 | `cmake/toolchains/windows-clang-cl.cmake` | clang-cl + xwin cross toolchain for the Windows trees. |

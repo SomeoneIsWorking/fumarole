@@ -175,6 +175,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         // No Mono or Gecko install prompt when Wine populates a new prefix.
         {"WINEDLLOVERRIDES", "mscoree,mshtml="},
         {"FUMAROLE_CONFIG_DIR", std::filesystem::absolute(config_dir_).string()},
+        {"FUMAROLE_DATA_DIR", std::filesystem::absolute(data_dir_).string()},
         {"SteamAppId", std::to_string(record.app_id)},
         {"LUCENT_LOG_FILE", wine_drive_path(command.log)},
     };

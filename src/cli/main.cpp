@@ -5,12 +5,14 @@
 #include "account/steam_login.h"
 #include "account/tickets.h"
 #include "account/token_store.h"
+#include "cloud/cloud_sync.h"
 #include "cm/client.h"
 #include "config/config.h"
 #include "content/installer.h"
 #include "content/verifier.h"
 #include "launch/launch_option.h"
 #include "launch/wine_launch.h"
+#include "stats/user_stats.h"
 
 #include <lucent/log.h>
 #include <lucent/text.h>
@@ -103,6 +105,53 @@ int ticket(const Config& config, std::uint32_t app_id) {
                      encrypted.ticket.encrypted_ticket().size(),
                      account::Tickets::crc_matches(encrypted.ticket));
     }
+    return 0;
+}
+
+// Read-only: the account's stats and achievements for an app as Steam holds them.
+int stats(const Config& config, std::uint32_t app_id) {
+    account::TokenStore tokens(config.config_dir());
+    cm::Client client;
+    account::Session session(client, stored_or_throw(tokens));
+    stats::UserStats user_stats(client, app_id, session.steam_id());
+    int eresult = user_stats.load();
+    if (eresult != cm::kResultOk) {
+        throw std::runtime_error("Steam refused the stats of app " + std::to_string(app_id) +
+                                 ": EResult " + std::to_string(eresult));
+    }
+    for (std::size_t i = 0; i < user_stats.achievement_count(); ++i) {
+        std::optional<stats::Achievement> achievement =
+            user_stats.achievement(user_stats.achievement_name(i));
+        if (!achievement) {
+            continue;
+        }
+        std::printf("achievement\t%s\t%s\t%s\n", achievement->name.c_str(),
+                    achievement->achieved ? "unlocked" : "locked",
+                    achievement->display_name.c_str());
+    }
+    for (const std::string& name : user_stats.stat_names()) {
+        if (std::optional<std::int32_t> value = user_stats.int_stat(name)) {
+            std::printf("stat\t%s\t%d\n", name.c_str(), *value);
+        } else if (std::optional<float> number = user_stats.float_stat(name)) {
+            std::printf("stat\t%s\t%g\n", name.c_str(), static_cast<double>(*number));
+        }
+    }
+    return 0;
+}
+
+// The app's Steam Cloud: pulled into fumarole's local store, or with `--backup DIR` copied whole
+// into DIR. Never writes to the cloud.
+int cloud_files(const Config& config, std::uint32_t app_id,
+                const std::optional<std::filesystem::path>& backup) {
+    account::TokenStore tokens(config.config_dir());
+    cm::Client client;
+    account::Session session(client, stored_or_throw(tokens));
+    cloud::CloudService service(client);
+    if (backup) {
+        cloud::back_up(service, app_id, *backup);
+        return 0;
+    }
+    cloud::CloudSync(service, app_id, userdata::AppUserData(config.data_dir(), app_id)).pull();
     return 0;
 }
 
@@ -237,6 +286,10 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         account::Licences licences(session);
         kv::Node info = account::ProductInfo(client).app(arguments.app_id);
         option = launch::choose_launch_option(info, record->platform, licences);
+        cloud::CloudService service(client);
+        cloud::CloudSync(service, arguments.app_id,
+                         userdata::AppUserData(config.data_dir(), arguments.app_id))
+            .pull();
     }
     if (!option) {
         throw std::runtime_error("app " + std::to_string(arguments.app_id) +
@@ -255,12 +308,15 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
 }
 
 int usage() {
-    std::fprintf(stderr, "usage: fumarole auth [--from-steam] | list | ticket <appid>\n"
-                         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
-                         "[--json]\n"
-                         "       fumarole verify <appid> [--json]\n"
-                         "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] "
-                         "[-- game arguments]\n");
+    std::fprintf(
+        stderr,
+        "usage: fumarole auth [--from-steam] | list | ticket <appid> | stats <appid>\n"
+        "       fumarole cloud <appid> [--backup DIR]\n"
+        "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
+        "[--json]\n"
+        "       fumarole verify <appid> [--json]\n"
+        "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--cloud-upload] "
+        "[-- game arguments]\n");
     return 2;
 }
 
@@ -319,6 +375,9 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
             arguments.json = true;
         } else if (flag == "--wine" && i + 1 < argc) {
             arguments.request.wine = std::filesystem::path(argv[++i]);
+        } else if (flag == "--cloud-upload") {
+            throw std::runtime_error("--cloud-upload: uploading to Steam Cloud is not built yet; "
+                                     "game saves stay in fumarole's local cloud store");
         } else if (flag == "--log" && i + 1 < argc) {
             arguments.request.log = std::filesystem::path(argv[++i]);
         } else if (flag == "--") {
@@ -350,6 +409,19 @@ int run(int argc, char** argv) {
     if (command == "ticket" && argc == 3) {
         std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
         return app_id ? ticket(config, *app_id) : usage();
+    }
+    if (command == "stats" && argc == 3) {
+        std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+        return app_id ? stats(config, *app_id) : usage();
+    }
+    if (command == "cloud" &&
+        (argc == 3 || (argc == 5 && std::string_view(argv[3]) == "--backup"))) {
+        std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+        std::optional<std::filesystem::path> backup;
+        if (argc == 5) {
+            backup = std::filesystem::path(argv[4]);
+        }
+        return app_id ? cloud_files(config, *app_id, backup) : usage();
     }
     if (command == "install") {
         std::optional<InstallArguments> arguments = parse_install(argc, argv);

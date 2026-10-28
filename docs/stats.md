@@ -1,0 +1,36 @@
+# User stats and achievements (`src/stats/`)
+
+Owns the signed-in account's stats and achievements for one app: the schema and the values Steam
+holds, local changes, and storing them back to the account.
+
+- Read: `ClientGetUserStats` (EMsg 818; `game_id`, `steam_id_for_user`, `schema_local_version` -1,
+  `crc_stats` 0) is answered on its job by `ClientGetUserStatsResponse` (819): `schema` (binary
+  KeyValues), `crc_stats`, `stats` (`stat_id`, raw 32-bit `stat_value`) and `achievement_blocks`
+  (`achievement_id` = the block's stat id, one `unlock_time` per bit).
+- Schema: `<appid>/stats/<id>` with `type` (1 int, 2 float, 3 average rate, 4 achievements, 5 group
+  achievements; older schemas spell the name), `name`, `min`, `max`, `incrementonly`, `default`.
+  An achievements stat's `bits/<n>` are its achievements: `name`, and `display/name`,
+  `display/desc` (a value or a block of languages, English taken) and `display/hidden`. An
+  achievement is unlocked when bit `n` of its block's value is set.
+- Values: an int stat's value is an int32; a float or average-rate stat's value is the float's
+  bits. A set is refused for an unknown name, a type mismatch, a value outside `min`/`max`, or a
+  decrease of an `incrementonly` stat. A changed stat (an achievement sets its block's bit) is
+  marked dirty.
+- Store: `ClientStoreUserStats2` (5466; `game_id`, settor and settee the account, the last
+  `crc_stats`, `explicit_reset` false, the dirty stats) is answered by
+  `ClientStoreUserStatsResponse` (821): `eresult`, the new `crc_stats`, and
+  `stats_failed_validation` whose `reverted_stat_value` replaces the local value. With nothing
+  dirty nothing is sent. Achievements whose bit Steam now holds and did not before are reported as
+  newly unlocked.
+- Clearing an achievement, resetting stats and average-rate updates are not implemented.
+
+The Windows steamclient (`docs/steamclient.md`) loads the running app's stats on the session's
+worker after sign-in and serves `ISteamUserStats` from them.
+
+## Check it
+
+`fumarole stats <appid>` prints each achievement (`unlocked`/`locked`, display name) and each
+number stat as Steam holds them, read-only; the log line is
+`[stats] app <id>: schema of N stats and M achievements, K unlocked`. Vampire Survivors (1794680)
+reads 11 stats and 243 achievements; Bloons TD 6 (960090) 50 stats, 156 achievements, 127
+unlocked; Upload Labs (3606890) 43 achievements, 33 unlocked.

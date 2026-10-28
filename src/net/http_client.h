@@ -2,8 +2,12 @@
 
 #include <chrono>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace fumarole::net {
+
+using HttpHeaders = std::vector<std::pair<std::string, std::string>>;
 
 struct HttpResponse {
     long status = 0;
@@ -20,7 +24,8 @@ class HttpClient {
     HttpClient& operator=(const HttpClient&) = delete;
 
     // Throws on a transport failure; any HTTP status is returned.
-    HttpResponse get(const std::string& url, std::chrono::seconds timeout);
+    HttpResponse get(const std::string& url, std::chrono::seconds timeout,
+                     const HttpHeaders& headers = {});
 
   private:
     void* curl_ = nullptr;

@@ -17,7 +17,8 @@ class Config {
     const std::filesystem::path& config_dir() const {
         return config_dir_;
     }
-    // Application data: install records, saved manifests, default install root.
+    // Application data: install records, saved manifests, default install root, per-app user
+    // data and cloud files. FUMAROLE_DATA_DIR (a host path under Wine), else the platform's.
     const std::filesystem::path& data_dir() const {
         return data_dir_;
     }

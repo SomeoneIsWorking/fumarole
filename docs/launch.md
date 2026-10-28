@@ -1,6 +1,7 @@
 # Launch (`src/launch/`)
 
-`fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [-- game arguments]` starts an app
+`fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--cloud-upload] [-- game arguments]`
+starts an app
 that `fumarole install` put on disk. Today that is a Windows install under Wine with fumarole's
 Windows steamclient (`docs/steamclient.md`); native installs are refused.
 
@@ -11,7 +12,9 @@ Windows steamclient (`docs/steamclient.md`); native installs are refused.
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every
    `config/ownsdlc` app owned; then type `default`, `option1`, `option2`, ..., then untyped or
-   `none`, first in key order on a tie. The session logs off before Wine starts.
+   `none`, first in key order on a tie. The same session pulls the app's Steam Cloud into the
+   local store (`docs/cloud.md`); a failed pull fails the launch. The session logs off before Wine
+   starts.
 3. `wine_launch.*`:
    - Wine: `--wine` (a path, or a name looked up on PATH), else `wine` on PATH. Which Wine build
      to use (system, a bundled runner) is the caller's choice; openSU passes it later.
@@ -26,15 +29,18 @@ Windows steamclient (`docs/steamclient.md`); native installs are refused.
      directory. `fumarole-launch` starts the game in its own working directory, which Wine maps
      from the host's.
    - Environment over the caller's: `WINEPREFIX`, `WINEDLLOVERRIDES`, `FUMAROLE_CONFIG_DIR` (the
-     host config dir with the stored account), `SteamAppId`, `LUCENT_LOG_FILE` (the steamclient's
-     log as a `Z:` path; default `<data>/logs/<appid>.log`).
+     host config dir with the stored account), `FUMAROLE_DATA_DIR` (the host data dir with the
+     app's user data and cloud store), `SteamAppId`, `LUCENT_LOG_FILE` (the steamclient's log as a
+     `Z:` path; default `<data>/logs/<appid>.log`).
 4. Without `--json` the process becomes Wine (`execv`) in that directory with that environment.
    With `--json` it prints the plan and exits, so openSU runs it with its own runner:
 
        {"app_id":357300,"executable":"...","working_dir":"...","prefix":"...","log":"...",
         "command":["/usr/bin/wine","C:\\fumarole\\fumarole-launch.exe","Z:\\...\\Snakebird.exe"],
         "env":{"WINEPREFIX":"...","WINEDLLOVERRIDES":"mscoree,mshtml=","FUMAROLE_CONFIG_DIR":"...",
-               "SteamAppId":"357300","LUCENT_LOG_FILE":"Z:\\..."}}
+               "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","LUCENT_LOG_FILE":"Z:\\..."}}
+
+`--cloud-upload` is refused: uploading to Steam Cloud is not built (`docs/plans/cloud-upload.md`).
 
 ## Check it
 

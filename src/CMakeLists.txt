@@ -14,6 +14,8 @@ add_library(fumarole_session STATIC
     account/licences.cpp
     account/tickets.cpp
     account/auth_tickets.cpp
+    stats/user_stats.cpp
+    cloud/local_store.cpp
 )
 target_include_directories(fumarole_session PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(fumarole_session
@@ -75,6 +77,8 @@ endif()
 add_library(fumarole_core STATIC
     crypto/symmetric.cpp
     crypto/sha1.cpp
+    cloud/cloud_service.cpp
+    cloud/cloud_sync.cpp
     account/qr_image.cpp
     account/qr_sign_in.cpp
     account/steam_login.cpp

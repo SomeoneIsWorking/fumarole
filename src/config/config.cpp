@@ -27,7 +27,7 @@ std::optional<std::uint32_t> parse_app_id(const std::string& text) {
     return static_cast<std::uint32_t>(value & 0xFFFFFFU);
 }
 
-// FUMAROLE_CONFIG_DIR as given; under Wine a host path is mapped onto Wine's drives.
+// A directory variable as given; under Wine a host path is mapped onto Wine's drives.
 std::filesystem::path configured_dir(const std::string& value) {
 #ifdef _WIN32
     if (value.starts_with('/')) {
@@ -86,17 +86,22 @@ Config Config::from_environment() {
 #endif
     }
 
-    lucent::platform::Environment environment;
-    environment.home = home;
-    environment.xdg_data_home = lucent::config::text("XDG_DATA_HOME");
-    environment.appdata = appdata;
-    environment.local_appdata = lucent::config::text("LOCALAPPDATA");
-    std::optional<std::filesystem::path> data =
-        lucent::platform::resolve_data_directory("fumarole", environment);
-    if (!data) {
-        throw std::runtime_error("no data directory for this platform");
+    const std::string& configured_data = lucent::config::text("FUMAROLE_DATA_DIR");
+    if (!configured_data.empty()) {
+        config.data_dir_ = configured_dir(configured_data);
+    } else {
+        lucent::platform::Environment environment;
+        environment.home = home;
+        environment.xdg_data_home = lucent::config::text("XDG_DATA_HOME");
+        environment.appdata = appdata;
+        environment.local_appdata = lucent::config::text("LOCALAPPDATA");
+        std::optional<std::filesystem::path> data =
+            lucent::platform::resolve_data_directory("fumarole", environment);
+        if (!data) {
+            throw std::runtime_error("no data directory for this platform");
+        }
+        config.data_dir_ = *data;
     }
-    config.data_dir_ = *data;
 
     const std::string& scratch = lucent::config::text("FUMAROLE_SCRATCH");
     config.scratch_dir_ = scratch.empty() ? std::filesystem::current_path() / "scratch"
