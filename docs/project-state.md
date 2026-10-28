@@ -1,8 +1,8 @@
 # Project state
 
-Current focus: macOS Windows games: `install` and the Windows `steamclient` under Wine done on
-Linux; next a game that asks ownership and ticket questions, `fumarole launch` (prefix, env,
-launcher), then the same run on macOS Wine.
+Current focus: macOS Windows games: `install`, `launch` and the Windows `steamclient` under Wine
+done on Linux; next a game that asks ownership and ticket questions, then the same run on macOS
+Wine.
 
 | Capability | State |
 |---|---|
@@ -14,7 +14,7 @@ launcher), then the same run on macOS Wine.
 | App ownership tickets | verified: well-formed, steam id and app id match, future expiry |
 | Encrypted app tickets | partial: request works; Steam declines (EResult Fail) for apps with no developer-configured encrypted-ticket key |
 | Windows `steamclient.dll` / `steamclient64.dll` under Wine (`docs/steamclient.md`) | verified on Linux, Wine 11.20: Snakebird (357300, x86) loads it through `fumarole-launch`, signs in from the stored account (447 active licences), reaches its title menu in headless Gamescope, and on Quit shuts the client down and signs out. Snakebird asks no ownership or ticket question and calls no unserved method, so those answers and the unserved stubs are not yet exercised by a game; x64 builds, not run |
-| `fumarole launch` (prefix, `FUMAROLE_CONFIG_DIR`, launcher, game exe from PICS) | missing: `tools/fumarole_tools/wine_run.py` does it for maintainer runs |
+| `fumarole launch` (prefix, staging, environment, launch option from PICS, `--json`) | verified: Snakebird (357300) starts from `launch --json` in a new per-app prefix and reaches its title menu in headless Gamescope |
 | macOS host build and Wine run | missing |
 | Native `steamclient.so` (Linux games) | missing |
 | Auth session tickets | partial: built (connect token, session header, ownership ticket) and registered by `ClientAuthList`; not yet requested by a game |

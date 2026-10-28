@@ -22,8 +22,9 @@ A game's `steam_api(64).dll` (read in Snakebird's, SDK 1.32 era, with Ghidra):
 - Shutdown: `ReleaseUser`, `BReleaseSteamPipe`, `BShutdownIfAllPipesClosed`, `FreeLibrary`.
 
 `fumarole-launch.exe <game.exe> [args]` is the "Steam process": it writes `SteamClientDll`,
-`SteamClientDll64` (the DLLs beside it) and its own `pid` into that key, starts the game in the
-game's directory, waits, then sets `pid` to 0.
+`SteamClientDll64` (the DLLs beside it) and its own `pid` into that key, starts the game in its own
+working directory, waits, then sets `pid` to 0. `fumarole launch` (`docs/launch.md`) stages it and
+runs it under Wine.
 
 ## Inputs
 
@@ -76,12 +77,12 @@ generates) and curl (Schannel, WebSockets) are pinned in `deps.py` and built per
 
 ## Check it
 
-    uv run --frozen python -m tools.fumarole_tools.wine_run \
-        scratch/install/Snakebird/Snakebird.exe --app-id 357300 --seconds 40 \
-        --quit-keys Down Down Down Return
+    uv run --frozen python -m tools.fumarole_tools.wine_run 357300 --seconds 60
 
-It stages the three binaries, runs `fumarole-launch` in `scratch/wine/prefix` inside
+It asks `fumarole launch 357300 --json` for the command (`docs/launch.md`), runs it inside
 `gamescope --backend headless` (child `WAYLAND_DISPLAY` empty), saves a frame from Gamescope's
-PipeWire stream, types the keys into Gamescope's own X display, and reports amdgpu kernel lines.
-`scratch/wine/runs/<time>/fumarole.log` shows `signed in: N active licences from Steam`, any
-ownership answers, `not served:` gaps and `signed out` at the game's shutdown.
+PipeWire stream and reports amdgpu kernel lines. `--quit-keys` types keys only into the X display
+of Gamescope's own child and refuses one equal to the desktop's `DISPLAY` or `WAYLAND_DISPLAY`;
+`--unity-log` adds Unity's `-logFile`. `scratch/wine/runs/<time>/fumarole.log` shows
+`signed in: N active licences from Steam`, the ownership and ticket answers, `not served:` gaps
+and `signed out` at the game's shutdown.

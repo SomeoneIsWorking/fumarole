@@ -88,13 +88,11 @@ int run() {
     }
 
     std::wstring command = arguments_after_launcher();
-    std::wstring working_directory = directory_of(game);
     STARTUPINFOW startup{};
     startup.cb = sizeof startup;
     PROCESS_INFORMATION process{};
-    if (CreateProcessW(game.c_str(), command.data(), nullptr, nullptr, TRUE, 0, nullptr,
-                       working_directory.empty() ? nullptr : working_directory.c_str(), &startup,
-                       &process) == 0) {
+    if (CreateProcessW(game.c_str(), command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr,
+                       &startup, &process) == 0) {
         report(L"cannot start the game");
         set_pid(key, 0);
         RegCloseKey(key);

@@ -1,0 +1,67 @@
+#pragma once
+
+#include "config/config.h"
+#include "content/install_store.h"
+#include "launch/launch_option.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace fumarole::launch {
+
+// Everything needed to start a Windows game under Wine with fumarole's steamclient: run `wine`
+// with `arguments` in `working_dir`, with `environment` set over the caller's own.
+struct WineCommand {
+    std::uint32_t app_id = 0;
+    std::filesystem::path wine;
+    std::vector<std::string> arguments;
+    std::vector<std::pair<std::string, std::string>> environment;
+    std::filesystem::path working_dir;
+    std::filesystem::path prefix;
+    std::filesystem::path executable;
+    std::filesystem::path log;
+};
+
+struct WineLaunchRequest {
+    // A path, or a name looked up on PATH; default `wine`.
+    std::optional<std::filesystem::path> wine;
+    // The steamclient's log; default `<data>/logs/<appid>.log`.
+    std::optional<std::filesystem::path> log;
+    // Appended after the launch option's arguments.
+    std::vector<std::string> extra_arguments;
+};
+
+// Prepares the app's Wine prefix (`<data>/prefixes/<appid>`, populated by Wine on first start)
+// with fumarole's Windows binaries in `C:\fumarole`, and builds the command that runs the launch
+// option's executable through fumarole-launch.
+class WineLauncher {
+  public:
+    explicit WineLauncher(const Config& config);
+
+    WineCommand prepare(const content::InstallRecord& record, const LaunchOption& option,
+                        const WineLaunchRequest& request) const;
+
+    // Replaces this process with the command; returns only by throwing.
+    [[noreturn]] static void exec(const WineCommand& command);
+
+  private:
+    std::filesystem::path find_wine(const std::optional<std::filesystem::path>& wine) const;
+    void stage_binaries(const std::filesystem::path& prefix) const;
+
+    std::filesystem::path config_dir_;
+    std::filesystem::path data_dir_;
+    std::filesystem::path windows_binaries_dir_;
+    std::vector<std::filesystem::path> search_path_;
+};
+
+// A host path as Wine's Z: drive (the host root) names it.
+std::string wine_drive_path(const std::filesystem::path& host_path);
+
+// A Windows command line split into arguments by the rules of CommandLineToArgvW.
+std::vector<std::string> split_command_line(std::string_view line);
+
+} // namespace fumarole::launch

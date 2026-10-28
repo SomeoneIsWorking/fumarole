@@ -10,6 +10,7 @@
 #include <charconv>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace fumarole {
 
@@ -36,6 +37,27 @@ std::filesystem::path configured_dir(const std::string& value) {
     }
 #endif
     return std::filesystem::path(value);
+}
+
+std::vector<std::filesystem::path> split_search_path(std::string_view value) {
+#ifdef _WIN32
+    constexpr char kSeparator = ';';
+#else
+    constexpr char kSeparator = ':';
+#endif
+    std::vector<std::filesystem::path> dirs;
+    size_t start = 0;
+    while (start <= value.size()) {
+        size_t end = value.find(kSeparator, start);
+        if (end == std::string_view::npos) {
+            end = value.size();
+        }
+        if (end > start) {
+            dirs.emplace_back(value.substr(start, end - start));
+        }
+        start = end + 1;
+    }
+    return dirs;
 }
 
 } // namespace
@@ -84,6 +106,11 @@ Config Config::from_environment() {
     if (!config.app_id_) {
         config.app_id_ = parse_app_id(lucent::config::text("SteamGameId"));
     }
+
+    if (std::optional<std::filesystem::path> executable = lucent::platform::executable_path()) {
+        config.windows_binaries_dir_ = executable->parent_path() / "windows";
+    }
+    config.search_path_ = split_search_path(lucent::config::text("PATH"));
 
 #ifndef _WIN32
     const std::filesystem::path home_path(home);

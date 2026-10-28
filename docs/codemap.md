@@ -2,7 +2,7 @@
 
 | Module | Owns |
 |---|---|
-| `src/config/` | `Config`: the one reader of the environment (config, data and scratch dirs, launched app id). |
+| `src/config/` | `Config`: the one reader of the environment (config, data and scratch dirs, launched app id, PATH, the Windows binaries beside the executable). |
 | `src/platform/wine.*` | Windows builds: a host path mapped onto Wine's drives (`wine_get_dos_file_name`). |
 | `src/kv/` | Valve KeyValues tree; text (VDF) and binary parsers. |
 | `src/crypto/symmetric.*` | Steam's symmetric decryption (ECB-wrapped IV, AES-256-CBC/PKCS7): saved login token, manifest names, depot chunks. |
@@ -41,11 +41,13 @@
 | `src/steamclient/gap_log.*` | Unserved methods a game called, logged and counted. |
 | `src/steamclient/served.*`, `*_methods.cpp` | Served methods per family: client, user, apps, utils, friends, app ticket. |
 | `src/steamclient/steam_types.h` | Steamworks ABI types, callback ids and payloads. |
-| `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, runs the game, waits. |
-| `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `install`, `verify`. |
+| `src/launch/launch_option.*` | The launch option Steam picks from PICS `config/launch` for a platform. See `docs/launch.md`. |
+| `src/launch/wine_launch.*` | `launch` under Wine: per-app prefix, staged Windows binaries, environment, command; exec or JSON plan. |
+| `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, runs the game in its working directory, waits. |
+| `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `install`, `verify`, `launch`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |
 | `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd; Windows: zlib, abseil, protobuf, curl) into the shared prefix. |
 | `cmake/toolchains/windows-clang-cl.cmake` | clang-cl + xwin cross toolchain for the Windows trees. |
 | `tools/fumarole_tools/flat_api.py` | Generates `interface_specs.h` from a Ghidra decompile of a game's `steam_api.dll`. |
-| `tools/fumarole_tools/wine_run.py` | Maintainer check: a Windows game under Wine with fumarole's steamclient in headless Gamescope, one PipeWire frame. |
-| `bootstrap.py`, `run.sh` | Fresh-clone setup: provision, configure, build the host CLI and both Windows trees. |
+| `tools/fumarole_tools/wine_run.py` | Maintainer check: `fumarole launch --json` run in headless Gamescope, one PipeWire frame. |
+| `bootstrap.py`, `run.sh` | Fresh-clone setup: provision, configure, build the host CLI and both Windows trees (which copy their binaries into `build/agent/src/windows`). |

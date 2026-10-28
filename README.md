@@ -18,8 +18,8 @@ protobuf.
 
 Windows games under Wine: the Windows trees build `steamclient.dll`, `steamclient64.dll` and
 `fumarole-launch.exe` with clang-cl against an `xwin splat` SDK (see `docs/steamclient.md`).
-`fumarole-launch.exe <game.exe>` registers the DLLs beside it as the game's steamclient and runs
-the game; set `SteamAppId` and `FUMAROLE_CONFIG_DIR` (the host's fumarole config dir) for it.
+The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, where
+`fumarole launch` finds them.
 
 ## Use
 
@@ -30,6 +30,9 @@ the game; set `SteamAppId` and `FUMAROLE_CONFIG_DIR` (the host's fumarole config
     fumarole install <appid> [--os windows|macos|linux] [--path DIR] [--json]
                                 # download the app's depots for that OS (default: this one); rerun to resume
     fumarole verify <appid> [--json]  # check an install's sizes and SHA-1 against its manifests
+    fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [-- ARGS]
+                                # run a Windows install under Wine with fumarole's steamclient;
+                                # --json prints the command and environment instead of running it
 
 `auth --from-steam` reads the desktop client's own saved login (the most-recent account in
 `loginusers.vdf` and its `local.vdf` ConnectCache refresh token); it is read-only and never starts,
@@ -37,4 +40,6 @@ changes or signs out that client. The refresh token lives in `$XDG_CONFIG_HOME/f
 (mode 0600) and is never printed.
 
 Installs default to `$XDG_DATA_HOME/fumarole/apps/<installdir>`; records and manifests live beside
-them in `$XDG_DATA_HOME/fumarole` (see `docs/content.md`).
+them in `$XDG_DATA_HOME/fumarole` (see `docs/content.md`). `launch` keeps one Wine prefix per app
+in `$XDG_DATA_HOME/fumarole/prefixes/<appid>` and the steamclient's log in `logs/<appid>.log`
+(see `docs/launch.md`).

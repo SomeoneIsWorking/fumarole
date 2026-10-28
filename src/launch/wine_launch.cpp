@@ -1,0 +1,203 @@
+#include "launch/wine_launch.h"
+
+#include "fs/atomic_file.h"
+
+#include <lucent/log.h>
+
+#include <unistd.h>
+
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+
+namespace fumarole::launch {
+
+namespace {
+
+constexpr const char* kLauncher = "fumarole-launch.exe";
+constexpr const char* kBinaries[] = {kLauncher, "steamclient.dll", "steamclient64.dll"};
+// Where the binaries sit inside the prefix, as Windows sees it.
+constexpr const char* kStagedDir = "C:\\fumarole";
+
+std::string read_file(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        throw std::runtime_error("cannot read " + path.string());
+    }
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// An app info path (`bin\game.exe`, `x64\`) under the install directory.
+std::filesystem::path install_relative(const std::filesystem::path& install,
+                                       std::string_view relative) {
+    std::string portable(relative);
+    for (char& c : portable) {
+        if (c == '\\') {
+            c = '/';
+        }
+    }
+    while (!portable.empty() && portable.back() == '/') {
+        portable.pop_back();
+    }
+    return (install / portable).lexically_normal();
+}
+
+} // namespace
+
+std::string wine_drive_path(const std::filesystem::path& host_path) {
+    std::string path = "Z:" + std::filesystem::absolute(host_path).lexically_normal().string();
+    for (char& c : path) {
+        if (c == '/') {
+            c = '\\';
+        }
+    }
+    return path;
+}
+
+std::vector<std::string> split_command_line(std::string_view line) {
+    std::vector<std::string> arguments;
+    size_t i = 0;
+    while (true) {
+        while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+            ++i;
+        }
+        if (i == line.size()) {
+            return arguments;
+        }
+        std::string argument;
+        bool quoted = false;
+        while (i < line.size() && (quoted || (line[i] != ' ' && line[i] != '\t'))) {
+            size_t backslashes = 0;
+            while (i < line.size() && line[i] == '\\') {
+                ++backslashes;
+                ++i;
+            }
+            if (i < line.size() && line[i] == '"') {
+                // 2n backslashes before a quote are n and the quote delimits; 2n+1 escape it.
+                argument.append(backslashes / 2, '\\');
+                if (backslashes % 2 == 1) {
+                    argument += '"';
+                } else if (quoted && i + 1 < line.size() && line[i + 1] == '"') {
+                    argument += '"';
+                    ++i;
+                } else {
+                    quoted = !quoted;
+                }
+                ++i;
+            } else {
+                argument.append(backslashes, '\\');
+                if (i < line.size() && (quoted || (line[i] != ' ' && line[i] != '\t'))) {
+                    argument += line[i];
+                    ++i;
+                }
+            }
+        }
+        arguments.push_back(std::move(argument));
+    }
+}
+
+WineLauncher::WineLauncher(const Config& config)
+    : config_dir_(config.config_dir()), data_dir_(config.data_dir()),
+      windows_binaries_dir_(config.windows_binaries_dir()), search_path_(config.search_path()) {
+}
+
+std::filesystem::path
+WineLauncher::find_wine(const std::optional<std::filesystem::path>& wine) const {
+    std::filesystem::path name = wine.value_or("wine");
+    if (name.has_parent_path()) {
+        if (!std::filesystem::is_regular_file(name)) {
+            throw std::runtime_error("no Wine at " + name.string());
+        }
+        return std::filesystem::absolute(name);
+    }
+    for (const std::filesystem::path& dir : search_path_) {
+        std::filesystem::path candidate = dir / name;
+        if (::access(candidate.c_str(), X_OK) == 0 && std::filesystem::is_regular_file(candidate)) {
+            return candidate;
+        }
+    }
+    throw std::runtime_error("no `" + name.string() + "` on PATH; pass --wine <path to wine>");
+}
+
+void WineLauncher::stage_binaries(const std::filesystem::path& prefix) const {
+    std::filesystem::path staged = prefix / "drive_c" / "fumarole";
+    std::filesystem::create_directories(staged);
+    for (const char* name : kBinaries) {
+        std::filesystem::path built = windows_binaries_dir_ / name;
+        if (!std::filesystem::is_regular_file(built)) {
+            throw std::runtime_error(built.string() + " is missing; build the Windows trees");
+        }
+        std::string bytes = read_file(built);
+        std::filesystem::path target = staged / name;
+        if (std::filesystem::is_regular_file(target) && read_file(target) == bytes) {
+            continue;
+        }
+        // A rename, not an overwrite: a running game may have the old DLL mapped.
+        fs::write_file_atomically(target, bytes, fs::kSharedFile);
+        lucent::info("launch", "staged {}", target.string());
+    }
+}
+
+WineCommand WineLauncher::prepare(const content::InstallRecord& record, const LaunchOption& option,
+                                  const WineLaunchRequest& request) const {
+    WineCommand command;
+    command.app_id = record.app_id;
+    command.wine = find_wine(request.wine);
+    command.executable = install_relative(record.path, option.executable);
+    if (!std::filesystem::is_regular_file(command.executable)) {
+        throw std::runtime_error("launch option " + option.key + " names " + option.executable +
+                                 ", which is not in " + record.path.string());
+    }
+    command.working_dir = option.working_dir.empty()
+                              ? command.executable.parent_path()
+                              : install_relative(record.path, option.working_dir);
+
+    command.prefix = data_dir_ / "prefixes" / std::to_string(record.app_id);
+    stage_binaries(command.prefix);
+
+    command.log = std::filesystem::absolute(
+        request.log.value_or(data_dir_ / "logs" / (std::to_string(record.app_id) + ".log")));
+    std::filesystem::create_directories(command.log.parent_path());
+
+    command.arguments = {std::string(kStagedDir) + "\\" + kLauncher,
+                         wine_drive_path(command.executable)};
+    for (std::string& argument : split_command_line(option.arguments)) {
+        command.arguments.push_back(std::move(argument));
+    }
+    command.arguments.insert(command.arguments.end(), request.extra_arguments.begin(),
+                             request.extra_arguments.end());
+
+    command.environment = {
+        {"WINEPREFIX", command.prefix.string()},
+        // No Mono or Gecko install prompt when Wine populates a new prefix.
+        {"WINEDLLOVERRIDES", "mscoree,mshtml="},
+        {"FUMAROLE_CONFIG_DIR", std::filesystem::absolute(config_dir_).string()},
+        {"SteamAppId", std::to_string(record.app_id)},
+        {"LUCENT_LOG_FILE", wine_drive_path(command.log)},
+    };
+    return command;
+}
+
+void WineLauncher::exec(const WineCommand& command) {
+    for (const auto& [name, value] : command.environment) {
+        if (::setenv(name.c_str(), value.c_str(), 1) != 0) {
+            throw std::runtime_error("cannot set " + name + ": " + std::strerror(errno));
+        }
+    }
+    std::filesystem::current_path(command.working_dir);
+    std::string wine = command.wine.string();
+    std::vector<char*> argv;
+    argv.push_back(wine.data());
+    std::vector<std::string> arguments = command.arguments;
+    for (std::string& argument : arguments) {
+        argv.push_back(argument.data());
+    }
+    argv.push_back(nullptr);
+    ::execv(wine.c_str(), argv.data());
+    throw std::runtime_error("cannot run " + wine + ": " + std::strerror(errno));
+}
+
+} // namespace fumarole::launch

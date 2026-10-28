@@ -32,6 +32,15 @@ class Config {
     const std::vector<std::filesystem::path>& steam_roots() const {
         return steam_roots_;
     }
+    // fumarole's Windows binaries (steamclient DLLs, fumarole-launch.exe): `windows/` beside the
+    // running executable.
+    const std::filesystem::path& windows_binaries_dir() const {
+        return windows_binaries_dir_;
+    }
+    // PATH's directories, in order.
+    const std::vector<std::filesystem::path>& search_path() const {
+        return search_path_;
+    }
 
   private:
     std::filesystem::path config_dir_;
@@ -39,6 +48,8 @@ class Config {
     std::filesystem::path scratch_dir_;
     std::optional<std::uint32_t> app_id_;
     std::vector<std::filesystem::path> steam_roots_;
+    std::filesystem::path windows_binaries_dir_;
+    std::vector<std::filesystem::path> search_path_;
 };
 
 } // namespace fumarole

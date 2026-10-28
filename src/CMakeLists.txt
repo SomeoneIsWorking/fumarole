@@ -55,6 +55,19 @@ if(WIN32)
         target_link_libraries(fumarole_launch PRIVATE advapi32 shell32)
         target_compile_options(fumarole_launch PRIVATE /W4)
     endif()
+
+    # `fumarole launch` takes the Windows binaries from `windows/` beside the host executable.
+    set(FUMAROLE_WINDOWS_STAGE_DIR "" CACHE PATH "The host build's windows/ directory")
+    if(FUMAROLE_WINDOWS_STAGE_DIR)
+        foreach(_target steamclient fumarole_launch)
+            if(TARGET ${_target})
+                add_custom_command(TARGET ${_target} POST_BUILD
+                    COMMAND "${CMAKE_COMMAND}" -E make_directory "${FUMAROLE_WINDOWS_STAGE_DIR}"
+                    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                            "$<TARGET_FILE:${_target}>" "${FUMAROLE_WINDOWS_STAGE_DIR}")
+            endif()
+        endforeach()
+    endif()
     return()
 endif()
 
@@ -73,6 +86,8 @@ add_library(fumarole_core STATIC
     content/install_store.cpp
     content/installer.cpp
     content/verifier.cpp
+    launch/launch_option.cpp
+    launch/wine_launch.cpp
 )
 target_link_libraries(fumarole_core
     PUBLIC fumarole_session

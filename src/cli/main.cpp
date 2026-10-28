@@ -1,4 +1,5 @@
 #include "account/licences.h"
+#include "account/product_info.h"
 #include "account/qr_sign_in.h"
 #include "account/session.h"
 #include "account/steam_login.h"
@@ -8,6 +9,8 @@
 #include "config/config.h"
 #include "content/installer.h"
 #include "content/verifier.h"
+#include "launch/launch_option.h"
+#include "launch/wine_launch.h"
 
 #include <lucent/log.h>
 #include <lucent/text.h>
@@ -184,11 +187,80 @@ int verify(const Config& config, std::uint32_t app_id, bool json) {
     return report.ok() && record->complete ? 0 : 1;
 }
 
+struct LaunchArguments {
+    std::uint32_t app_id = 0;
+    launch::WineLaunchRequest request;
+    bool json = false;
+};
+
+void print_launch_json(const launch::WineCommand& command) {
+    std::string out = "{\"app_id\":" + std::to_string(command.app_id) +
+                      ",\"executable\":" + lucent::text::json_quote(command.executable.string()) +
+                      ",\"working_dir\":" + lucent::text::json_quote(command.working_dir.string()) +
+                      ",\"prefix\":" + lucent::text::json_quote(command.prefix.string()) +
+                      ",\"log\":" + lucent::text::json_quote(command.log.string()) +
+                      ",\"command\":[" + lucent::text::json_quote(command.wine.string());
+    for (const std::string& argument : command.arguments) {
+        out += "," + lucent::text::json_quote(argument);
+    }
+    out += "],\"env\":{";
+    for (size_t i = 0; i < command.environment.size(); ++i) {
+        out += (i == 0 ? "" : ",");
+        out += lucent::text::json_quote(command.environment[i].first) + ":" +
+               lucent::text::json_quote(command.environment[i].second);
+    }
+    out += "}}";
+    std::printf("%s\n", out.c_str());
+}
+
+int launch_app(const Config& config, const LaunchArguments& arguments) {
+    content::InstallStore store(config.data_dir());
+    std::optional<content::InstallRecord> record = store.load(arguments.app_id);
+    if (!record) {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) +
+                                 " is not installed by fumarole");
+    }
+    if (!record->complete) {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) +
+                                 " did not finish installing; run `fumarole install` again");
+    }
+    if (record->platform.os != "windows") {
+        throw std::runtime_error("only Windows installs launch for now, under Wine; app " +
+                                 std::to_string(arguments.app_id) + " is a " + record->platform.os +
+                                 " install");
+    }
+    std::optional<launch::LaunchOption> option;
+    {
+        account::TokenStore tokens(config.config_dir());
+        cm::Client client;
+        account::Session session(client, stored_or_throw(tokens));
+        account::Licences licences(session);
+        kv::Node info = account::ProductInfo(client).app(arguments.app_id);
+        option = launch::choose_launch_option(info, record->platform, licences);
+    }
+    if (!option) {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) +
+                                 " has no launch option for " + record->platform.os + "/" +
+                                 record->platform.arch);
+    }
+    lucent::info("launch", "app {}: launch option {} ({}): {} {}", arguments.app_id, option->key,
+                 option->description, option->executable, option->arguments);
+    launch::WineCommand command =
+        launch::WineLauncher(config).prepare(*record, *option, arguments.request);
+    if (arguments.json) {
+        print_launch_json(command);
+        return 0;
+    }
+    launch::WineLauncher::exec(command);
+}
+
 int usage() {
     std::fprintf(stderr, "usage: fumarole auth [--from-steam] | list | ticket <appid>\n"
                          "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
                          "[--json]\n"
-                         "       fumarole verify <appid> [--json]\n");
+                         "       fumarole verify <appid> [--json]\n"
+                         "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] "
+                         "[-- game arguments]\n");
     return 2;
 }
 
@@ -231,6 +303,34 @@ std::optional<InstallArguments> parse_install(int argc, char** argv) {
     return arguments;
 }
 
+std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
+    if (argc < 3) {
+        return std::nullopt;
+    }
+    LaunchArguments arguments;
+    std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+    if (!app_id) {
+        return std::nullopt;
+    }
+    arguments.app_id = *app_id;
+    for (int i = 3; i < argc; ++i) {
+        std::string_view flag(argv[i]);
+        if (flag == "--json") {
+            arguments.json = true;
+        } else if (flag == "--wine" && i + 1 < argc) {
+            arguments.request.wine = std::filesystem::path(argv[++i]);
+        } else if (flag == "--log" && i + 1 < argc) {
+            arguments.request.log = std::filesystem::path(argv[++i]);
+        } else if (flag == "--") {
+            arguments.request.extra_arguments.assign(argv + i + 1, argv + argc);
+            break;
+        } else {
+            return std::nullopt;
+        }
+    }
+    return arguments;
+}
+
 int run(int argc, char** argv) {
     if (argc < 2) {
         return usage();
@@ -254,6 +354,10 @@ int run(int argc, char** argv) {
     if (command == "install") {
         std::optional<InstallArguments> arguments = parse_install(argc, argv);
         return arguments ? install(config, *arguments) : usage();
+    }
+    if (command == "launch") {
+        std::optional<LaunchArguments> arguments = parse_launch(argc, argv);
+        return arguments ? launch_app(config, *arguments) : usage();
     }
     if (command == "verify" &&
         (argc == 3 || (argc == 4 && std::string_view(argv[3]) == "--json"))) {

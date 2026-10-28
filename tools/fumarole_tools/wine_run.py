@@ -1,12 +1,12 @@
-"""Run a Windows game under Wine with fumarole's steamclient, hidden in a headless Gamescope.
+"""Run an installed Windows game with fumarole's steamclient, hidden in a headless Gamescope.
 
-Stages fumarole-launch.exe, steamclient.dll and steamclient64.dll from the Windows build trees,
-starts `fumarole-launch <game>` in a scratch Wine prefix inside `gamescope --backend headless`,
-grabs one frame from Gamescope's PipeWire stream after a delay, then stops the run by PID and
-reports amdgpu kernel faults seen meanwhile. Valve's Steam client is not involved: the prefix's
-only ActiveProcess entry is the one fumarole-launch writes.
+Asks `fumarole launch <appid> --json` for the Wine command (the app's prefix, staged binaries,
+environment and launch option), runs it inside `gamescope --backend headless`, grabs one frame
+from Gamescope's PipeWire stream after a delay, then stops the run by PID and reports amdgpu
+kernel faults seen meanwhile. Valve's Steam client is not involved.
 
-Usage: wine_run.py <game.exe> --app-id N [--seconds S] [--wine WINE] [--args ...]
+Usage: wine_run.py <appid> [--seconds S] [--wine WINE] [--unity-log] [--quit-keys ...]
+                   [--args ...]
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -24,25 +23,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRATCH = ROOT / "scratch" / "wine"
-BUILDS = {
-    "fumarole-launch.exe": ROOT / "build" / "windows-x86" / "src" / "fumarole-launch.exe",
-    "steamclient.dll": ROOT / "build" / "windows-x86" / "src" / "steamclient.dll",
-    "steamclient64.dll": ROOT / "build" / "windows-x64" / "src" / "steamclient64.dll",
-}
+FUMAROLE = ROOT / "build" / "agent" / "src" / "fumarole"
 
 
-def windows_path(path: Path) -> str:
-    # Wine maps the host root to drive Z:.
-    return "Z:" + str(path.resolve()).replace("/", "\\")
-
-
-def stage(into: Path) -> Path:
-    into.mkdir(parents=True, exist_ok=True)
-    for name, built in BUILDS.items():
-        if not built.exists():
-            raise SystemExit(f"{built} is missing; build the Windows trees first")
-        shutil.copy2(built, into / name)
-    return into / "fumarole-launch.exe"
+def launch_command(app_id: int, run_dir: Path, wine: str | None, args: list[str]) -> dict:
+    log = run_dir / "fumarole.log"
+    command = [str(FUMAROLE), "launch", str(app_id), "--json", "--log", str(log)]
+    if wine:
+        command += ["--wine", wine]
+    command += ["--", *args]
+    with (run_dir / "launch.log").open("w") as log:
+        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=log, text=True, check=False)
+    if result.returncode != 0:
+        raise SystemExit(f"fumarole launch failed; see {run_dir / 'launch.log'}")
+    return json.loads(result.stdout)
 
 
 def gamescope_node(pid: int) -> str | None:
@@ -75,12 +69,6 @@ def capture_frame(node: str, out: Path) -> None:
     )
 
 
-def host_config_dir() -> Path:
-    # The CLI's Config rule; the game's steamclient gets it as FUMAROLE_CONFIG_DIR.
-    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(base) / "fumarole"
-
-
 def prefix_processes(prefix: Path) -> list[int]:
     """PIDs of this user's processes running in the Wine prefix."""
     pids = []
@@ -110,10 +98,11 @@ def gamescope_display(gamescope_pid: int) -> str:
         parent = int(stat.rsplit(")", 1)[1].split()[1])
         if parent != gamescope_pid:
             continue
+        desktop = {os.environ.get("DISPLAY"), os.environ.get("WAYLAND_DISPLAY")} - {None, ""}
         for item in environ:
             if item.startswith(b"DISPLAY="):
                 display = item.split(b"=", 1)[1].decode()
-                if display and display != os.environ.get("DISPLAY"):
+                if display and display not in desktop:
                     return display
     raise SystemExit("no Gamescope display found; refusing to type into the desktop")
 
@@ -144,10 +133,11 @@ def amdgpu_faults(since: str) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("game", type=Path)
-    parser.add_argument("--app-id", type=int, required=True)
+    parser.add_argument("app_id", type=int)
     parser.add_argument("--seconds", type=float, default=40.0)
-    parser.add_argument("--wine", default="wine")
+    parser.add_argument("--wine")
+    # Unity's player log into the run directory.
+    parser.add_argument("--unity-log", action="store_true")
     # Keys typed into the game after the frame (e.g. a menu path to Quit), then wait for its exit.
     parser.add_argument("--quit-keys", nargs="*", default=[])
     parser.add_argument("--args", nargs=argparse.REMAINDER, default=[])
@@ -157,31 +147,24 @@ def main() -> int:
     run_dir.mkdir(parents=True)
     tmp = SCRATCH / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
-    launcher = stage(SCRATCH / "steamclient")
+    game_args = list(options.args)
+    if options.unity_log:
+        game_args = ["-logFile", f"Z:{run_dir / 'game.log'}".replace("/", "\\"), *game_args]
+    launch = launch_command(options.app_id, run_dir, options.wine, game_args)
+    prefix = Path(launch["prefix"])
 
-    prefix = SCRATCH / "prefix"
     env = dict(os.environ)
     env.setdefault("WINEDEBUG", "-all")
-    env.update({
-        "WINEPREFIX": str(prefix),
-        "FUMAROLE_CONFIG_DIR": str(host_config_dir()),
-        "TMPDIR": str(tmp),
-        # No Mono or Gecko install prompts in a fresh prefix.
-        "WINEDLLOVERRIDES": "mscoree,mshtml=",
-        "SteamAppId": str(options.app_id),
-        "LUCENT_LOG_FILE": windows_path(run_dir / "fumarole.log"),
-        "WAYLAND_DISPLAY": "",
-    })
-    game_args = ["-logFile", windows_path(run_dir / "game.log"), *options.args]
+    env.update(launch["env"])
+    env.update({"TMPDIR": str(tmp), "WAYLAND_DISPLAY": ""})
     command = [
         "gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--",
-        "env", "WAYLAND_DISPLAY=", options.wine, windows_path(launcher),
-        windows_path(options.game), *game_args,
+        "env", "WAYLAND_DISPLAY=", *launch["command"],
     ]
     since = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with (run_dir / "wine.log").open("w") as output:
         gamescope = subprocess.Popen(command, env=env, stdout=output, stderr=subprocess.STDOUT,
-                                     cwd=options.game.parent, start_new_session=True)
+                                     cwd=launch["working_dir"], start_new_session=True)
     print(f"run {run_dir}, gamescope pid {gamescope.pid}", flush=True)
     try:
         deadline = time.monotonic() + options.seconds

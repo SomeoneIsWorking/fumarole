@@ -22,6 +22,8 @@ class ProductInfo {
 
     // App info roots ("appinfo") by app id; app access tokens are requested first.
     std::map<std::uint32_t, kv::Node> apps(std::span<const std::uint32_t> app_ids);
+    // One app's info root; throws if Steam returns none.
+    kv::Node app(std::uint32_t app_id);
     // Package info (the package's own node) by package id; packages without info are absent.
     std::map<std::uint32_t, kv::Node> packages(std::span<const PackageRequest> packages);
 

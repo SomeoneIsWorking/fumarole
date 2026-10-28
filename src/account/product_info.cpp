@@ -4,6 +4,8 @@
 
 #include <lucent/log.h>
 
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace fumarole::account {
@@ -60,6 +62,16 @@ std::map<std::uint32_t, kv::Node> ProductInfo::apps(std::span<const std::uint32_
         }
     }
     return out;
+}
+
+kv::Node ProductInfo::app(std::uint32_t app_id) {
+    std::uint32_t ids[] = {app_id};
+    std::map<std::uint32_t, kv::Node> found = apps(ids);
+    auto it = found.find(app_id);
+    if (it == found.end()) {
+        throw std::runtime_error("Steam returned no app info for " + std::to_string(app_id));
+    }
+    return std::move(it->second);
 }
 
 std::map<std::uint32_t, kv::Node> ProductInfo::packages(std::span<const PackageRequest> packages) {

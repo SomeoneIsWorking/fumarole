@@ -1,7 +1,8 @@
 """Fresh-clone setup: provision pinned dependencies, then configure and build fumarole.
 
 Builds the host CLI into build/agent and the Windows steamclient (x86 and x64, with
-fumarole-launch.exe) into build/windows-x86 and build/windows-x64.
+fumarole-launch.exe) into build/windows-x86 and build/windows-x64, which copy their binaries into
+build/agent/src/windows for `fumarole launch`.
 """
 
 from __future__ import annotations
@@ -33,8 +34,14 @@ def configure_and_build(build_dir: Path, toolchain: deps.Toolchain, extra: list[
 def main() -> int:
     configure_and_build(ROOT / "build" / "agent", deps.HOST, [])
     protoc = deps.prefix_of(deps.PROTOBUF, deps.HOST) / "bin" / "protoc"
+    # Beside the host executable, where `fumarole launch` looks for them.
+    stage = ROOT / "build" / "agent" / "src" / "windows"
     for name, toolchain in (("windows-x86", deps.WINDOWS_X86), ("windows-x64", deps.WINDOWS_X64)):
-        configure_and_build(ROOT / "build" / name, toolchain, [f"-DFUMAROLE_PROTOC={protoc}"])
+        configure_and_build(
+            ROOT / "build" / name,
+            toolchain,
+            [f"-DFUMAROLE_PROTOC={protoc}", f"-DFUMAROLE_WINDOWS_STAGE_DIR={stage}"],
+        )
     return 0
 
 

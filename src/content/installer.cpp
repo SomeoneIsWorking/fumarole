@@ -54,14 +54,7 @@ InstallReport Installer::install(const InstallRequest& request) {
                                  " is not owned by this account");
     }
     account::ProductInfo product_info(session_.client());
-    std::uint32_t ids[] = {request.app_id};
-    auto apps = product_info.apps(ids);
-    auto app = apps.find(request.app_id);
-    if (app == apps.end()) {
-        throw std::runtime_error("Steam returned no app info for " +
-                                 std::to_string(request.app_id));
-    }
-    const kv::Node& info = app->second;
+    const kv::Node info = product_info.app(request.app_id);
 
     std::vector<DepotChoice> depots = select_depots(info, request.platform, licences);
     if (depots.empty()) {
