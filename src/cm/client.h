@@ -78,6 +78,9 @@ class Client {
     void send(EMsg emsg, const google::protobuf::MessageLite& body);
     void send(EMsg emsg, const CMsgProtoBufHeader& header,
               const google::protobuf::MessageLite& body);
+    // Sends the session's last message (a log off); the server closing the connection after it is
+    // expected, not a failure.
+    void send_last(EMsg emsg, const google::protobuf::MessageLite& body);
     std::shared_ptr<Job> start_job(EMsg emsg, const google::protobuf::MessageLite& body);
     Packet call(EMsg emsg, const google::protobuf::MessageLite& body,
                 std::chrono::milliseconds timeout);
@@ -108,6 +111,7 @@ class Client {
     std::unique_ptr<WebSocket> socket_;
     std::atomic<bool> stop_{false};
     std::atomic<bool> closed_{false};
+    std::atomic<bool> closing_{false};
 
     std::mutex mutex_;
     std::map<std::uint64_t, std::weak_ptr<Job>> jobs_;

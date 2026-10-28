@@ -159,6 +159,11 @@ void Client::send_frame(EMsg emsg, const CMsgProtoBufHeader& header,
     socket_->send(frame);
 }
 
+void Client::send_last(EMsg emsg, const google::protobuf::MessageLite& body) {
+    closing_ = true;
+    send(emsg, body);
+}
+
 std::shared_ptr<Job> Client::register_job(CMsgProtoBufHeader& header) {
     auto job = std::make_shared<Job>();
     std::lock_guard lock(mutex_);
@@ -229,7 +234,11 @@ void Client::reader_loop() {
         } catch (const std::exception& failure) {
             failure_ = failure.what();
             closed_ = true;
-            lucent::error("cm", "connection lost: {}", failure_);
+            if (closing_) {
+                lucent::debug("cm", "connection closed after log off: {}", failure_);
+            } else {
+                lucent::error("cm", "connection lost: {}", failure_);
+            }
             fail_all(failure_);
             return;
         }

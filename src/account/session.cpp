@@ -90,7 +90,7 @@ Session::~Session() {
     if (client_.connected()) {
         try {
             CMsgClientLogOff logoff;
-            client_.send(cm::EMsg::ClientLogOff, logoff);
+            client_.send_last(cm::EMsg::ClientLogOff, logoff);
         } catch (const std::exception& failure) {
             lucent::warn("session", "log off failed: {}", failure.what());
         }
