@@ -6,12 +6,17 @@
 #include <steammessages_clientserver.pb.h>
 
 #include <cstdint>
+#include <deque>
 #include <future>
 #include <mutex>
+#include <optional>
 #include <string>
-#include <vector>
 
 namespace fumarole::account {
+
+// The language fumarole's client logs on with; it also picks depots and answers a game's
+// language questions.
+inline constexpr const char* kClientLanguage = "english";
 
 // A logged-on CM session for the stored account (refresh-token logon).
 class Session {
@@ -33,18 +38,34 @@ class Session {
     }
     // The account's licence list as Steam sent it after logon.
     const CMsgClientLicenseList& licence_list();
-    // Game connect tokens Steam handed out at logon, oldest first.
-    std::vector<std::string> game_connect_tokens();
+    // Steam's clock at logon, Unix seconds.
+    std::uint32_t server_time_at_logon() const {
+        return server_time_at_logon_;
+    }
+    // The account's public IPv4 address as the CM saw it, host order; 0 if not IPv4.
+    std::uint32_t public_ip() const {
+        return public_ip_;
+    }
+    // Takes the oldest game connect token Steam handed out, if any are left.
+    std::optional<std::string> take_game_connect_token();
+    std::size_t game_connect_tokens_left();
+    // Persona name and IP country from ClientAccountInfo; empty until Steam sends it.
+    std::string persona_name();
+    std::string ip_country();
 
   private:
     cm::Client& client_;
     std::uint64_t steam_id_ = 0;
     std::uint32_t cell_id_ = 0;
+    std::uint32_t server_time_at_logon_ = 0;
+    std::uint32_t public_ip_ = 0;
     std::future<cm::Packet> licence_packet_;
     CMsgClientLicenseList licences_;
     bool licences_ready_ = false;
-    std::mutex tokens_mutex_;
-    std::vector<std::string> tokens_;
+    std::mutex mutex_;
+    std::deque<std::string> tokens_;
+    std::string persona_name_;
+    std::string ip_country_;
 };
 
 } // namespace fumarole::account

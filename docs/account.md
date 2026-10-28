@@ -28,5 +28,14 @@
   cancelled or not activated are dropped; the rest are resolved to app ids from the `appids` of
   their PICS package info (binary KeyValues after a 4-byte prefix), using each licence's access
   token.
+- Session extras: `ClientAccountInfo` gives the persona name and IP country; the logon response's
+  `rtime32_server_time` anchors Steam's clock; game connect tokens are kept up to
+  `max_tokens_to_keep`, oldest dropped. The logon language (`kClientLanguage`, "english") also
+  picks depots and answers a game's language questions.
+- Auth session tickets (`auth_tickets.*`): `u32 len + game connect token`, then a 24-byte session
+  header (`24, 1, ticket type 2, public IPv4, private IPv4 0, timestamp ms, sequence`); its CRC32
+  identifies it in `CMsgClientAuthList` (all active tickets, re-sent on each change), and
+  `ClientAuthListAck` lists acknowledged CRCs. The game gets that part plus `u32 len + app
+  ownership ticket`.
 - Tickets: `ClientGetAppOwnershipTicket` and `ClientRequestEncryptedAppTicket`, logged by size and
   validity (ownership: steam id, app id, expiry, length; encrypted: CRC) only.

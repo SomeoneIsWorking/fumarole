@@ -13,7 +13,7 @@ namespace fumarole::content {
 struct Platform {
     std::string os;
     std::string arch = "64";
-    std::string language = "english";
+    std::string language = account::kClientLanguage;
 };
 
 // The host OS in Steam's oslist spelling.

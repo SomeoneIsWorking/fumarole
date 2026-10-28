@@ -11,10 +11,6 @@ namespace fumarole::account {
 namespace {
 
 constexpr auto kTicketTimeout = std::chrono::seconds(30);
-constexpr size_t kSignatureSize = 128;
-constexpr size_t kOffsetSteamId = 8;
-constexpr size_t kOffsetAppId = 16;
-constexpr size_t kOffsetExpires = 36;
 
 template <class T> T field(const std::string& bytes, size_t offset) {
     T value{};
@@ -55,14 +51,14 @@ EncryptedTicket Tickets::encrypted_app_ticket(std::uint32_t app_id, const std::s
 
 OwnershipTicketCheck Tickets::inspect(const std::string& ticket) {
     OwnershipTicketCheck check;
-    if (ticket.size() < kOffsetExpires + 4) {
+    if (ticket.size() < kTicketExpiresOffset + 4) {
         return check;
     }
-    auto signed_length = field<std::uint32_t>(ticket, 0);
-    check.steam_id = field<std::uint64_t>(ticket, kOffsetSteamId);
-    check.app_id = field<std::uint32_t>(ticket, kOffsetAppId);
-    check.expires = field<std::uint32_t>(ticket, kOffsetExpires);
-    check.well_formed = signed_length + kSignatureSize <= ticket.size();
+    check.signed_length = field<std::uint32_t>(ticket, 0);
+    check.steam_id = field<std::uint64_t>(ticket, kTicketSteamIdOffset);
+    check.app_id = field<std::uint32_t>(ticket, kTicketAppIdOffset);
+    check.expires = field<std::uint32_t>(ticket, kTicketExpiresOffset);
+    check.well_formed = check.signed_length + kTicketSignatureSize <= ticket.size();
     return check;
 }
 

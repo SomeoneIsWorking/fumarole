@@ -21,11 +21,20 @@ constexpr auto kLogonTimeout = std::chrono::seconds(30);
 Session::Session(cm::Client& client, const StoredAccount& account) : client_(client) {
     client_.on(cm::EMsg::ClientGameConnectTokens, [this](const cm::Packet& packet) {
         auto message = packet.parse<CMsgClientGameConnectTokens>();
-        std::lock_guard lock(tokens_mutex_);
+        std::lock_guard lock(mutex_);
         for (const std::string& token : message.tokens()) {
             tokens_.push_back(token);
         }
+        while (tokens_.size() > message.max_tokens_to_keep()) {
+            tokens_.pop_front();
+        }
         lucent::info("session", "{} game connect tokens held", tokens_.size());
+    });
+    client_.on(cm::EMsg::ClientAccountInfo, [this](const cm::Packet& packet) {
+        auto message = packet.parse<CMsgClientAccountInfo>();
+        std::lock_guard lock(mutex_);
+        persona_name_ = message.persona_name();
+        ip_country_ = message.ip_country();
     });
     client_.on(cm::EMsg::ClientLoggedOff, [](const cm::Packet& packet) {
         auto message = packet.parse<CMsgClientLoggedOff>();
@@ -37,7 +46,7 @@ Session::Session(cm::Client& client, const StoredAccount& account) : client_(cli
     CMsgClientLogon logon;
     logon.set_protocol_version(cm::kProtocolVersion);
     logon.set_client_os_type(kOsTypeLinuxUnknown);
-    logon.set_client_language("english");
+    logon.set_client_language(kClientLanguage);
     logon.set_cell_id(0);
     logon.set_client_package_version(1771);
     logon.set_supports_rate_limit_response(true);
@@ -65,6 +74,10 @@ Session::Session(cm::Client& client, const StoredAccount& account) : client_(cli
     }
     steam_id_ = packet.header.steamid();
     cell_id_ = body.cell_id();
+    server_time_at_logon_ = body.rtime32_server_time();
+    if (body.has_public_ip() && body.public_ip().has_v4()) {
+        public_ip_ = body.public_ip().v4();
+    }
     client_.set_session(steam_id_, packet.header.client_sessionid());
     int heartbeat = body.legacy_out_of_game_heartbeat_seconds() > 0
                         ? body.legacy_out_of_game_heartbeat_seconds()
@@ -99,9 +112,29 @@ const CMsgClientLicenseList& Session::licence_list() {
     return licences_;
 }
 
-std::vector<std::string> Session::game_connect_tokens() {
-    std::lock_guard lock(tokens_mutex_);
-    return tokens_;
+std::optional<std::string> Session::take_game_connect_token() {
+    std::lock_guard lock(mutex_);
+    if (tokens_.empty()) {
+        return std::nullopt;
+    }
+    std::string token = std::move(tokens_.front());
+    tokens_.pop_front();
+    return token;
+}
+
+std::size_t Session::game_connect_tokens_left() {
+    std::lock_guard lock(mutex_);
+    return tokens_.size();
+}
+
+std::string Session::persona_name() {
+    std::lock_guard lock(mutex_);
+    return persona_name_;
+}
+
+std::string Session::ip_country() {
+    std::lock_guard lock(mutex_);
+    return ip_country_;
 }
 
 } // namespace fumarole::account
