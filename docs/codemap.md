@@ -20,6 +20,8 @@
 | `src/account/licences.*` | Licences to owned app and depot ids (package info); app names. |
 | `src/account/tickets.*` | App ownership and encrypted app ticket requests, the ownership ticket layout and validity checks. |
 | `src/account/auth_tickets.*` | Auth session tickets: game connect token + session header + ownership ticket, registered by `ClientAuthList`. |
+| `src/fs/relative_path.*` | A Steam-given file name (`\` or `/` separated) as a safe relative path: manifest entries, cloud files. |
+| `src/crypto/sha1.*` | SHA-1 of bytes and files, and lower-case hex of digests. |
 | `src/fs/atomic_file.*` | Whole-file replace through a synced temp file and rename (POSIX and Windows). |
 | `src/content/platform.*` | `Platform` (oslist, osarch, language), the host OS, and whether an app info entry's `config` targets a platform. |
 | `src/content/depots.*` | Depot choice from PICS app info for an OS/arch/language and the account's licences. See `docs/content.md`. |

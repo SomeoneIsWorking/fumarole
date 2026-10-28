@@ -3,6 +3,7 @@ add_library(fumarole_session STATIC
     config/config.cpp
     kv/key_values.cpp
     fs/atomic_file.cpp
+    fs/relative_path.cpp
     net/http_client.cpp
     cm/web_socket.cpp
     cm/directory.cpp
@@ -73,6 +74,7 @@ endif()
 
 add_library(fumarole_core STATIC
     crypto/symmetric.cpp
+    crypto/sha1.cpp
     account/qr_image.cpp
     account/qr_sign_in.cpp
     account/steam_login.cpp

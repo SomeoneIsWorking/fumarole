@@ -1,6 +1,7 @@
 #include "content/depot_download.h"
 
 #include "content/chunk.h"
+#include "fs/relative_path.h"
 
 #include <lucent/log.h>
 
@@ -101,7 +102,7 @@ void DepotDownload::plan() {
     paths_.clear();
     for (const FileMapping& file : manifest_.files()) {
         std::size_t index = paths_.size();
-        paths_.push_back(dir_ / Manifest::relative_path(file.filename()));
+        paths_.push_back(dir_ / fs::relative_path(file.filename()));
         const std::filesystem::path& path = paths_.back();
         if ((file.flags() & kFileFlagDirectory) != 0) {
             std::filesystem::create_directories(path);

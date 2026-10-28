@@ -1,5 +1,7 @@
 #include "content/cdn.h"
 
+#include "crypto/sha1.h"
+
 #include <lucent/log.h>
 
 #include <algorithm>
@@ -13,7 +15,6 @@ constexpr int kAttempts = 6;
 constexpr auto kRequestTimeout = std::chrono::seconds(60);
 constexpr long kHttpOk = 200;
 constexpr long kHttpServerError = 500;
-constexpr std::string_view kHexDigits = "0123456789abcdef";
 
 } // namespace
 
@@ -56,12 +57,7 @@ std::string CdnClient::manifest(std::uint32_t depot_id, std::uint64_t manifest_i
 }
 
 std::string CdnClient::chunk(std::uint32_t depot_id, const ChunkData& chunk) {
-    std::string id;
-    for (unsigned char byte : chunk.sha()) {
-        id.push_back(kHexDigits[byte >> 4U]);
-        id.push_back(kHexDigits[byte & 0xFU]);
-    }
-    return get("depot/" + std::to_string(depot_id) + "/chunk/" + id);
+    return get("depot/" + std::to_string(depot_id) + "/chunk/" + crypto::to_hex(chunk.sha()));
 }
 
 std::string CdnClient::get(const std::string& path) {

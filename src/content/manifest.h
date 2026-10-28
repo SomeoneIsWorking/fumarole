@@ -47,10 +47,6 @@ class Manifest {
         return payload_.mappings();
     }
 
-    // A manifest name ('\' or '/' separated) as a relative path; throws on an absolute name or a
-    // ".." component.
-    static std::filesystem::path relative_path(std::string_view name);
-
   private:
     ContentManifestPayload payload_;
     ContentManifestMetadata metadata_;
