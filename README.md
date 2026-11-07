@@ -53,3 +53,5 @@ in `$XDG_DATA_HOME/fumarole/prefixes/<appid>` and the steamclient's log in `logs
 `userdata/<appid>`; Auto-Cloud saves live in the app's prefix. Like Steam, fumarole uploads a game's
 saves after it exits (off with `--no-cloud-upload`), backing up each cloud copy first (see
 `docs/cloud.md`).
+
+Built with AI assistance (Claude and other LLMs).
