@@ -14,7 +14,9 @@ Status: first proof. See `docs/project-state.md`.
 configures and builds with Clang and Ninja into `build/agent`, and the Windows steamclient into
 `build/windows-x86` and `build/windows-x64`. It needs libcurl, zlib, libpng,
 libqrencode and OpenSSL development files; xz (liblzma) and zstd are provisioned like abseil and
-protobuf.
+protobuf. libcurl must have WebSockets (wss), which Steam's servers are reached over. Apple's
+libcurl has none, so on macOS `brew install curl libpng qrencode openssl`; the build picks
+Homebrew's curl over Apple's on its own.
 
 Windows games under Wine: the Windows trees build `steamclient.dll`, `steamclient64.dll` and
 `fumarole-launch.exe` with clang-cl against an `xwin splat` SDK (see `docs/steamclient.md`).

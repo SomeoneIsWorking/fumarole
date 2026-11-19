@@ -20,6 +20,17 @@ if(WIN32)
     set(FUMAROLE_PROTOC "" CACHE FILEPATH "Host protoc of the same protobuf release")
 else()
     find_package(PkgConfig REQUIRED)
+    if(APPLE)
+        # Apple's libcurl has no WebSockets, which Steam's CM servers need; Homebrew's curl has.
+        # Put it first for both FindCURL and the pkg-config lookup FindCURL does first, so the
+        # whole tree links that one libcurl.
+        execute_process(COMMAND brew --prefix curl OUTPUT_VARIABLE _brew_curl
+                        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _brew_result)
+        if(_brew_result EQUAL 0 AND EXISTS "${_brew_curl}/lib/pkgconfig/libcurl.pc")
+            list(PREPEND CMAKE_PREFIX_PATH "${_brew_curl}")
+            set(ENV{PKG_CONFIG_PATH} "${_brew_curl}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+        endif()
+    endif()
     find_package(CURL QUIET)
     find_package(ZLIB QUIET)
     find_package(PNG QUIET)
@@ -30,7 +41,16 @@ else()
             "fumarole needs libcurl, zlib, libpng, libqrencode and OpenSSL development files. "
             "Install them with `sudo dnf install libcurl-devel zlib-ng-compat-devel libpng-devel "
             "qrencode-devel openssl-devel` (Fedora) or `sudo apt install libcurl4-openssl-dev "
-            "zlib1g-dev libpng-dev libqrencode-dev libssl-dev` (Debian/Ubuntu)")
+            "zlib1g-dev libpng-dev libqrencode-dev libssl-dev` (Debian/Ubuntu) or `brew install "
+            "curl libpng qrencode openssl` (macOS)")
+    endif()
+    # Steam's CM servers are reached over secure WebSockets; a libcurl built without them signs in
+    # to nothing ("Unsupported protocol").
+    pkg_get_variable(_curl_protocols libcurl supported_protocols)
+    if(_curl_protocols AND NOT _curl_protocols MATCHES "(^|[ ;])WSS($|[ ;])")
+        message(FATAL_ERROR
+            "fumarole needs a libcurl with WebSockets (wss); the one found supports only: "
+            "${_curl_protocols}. On macOS, `brew install curl` (Apple's libcurl has none).")
     endif()
     find_package(liblzma CONFIG REQUIRED)
     find_package(zstd CONFIG REQUIRED)

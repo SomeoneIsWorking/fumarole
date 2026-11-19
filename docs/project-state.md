@@ -16,7 +16,8 @@ macOS Wine.
 | Encrypted app tickets | partial: request works; Steam declines (EResult Fail) for apps with no developer-configured encrypted-ticket key |
 | Windows `steamclient.dll` / `steamclient64.dll` under Wine (`docs/steamclient.md`) | verified on Linux, Wine 11.20, headless Gamescope: x86 Snakebird (357300, title menu) and Realm Grinder (610080, in game); x64 Linelith, Can of Wormholes, Vampire Survivors (title screen), Bloons TD 6 (welcome screen) and Upload Labs (lab). Interface sets `SteamClient017`/`019`-era, `SteamClient020` and (x64 only) `SteamClient021` |
 | `fumarole launch` (prefix, staging, environment, launch option from PICS, `--json`) | verified: Snakebird (357300) starts from `launch --json` in a new per-app prefix and reaches its title menu in headless Gamescope |
-| macOS host build and Wine run | missing |
+| macOS host build | verified on an M2 Mac (AppleClang 21, Homebrew curl): signs in, `list` shows the same 406 owned games as Linux, `install 357300 --os macos` fetched Snakebird's Mac depot (205 files, 125.3 MiB) and `verify` found 0 missing / 0 wrong |
+| macOS Wine run | missing: no Wine for Apple silicon yet; a GE-Proton build for macOS is in progress (geproton-mac) |
 | Native `steamclient.so` (Linux games) | missing |
 | Auth session tickets | verified: Upload Labs, Bloons TD 6 and Realm Grinder get a 234-byte ticket from `GetAuthSessionTicket` and Steam acknowledges it (`ClientAuthListAck`); the `SteamUser022`+ remote identity is bound as the ticket's server secret (Bloons TD 6 passes an IP identity, Steam acknowledges) |
 | DLC list (`GetDLCCount`, `BGetDLCDataByIndex`) | verified: Vampire Survivors gets its 8 DLC from app info, 6 owned per the licences |
