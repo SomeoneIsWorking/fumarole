@@ -7,6 +7,7 @@ build/agent/src/windows for `fumarole launch`.
 
 from __future__ import annotations
 
+import argparse
 import subprocess
 import sys
 from pathlib import Path
@@ -31,7 +32,13 @@ def configure_and_build(build_dir: Path, toolchain: deps.Toolchain, extra: list[
     subprocess.run(["cmake", "--build", str(build_dir)], check=True)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="run.sh",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.parse_args(argv)
     configure_and_build(ROOT / "build" / "agent", deps.HOST, [])
     protoc = deps.prefix_of(deps.PROTOBUF, deps.HOST) / "bin" / "protoc"
     # Beside the host executable, where `fumarole launch` looks for them.

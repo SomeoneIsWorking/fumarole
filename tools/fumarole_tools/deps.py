@@ -6,6 +6,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import urllib.request
 from dataclasses import dataclass
@@ -42,6 +43,7 @@ class Toolchain:
     def cmake_args(self) -> list[str]:
         if self.windows_arch is None:
             return ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
+        _windows_tools_on_path()
         toolchain = ROOT / "cmake" / "toolchains" / "windows-clang-cl.cmake"
         return [
             f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
@@ -154,7 +156,28 @@ HOST_DEPS = (ABSEIL, PROTOBUF, XZ, ZSTD)
 WINDOWS_DEPS = (ZLIB, ABSEIL, PROTOBUF, CURL)
 
 
+def _windows_tools_on_path() -> None:
+    """Puts clang-cl, llvm-rc and llvm-mt on PATH for the Windows trees.
+
+    Homebrew's llvm is keg-only on macOS: its tools live in $(brew --prefix llvm)/bin, which is not
+    on PATH. That directory goes first, for this process and the cmake and compilers it starts.
+    """
+    if shutil.which("clang-cl") or sys.platform != "darwin":
+        return
+    brew = subprocess.run(["brew", "--prefix", "llvm"], capture_output=True, text=True)
+    llvm_bin = Path(brew.stdout.strip()) / "bin" if brew.returncode == 0 else None
+    if llvm_bin is None or not (llvm_bin / "clang-cl").exists():
+        where = llvm_bin or "$(brew --prefix llvm)/bin"
+        raise SystemExit(
+            f"The Windows steamclient needs clang-cl, llvm-rc and llvm-mt; none at {where}. "
+            "Install them with `brew install llvm lld`."
+        )
+    os.environ["PATH"] = f"{llvm_bin}{os.pathsep}{os.environ.get('PATH', '')}"
+
+
 def _clang_major(compiler: str) -> str:
+    if compiler == "clang-cl":
+        _windows_tools_on_path()
     out = subprocess.run([compiler, "--version"], check=True, capture_output=True, text=True)
     return out.stdout.split("version", 1)[1].split()[0].split(".")[0]
 
