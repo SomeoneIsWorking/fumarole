@@ -8,7 +8,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <array>
 #include <cerrno>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -26,6 +28,69 @@ constexpr const char* kStagedDir = "C:\\fumarole";
 // Exit status of a child whose exec failed, as shells report it.
 constexpr int kExecFailed = 127;
 constexpr int kSignalBase = 128;
+// The signals a launcher (openSU, a terminal) stops a game with.
+constexpr std::array kStopSignals = {SIGTERM, SIGINT, SIGHUP};
+
+// The stop signal that arrived while Wine ran, or 0.
+volatile std::sig_atomic_t stop_signal = 0;
+
+extern "C" void note_stop(int signal) {
+    stop_signal = signal;
+}
+
+// Catches the stop signals while Wine runs, without SA_RESTART so waitpid returns, and puts the
+// caller's handlers back when it goes.
+class StopCatcher {
+  public:
+    StopCatcher() {
+        stop_signal = 0;
+        struct sigaction action {};
+        action.sa_handler = note_stop;
+        sigemptyset(&action.sa_mask);
+        for (std::size_t i = 0; i < kStopSignals.size(); ++i) {
+            ::sigaction(kStopSignals[i], &action, &previous_[i]);
+        }
+    }
+    ~StopCatcher() {
+        for (std::size_t i = 0; i < kStopSignals.size(); ++i) {
+            ::sigaction(kStopSignals[i], &previous_[i], nullptr);
+        }
+    }
+    StopCatcher(const StopCatcher&) = delete;
+    StopCatcher& operator=(const StopCatcher&) = delete;
+
+  private:
+    std::array<struct sigaction, kStopSignals.size()> previous_{};
+};
+
+// Ends every process of the prefix's Wine session: the game and the services Wine started leave
+// fumarole's process group (Wine double-forks each Windows process and wineserver calls setsid),
+// so stopping the group alone leaves them running on macOS, where no cgroup holds them.
+void end_wine_session(const WineCommand& command) {
+    const std::filesystem::path wineserver = command.wine.parent_path() / "wineserver";
+    std::error_code error;
+    if (!std::filesystem::exists(wineserver, error)) {
+        lucent::warn("launch", "app {}: no wineserver beside {}; the prefix's processes are left",
+                     command.app_id, command.wine.string());
+        return;
+    }
+    pid_t child = ::fork();
+    if (child < 0) {
+        lucent::warn("launch", "app {}: cannot run wineserver -k: {}", command.app_id,
+                     std::strerror(errno));
+        return;
+    }
+    if (child == 0) {
+        ::setenv("WINEPREFIX", command.prefix.c_str(), 1);
+        ::execl(wineserver.c_str(), wineserver.c_str(), "-k", static_cast<char*>(nullptr));
+        ::_exit(kExecFailed);
+    }
+    int status = 0;
+    while (::waitpid(child, &status, 0) < 0 && errno == EINTR) {
+    }
+    lucent::info("launch", "app {}: ended the prefix's Wine session (wineserver -k exited {})",
+                 command.app_id, WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+}
 
 std::string read_file(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
@@ -197,11 +262,19 @@ int WineLauncher::run(const WineCommand& command) {
         argv.push_back(argument.data());
     }
     argv.push_back(nullptr);
+    StopCatcher catcher;
     pid_t child = ::fork();
     if (child < 0) {
         throw std::runtime_error(std::string("cannot start Wine: ") + std::strerror(errno));
     }
     if (child == 0) {
+        // Wine gets the default handlers and an open mask, whatever the caller set.
+        sigset_t none;
+        sigemptyset(&none);
+        ::sigprocmask(SIG_SETMASK, &none, nullptr);
+        for (int signal : kStopSignals) {
+            ::signal(signal, SIG_DFL);
+        }
         for (const auto& [name, value] : command.environment) {
             ::setenv(name.c_str(), value.c_str(), 1);
         }
@@ -212,13 +285,23 @@ int WineLauncher::run(const WineCommand& command) {
     }
     lucent::info("launch", "app {}: Wine running as pid {}", command.app_id, child);
     int status = 0;
+    bool stopped = false;
     while (::waitpid(child, &status, 0) < 0) {
         if (errno != EINTR) {
             throw std::runtime_error(std::string("waiting for Wine failed: ") +
                                      std::strerror(errno));
         }
+        if (stop_signal != 0 && !stopped) {
+            stopped = true;
+            lucent::info("launch", "app {}: stopped by signal {}; ending its Wine session",
+                         command.app_id, static_cast<int>(stop_signal));
+            ::kill(child, static_cast<int>(stop_signal));
+            end_wine_session(command);
+        }
     }
-    int code = WIFEXITED(status) ? WEXITSTATUS(status) : kSignalBase + WTERMSIG(status);
+    int code = stopped ? kSignalBase + static_cast<int>(stop_signal)
+               : WIFEXITED(status) ? WEXITSTATUS(status)
+                                   : kSignalBase + WTERMSIG(status);
     lucent::info("launch", "app {}: Wine exited with {}", command.app_id, code);
     return code;
 }

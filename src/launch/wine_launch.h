@@ -46,7 +46,8 @@ class WineLauncher {
                         const WineLaunchRequest& request) const;
 
     // Runs the command and waits for Wine to exit; returns its exit status (128 + signal if
-    // killed).
+    // killed). A SIGTERM, SIGINT or SIGHUP meanwhile is passed to Wine and ends the prefix's
+    // whole Wine session (wineserver -k), then returns 128 + that signal.
     static int run(const WineCommand& command);
 
   private:
