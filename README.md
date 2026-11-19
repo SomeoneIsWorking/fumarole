@@ -46,6 +46,10 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
 changes or signs out that client. The refresh token lives in `$XDG_CONFIG_HOME/fumarole/account`
 (mode 0600) and is never printed.
 
+`uv run --frozen python -m tools.fumarole_tools.install` copies the built fumarole and its Windows
+steamclient into `~/.local/libexec/fumarole` and links `~/.local/bin/fumarole`, so openSU finds it and
+lists its Windows installs as Steam games it launches.
+
 Installs default to `$XDG_DATA_HOME/fumarole/apps/<installdir>`; records and manifests live beside
 them in `$XDG_DATA_HOME/fumarole` (see `docs/content.md`). `launch` keeps one Wine prefix per app
 in `$XDG_DATA_HOME/fumarole/prefixes/<appid>` and the steamclient's log in `logs/<appid>.log`
