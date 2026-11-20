@@ -28,6 +28,7 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
     fumarole auth               # QR sign-in with the Steam mobile app; QR PNG in scratch/auth/qr.png
     fumarole auth --from-steam  # reuse the desktop Steam client's saved login on this machine
     fumarole list [--json]      # owned games: app id and name; --json adds the systems each ships for
+    fumarole web-session        # JSON {steamid, steamLoginSecure}: the account's Steam web login, a secret
     fumarole ticket <appid>     # request ownership and encrypted app tickets; logs size and validity
     fumarole stats <appid>      # the account's achievements and stats for an app, read-only
     fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] [--json]

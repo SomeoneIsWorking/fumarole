@@ -22,6 +22,11 @@
   decrypted, it fails with a message to sign in by QR.
 - Storage: `$XDG_CONFIG_HOME/fumarole/account` (dir 0700, file 0600, written atomically) holds
   account name, steam id and refresh token. The token is never logged or printed.
+- Web login (`web_login.*`, `fumarole web-session`): after logon,
+  `Authentication.GenerateAccessTokenForApp#1` with the stored refresh token and steam id gives a
+  web access token; Steam's `steamLoginSecure` cookie is `<steam id>%7C%7C<access token>`, which
+  signs in to steamcommunity.com (and its OpenID sign-in for other sites). Printed as JSON on
+  stdout for the caller; never logged.
 - Logon: `ClientLogon` with the refresh token in `access_token`, desktop instance steam id in the
   header. The response's steam id and session id stamp every later header.
 - Licences: Steam sends `ClientLicenseList` after logon. Licences flagged pending, expired,

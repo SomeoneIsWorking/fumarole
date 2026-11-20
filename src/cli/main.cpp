@@ -5,6 +5,7 @@
 #include "account/steam_login.h"
 #include "account/tickets.h"
 #include "account/token_store.h"
+#include "account/web_login.h"
 #include "cli/app_cloud.h"
 #include "cloud/cloud_backup.h"
 #include "cm/client.h"
@@ -98,6 +99,19 @@ int list(const Config& config, bool json) {
     if (json) {
         std::printf("%s]\n", out.c_str());
     }
+    return 0;
+}
+
+// Prints the account's web login as JSON for a caller that signs in to a site through Steam.
+int web_session(const Config& config) {
+    account::TokenStore store(config.config_dir());
+    account::StoredAccount stored = stored_or_throw(store);
+    cm::Client client;
+    account::Session session(client, stored);
+    account::WebLogin login = account::web_login(session, stored);
+    std::printf("{\"steamid\":\"%s\",\"steamLoginSecure\":%s}\n",
+                std::to_string(login.steam_id).c_str(),
+                lucent::text::json_quote(login.login_secure).c_str());
     return 0;
 }
 
@@ -403,7 +417,8 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
 int usage() {
     std::fprintf(
         stderr,
-        "usage: fumarole auth [--from-steam] | list [--json] | ticket <appid> | stats <appid>\n"
+        "usage: fumarole auth [--from-steam] | list [--json] | web-session | ticket <appid> | "
+        "stats <appid>\n"
         "       fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] "
         "[--json] | --backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
@@ -535,6 +550,9 @@ int run(int argc, char** argv) {
     }
     if (command == "list" && (argc == 2 || (argc == 3 && std::string_view(argv[2]) == "--json"))) {
         return list(config, argc == 3);
+    }
+    if (command == "web-session" && argc == 2) {
+        return web_session(config);
     }
     if (command == "ticket" && argc == 3) {
         std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);

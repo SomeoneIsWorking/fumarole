@@ -15,6 +15,7 @@ add_library(fumarole_session STATIC
     account/tickets.cpp
     account/auth_tickets.cpp
     account/dlc.cpp
+    account/web_login.cpp
     stats/user_stats.cpp
     cloud/local_store.cpp
     cloud/cloud_file_io.cpp

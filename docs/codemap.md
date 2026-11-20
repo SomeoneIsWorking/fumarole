@@ -16,6 +16,7 @@
 | `src/account/qr_sign_in.*` | IAuthentication QR sign-in flow. See `docs/account.md`. |
 | `src/account/steam_login.*` | Reuses the desktop Steam client's saved login (loginusers.vdf most-recent account, local.vdf ConnectCache token). See `docs/account.md`. |
 | `src/account/session.*` | Refresh-token logon, licence list and game connect tokens. |
+| `src/account/web_login.*` | The account's Steam web login (`steamLoginSecure`) from its refresh token, for `fumarole web-session`. See `docs/account.md`. |
 | `src/account/product_info.*` | PICS product info: app and package KeyValues, app access tokens. |
 | `src/account/licences.*` | Licences to owned app and depot ids (package info); app names. |
 | `src/account/tickets.*` | App ownership and encrypted app ticket requests, the ownership ticket layout and validity checks. |
