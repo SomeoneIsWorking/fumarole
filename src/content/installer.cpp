@@ -91,14 +91,29 @@ InstallReport Installer::install(const InstallRequest& request) {
     ServerPool servers(service.servers(session_.cell_id()), request.app_id);
     InstallReport report;
     auto start = std::chrono::steady_clock::now();
+    std::uint64_t app_total = 0;
+    for (const DepotChoice& depot : depots) {
+        app_total += depot.size;
+    }
+    std::uint64_t depots_done = 0;
     for (const DepotChoice& depot : depots) {
         DepotKey key = service.depot_key(depot.key_app_id, depot.depot_id);
         Manifest manifest = fetch_manifest(service, servers, depot, key);
         store_.save_manifest(manifest);
         lucent::info("install", "depot {} manifest {}: {} entries, {} bytes", depot.depot_id,
                      depot.manifest_id, manifest.files().size(), manifest.original_size());
+        DepotDownload::Progress depot_progress;
+        if (request.progress) {
+            depot_progress = [&](std::uint64_t done, std::uint64_t, double rate) {
+                request.progress({.app_id = request.app_id,
+                                  .bytes_done = depots_done + done,
+                                  .bytes_total = app_total,
+                                  .bytes_per_second = rate});
+            };
+        }
         DownloadStats stats =
-            DepotDownload(manifest, key, record.path, servers).run(kDownloadWorkers);
+            DepotDownload(manifest, key, record.path, servers).run(kDownloadWorkers, depot_progress);
+        depots_done += manifest.original_size();
         report.totals.files += stats.files;
         report.totals.chunks_fetched += stats.chunks_fetched;
         report.totals.chunks_present += stats.chunks_present;

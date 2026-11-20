@@ -60,6 +60,7 @@ std::vector<AppInfo> Licences::describe(std::span<const std::uint32_t> app_ids) 
         info.app_id = app_id;
         info.name = app.text("common/name");
         info.type = app.text("common/type");
+        info.oslist = app.text("common/oslist");
         out.push_back(std::move(info));
     }
     return out;

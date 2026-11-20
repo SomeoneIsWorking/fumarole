@@ -25,7 +25,9 @@ namespace fumarole::content {
 
 namespace {
 
-constexpr auto kProgressInterval = std::chrono::seconds(5);
+// Progress goes to the caller each tick and to the log every kLogEveryTicks ticks (5 s).
+constexpr auto kProgressTick = std::chrono::seconds(1);
+constexpr unsigned kLogEveryTicks = 5;
 constexpr double kMegabyte = 1024.0 * 1024.0;
 
 class File {
@@ -89,9 +91,9 @@ DepotDownload::DepotDownload(const Manifest& manifest, const DepotKey& key,
     : manifest_(manifest), key_(key), dir_(std::move(dir)), servers_(servers) {
 }
 
-DownloadStats DepotDownload::run(unsigned workers) {
+DownloadStats DepotDownload::run(unsigned workers, const Progress& progress) {
     plan();
-    fetch(workers);
+    fetch(workers, progress);
     apply_flags();
     return stats_;
 }
@@ -154,7 +156,7 @@ void DepotDownload::write(const Job& job, std::span<const std::uint8_t> data) co
     }
 }
 
-void DepotDownload::fetch(unsigned workers) {
+void DepotDownload::fetch(unsigned workers, const Progress& progress) {
     std::uint64_t total = 0;
     for (const Job& job : jobs_) {
         total += job.chunk->cb_original() * job.targets.size();
@@ -204,20 +206,32 @@ void DepotDownload::fetch(unsigned workers) {
     for (unsigned i = 0; i < count && !jobs_.empty(); ++i) {
         threads.emplace_back(worker);
     }
+    // What the depot already has on disk, kept from an earlier run.
+    const std::uint64_t depot_size = manifest_.original_size();
+    const std::uint64_t kept = depot_size > total ? depot_size - total : 0;
     {
         std::unique_lock lock(mutex);
+        unsigned ticks = 0;
         while (finished < threads.size()) {
-            if (!finished_cv.wait_for(lock, kProgressInterval, [&] {
+            if (!finished_cv.wait_for(lock, kProgressTick, [&] {
                     return finished == threads.size();
                 })) {
                 double seconds =
                     std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-                lucent::info("content", "depot {}: {:.0f} of {:.0f} MiB, {:.1f} MiB/s fetched",
-                             manifest_.depot_id(), static_cast<double>(written) / kMegabyte,
-                             static_cast<double>(total) / kMegabyte,
-                             static_cast<double>(fetched) / kMegabyte / seconds);
+                double rate = static_cast<double>(fetched) / seconds;
+                if (progress) {
+                    progress(kept + written, depot_size, rate);
+                }
+                if (++ticks % kLogEveryTicks == 0) {
+                    lucent::info("content", "depot {}: {:.0f} of {:.0f} MiB, {:.1f} MiB/s fetched",
+                                 manifest_.depot_id(), static_cast<double>(written) / kMegabyte,
+                                 static_cast<double>(total) / kMegabyte, rate / kMegabyte);
+                }
             }
         }
+    }
+    if (progress) {
+        progress(depot_size, depot_size, 0);
     }
     for (std::thread& thread : threads) {
         thread.join();

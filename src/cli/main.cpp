@@ -64,16 +64,39 @@ int auth(const Config& config, bool from_steam) {
     return 0;
 }
 
-int list(const Config& config) {
+int list(const Config& config, bool json) {
     account::TokenStore store(config.config_dir());
     cm::Client client;
     account::Session session(client, stored_or_throw(store));
     account::Licences licences(session);
     std::vector<std::uint32_t> ids(licences.owned_apps().begin(), licences.owned_apps().end());
+    std::string out = "[";
     for (const account::AppInfo& app : licences.describe(ids)) {
-        if (app.type == "Game" || app.type == "game") {
-            std::printf("%u\t%s\n", app.app_id, app.name.c_str());
+        if (app.type != "Game" && app.type != "game") {
+            continue;
         }
+        if (!json) {
+            std::printf("%u\t%s\n", app.app_id, app.name.c_str());
+            continue;
+        }
+        out += (out.size() == 1 ? "" : ",");
+        out += "{\"app_id\":" + std::to_string(app.app_id) +
+               ",\"name\":" + lucent::text::json_quote(app.name) + ",\"os\":[";
+        std::string_view oslist = app.oslist;
+        bool first = true;
+        while (!oslist.empty()) {
+            std::size_t comma = oslist.find(',');
+            std::string_view os = oslist.substr(0, comma);
+            if (!os.empty()) {
+                out += (first ? "" : ",") + lucent::text::json_quote(std::string(os));
+                first = false;
+            }
+            oslist = comma == std::string_view::npos ? "" : oslist.substr(comma + 1);
+        }
+        out += "]}";
+    }
+    if (json) {
+        std::printf("%s]\n", out.c_str());
     }
     return 0;
 }
@@ -195,7 +218,7 @@ constexpr double kMegabyte = 1024.0 * 1024.0;
 
 void print_install_json(const content::InstallReport& report) {
     const content::InstallRecord& record = report.record;
-    std::string out = "{\"app_id\":" + std::to_string(record.app_id) +
+    std::string out = "{\"event\":\"installed\",\"app_id\":" + std::to_string(record.app_id) +
                       ",\"name\":" + lucent::text::json_quote(record.name) +
                       ",\"path\":" + lucent::text::json_quote(record.path.string()) +
                       ",\"os\":" + lucent::text::json_quote(record.platform.os) +
@@ -223,7 +246,19 @@ int install(const Config& config, const InstallArguments& arguments) {
     account::Session session(client, stored_or_throw(tokens));
     content::InstallStore store(config.data_dir());
     content::Installer installer(session, store, config.data_dir() / "apps");
-    content::InstallReport report = installer.install(arguments.request);
+    content::InstallRequest request = arguments.request;
+    if (arguments.json) {
+        // One line a second while depots download, before the final "installed" line.
+        request.progress = [](const content::InstallProgress& progress) {
+            std::printf("{\"event\":\"progress\",\"app_id\":%u,\"bytes_done\":%llu,"
+                        "\"bytes_total\":%llu,\"bytes_per_second\":%.0f}\n",
+                        progress.app_id, static_cast<unsigned long long>(progress.bytes_done),
+                        static_cast<unsigned long long>(progress.bytes_total),
+                        progress.bytes_per_second);
+            std::fflush(stdout);
+        };
+    }
+    content::InstallReport report = installer.install(request);
     double seconds = std::max(report.seconds, 0.001);
     lucent::info("install",
                  "app {} installed: {} files, {} chunks fetched ({:.1f} MiB), {} already present, "
@@ -368,7 +403,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
 int usage() {
     std::fprintf(
         stderr,
-        "usage: fumarole auth [--from-steam] | list | ticket <appid> | stats <appid>\n"
+        "usage: fumarole auth [--from-steam] | list [--json] | ticket <appid> | stats <appid>\n"
         "       fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] "
         "[--json] | --backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
@@ -498,8 +533,8 @@ int run(int argc, char** argv) {
         }
         return auth(config, from_steam);
     }
-    if (command == "list") {
-        return list(config);
+    if (command == "list" && (argc == 2 || (argc == 3 && std::string_view(argv[2]) == "--json"))) {
+        return list(config, argc == 3);
     }
     if (command == "ticket" && argc == 3) {
         std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);

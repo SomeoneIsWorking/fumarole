@@ -7,15 +7,27 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 
 namespace fumarole::content {
+
+// Where an install is: bytes of the app in place over all its depots, kept ones included.
+struct InstallProgress {
+    std::uint32_t app_id = 0;
+    std::uint64_t bytes_done = 0;
+    std::uint64_t bytes_total = 0;
+    // Fetch rate of the depot now downloading, bytes a second.
+    double bytes_per_second = 0;
+};
 
 struct InstallRequest {
     std::uint32_t app_id = 0;
     Platform platform;
     // Install directory; defaults to the recorded one, else <apps root>/<installdir>.
     std::optional<std::filesystem::path> path;
+    // Called about once a second while depots download.
+    std::function<void(const InstallProgress&)> progress;
 };
 
 struct InstallReport {

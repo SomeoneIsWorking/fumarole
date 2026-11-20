@@ -16,6 +16,8 @@ struct AppInfo {
     std::uint32_t app_id = 0;
     std::string name;
     std::string type;
+    // Steam's common/oslist: the systems it ships for, "windows,macos,linux" or a part of it.
+    std::string oslist;
 };
 
 // What the account owns: its active licences resolved to app ids through PICS package info.

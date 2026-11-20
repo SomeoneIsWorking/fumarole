@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 
 namespace fumarole::content {
 
@@ -23,10 +24,14 @@ struct DownloadStats {
 // Running it again over an interrupted download resumes it.
 class DepotDownload {
   public:
+    // Called about once a second while chunks are fetched: bytes of the depot in place (kept
+    // chunks included), the depot's size, and the fetch rate in bytes a second.
+    using Progress = std::function<void(std::uint64_t done, std::uint64_t total, double rate)>;
+
     DepotDownload(const Manifest& manifest, const DepotKey& key, std::filesystem::path dir,
                   ServerPool& servers);
 
-    DownloadStats run(unsigned workers);
+    DownloadStats run(unsigned workers, const Progress& progress = {});
 
   private:
     struct Target {
@@ -39,7 +44,7 @@ class DepotDownload {
     };
 
     void plan();
-    void fetch(unsigned workers);
+    void fetch(unsigned workers, const Progress& progress);
     void write(const Job& job, std::span<const std::uint8_t> data) const;
     void apply_flags() const;
 
