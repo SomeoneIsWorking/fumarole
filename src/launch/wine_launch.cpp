@@ -243,8 +243,10 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
 
     command.environment = {
         {"WINEPREFIX", command.prefix.string()},
-        // No Mono or Gecko install prompt when Wine populates a new prefix.
-        {"WINEDLLOVERRIDES", "mscoree,mshtml="},
+        // Gecko off: no install prompt when Wine populates a new prefix. Mono stays on: a .NET
+        // game (Celeste) is an IL-only binary that needs mscoree, and the runner's own wine-mono
+        // installs without a prompt.
+        {"WINEDLLOVERRIDES", "mshtml="},
         {"FUMAROLE_CONFIG_DIR", std::filesystem::absolute(config_dir_).string()},
         {"FUMAROLE_DATA_DIR", std::filesystem::absolute(data_dir_).string()},
         {"SteamAppId", std::to_string(record.app_id)},

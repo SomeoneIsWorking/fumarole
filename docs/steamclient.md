@@ -51,12 +51,19 @@ runs it under Wine.
   same exported neighbours. A version string must be in the dll itself: a game's own binaries may
   carry another SDK's. A 64-bit `steam_api64.dll` gives the slot (offset / 8) and struct return
   (a local passed first whose address the call returns) but not x86 stack words; a version only
-  such a dll showed has words -1, serves x64 games only (`build_vtable` refuses it on x86), and its
-  served methods are matched by name and struct return. Sources: Snakebird (SDK 1.32,
+  such a dll showed has words -1, and its served methods are matched by name and struct return. On
+  x86 such a slot's stub logs the method and stops the game, since a thiscall stub cannot return
+  without the count it pops; the rest of the interface serves an older game whose SDK ends before
+  it. Sources: Snakebird (SDK 1.32,
   `SteamClient017`), Can of Wormholes (`SteamClient020`, `SteamUser021`), Realm Grinder
   (`SteamUser019`, `SteamUtils008`), and the 64-bit dlls of Vampire Survivors (`SteamUser023`),
   Upload Labs (`SteamClient021`) and Bloons TD 6 (`STEAMUGC_INTERFACE_VERSION020`). No SDK header is
-  used. `app_ticket_spec.h` adds `STEAMAPPTICKET_INTERFACE_VERSION001` (no flat exports).
+  used. `app_ticket_spec.h` adds `STEAMAPPTICKET_INTERFACE_VERSION001` (no flat exports), and
+  `legacy_sdk_specs.h` the versions a game asks for that no decompile showed: Celeste's 32-bit
+  dll's `SteamUtils009`, `STEAMREMOTESTORAGE_INTERFACE_VERSION014` and `STEAMUGC_INTERFACE_VERSION010`,
+  their slots and words read from its own thunks with `llvm-objdump`. Give a game a
+  Ghidra decompile and add it to `flat_api.py`'s inputs when one is made; the generated table then
+  carries the version and its entry there goes.
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,
   `__thiscall` on x86; `serve()` derives their x86 stack words (a pointer is one word on either
   build) and struct return from the C++ signature, and `build_vtable` throws if they differ from

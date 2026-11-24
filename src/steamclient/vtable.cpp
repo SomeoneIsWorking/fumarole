@@ -3,10 +3,14 @@
 #include "steamclient/app_ticket_spec.h"
 #include "steamclient/client.h"
 #include "steamclient/interface_specs.h"
+#include "steamclient/legacy_sdk_specs.h"
+
+#include <lucent/log.h>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -17,11 +21,15 @@ namespace fumarole::steamclient {
 namespace {
 
 constexpr auto kKnown = [] {
-    std::array<const InterfaceSpec*, std::size(specs::kAll) + 1> all{};
-    for (std::size_t i = 0; i < std::size(specs::kAll); ++i) {
-        all[i] = specs::kAll[i];
+    std::array<const InterfaceSpec*, std::size(specs::kAll) + 1 + std::size(specs::kLegacy)> all{};
+    std::size_t next = 0;
+    for (const InterfaceSpec* spec : specs::kAll) {
+        all[next++] = spec;
     }
-    all.back() = &specs::kSteamAppTicket;
+    all[next++] = &specs::kSteamAppTicket;
+    for (const InterfaceSpec* spec : specs::kLegacy) {
+        all[next++] = spec;
+    }
     return all;
 }();
 
@@ -44,9 +52,26 @@ void* FUMAROLE_THISCALL unserved_returning(Interface* self, void* out, Word<I>..
     return out;
 }
 
+// An x86 slot whose stack words only a 64-bit steam_api showed: a thiscall callee pops its
+// arguments, so a stub cannot return without the count. The rest of the interface still serves an
+// older game whose SDK ends before this slot; a game that does call it stops here, by name.
+[[noreturn, maybe_unused]] void unknown_shape_call(Interface* self, std::size_t slot) {
+    self->client->gaps().record(*self->spec, slot);
+    lucent::error("steamclient", "{}::{} ({}) has no known x86 stack shape; stopping the game",
+                  self->spec->family, self->spec->slots[slot].method, self->spec->version);
+    std::abort();
+}
+
+template <const InterfaceSpec& Spec, std::size_t Slot>
+void FUMAROLE_THISCALL unknown_shape(Interface* self) {
+    unknown_shape_call(self, Slot);
+}
+
 template <const InterfaceSpec& Spec, std::size_t Slot, std::size_t... I>
 const void* unserved_entry(std::index_sequence<I...> /*words*/) {
-    if constexpr (Spec.slots[Slot].struct_return) {
+    if constexpr (sizeof(void*) == 4 && Spec.slots[Slot].words < 0) {
+        return reinterpret_cast<const void*>(&unknown_shape<Spec, Slot>);
+    } else if constexpr (Spec.slots[Slot].struct_return) {
         return reinterpret_cast<const void*>(&unserved_returning<Spec, Slot, I...>);
     } else {
         return reinterpret_cast<const void*>(&unserved<Spec, Slot, I...>);
@@ -55,7 +80,7 @@ const void* unserved_entry(std::index_sequence<I...> /*words*/) {
 
 template <const InterfaceSpec& Spec, std::size_t... Slot>
 std::vector<const void*> unserved_table(std::index_sequence<Slot...> /*slots*/) {
-    // x64 stubs ignore their arguments, so a slot of unknown x86 shape takes none.
+    // x64 stubs ignore their arguments; on x86 a slot of unknown shape gets unknown_shape.
     return {unserved_entry<Spec, Slot>(
         std::make_index_sequence<static_cast<std::size_t>(
             std::max(0, Spec.slots[Slot].words - (Spec.slots[Slot].struct_return ? 1 : 0)))>())...};
@@ -87,14 +112,6 @@ std::vector<const void*> build_vtable(const InterfaceSpec& spec,
     }
     if (table.size() != spec.slots.size()) {
         throw std::logic_error("no stubs for " + std::string(spec.version));
-    }
-    if constexpr (sizeof(void*) == 4) {
-        for (const SlotSpec& slot : spec.slots) {
-            if (slot.words < 0) {
-                throw std::logic_error(std::string(spec.version) +
-                                       " is known only from a 64-bit steam_api; no x86 shapes");
-            }
-        }
     }
     for (const ServedMethod& method : served) {
         for (std::size_t slot = 0; slot < spec.slots.size(); ++slot) {

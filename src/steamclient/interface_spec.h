@@ -10,7 +10,7 @@ struct SlotSpec {
     std::string_view method;
     // 4-byte stack words the method takes after `this` (x86 thiscall: the callee pops them),
     // counting the hidden return pointer of a struct return; -1 when only a 64-bit steam_api
-    // showed the version, which then serves x64 games only.
+    // showed the version: on x86 that slot's stub stops the game rather than guess the count.
     int words = 0;
     // Returns a struct (CSteamID, CGameID) through a hidden pointer, as MSVC does for methods.
     bool struct_return = false;

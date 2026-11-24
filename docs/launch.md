@@ -21,7 +21,8 @@ native installs are refused.
      to use (system, a bundled runner) is the caller's choice; openSU passes it later.
    - Prefix: `<data>/prefixes/<appid>` (`wine_prefix.*`, which also maps the Windows user's
      folders for Auto-Cloud files), one per app. Wine populates it on its first start
-     (`WINEDLLOVERRIDES=mscoree,mshtml=` keeps the Mono and Gecko prompts away).
+     (`WINEDLLOVERRIDES=mshtml=` keeps the Gecko prompt away; Mono stays on, since a .NET game
+     cannot load without `mscoree` and the runner ships wine-mono).
    - Staging: `steamclient.dll`, `steamclient64.dll` and `fumarole-launch.exe` from `windows/`
      beside the `fumarole` executable (`Config::windows_binaries_dir`; the Windows build trees copy
      them there) into the prefix's `C:\fumarole`, replaced by rename only when their bytes differ.
@@ -42,7 +43,7 @@ native installs are refused.
 
        {"app_id":357300,"executable":"...","working_dir":"...","prefix":"...","log":"...",
         "command":["/usr/bin/wine","C:\\fumarole\\fumarole-launch.exe","Z:\\...\\Snakebird.exe"],
-        "env":{"WINEPREFIX":"...","WINEDLLOVERRIDES":"mscoree,mshtml=","FUMAROLE_CONFIG_DIR":"...",
+        "env":{"WINEPREFIX":"...","WINEDLLOVERRIDES":"mshtml=","FUMAROLE_CONFIG_DIR":"...",
                "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","LUCENT_LOG_FILE":"Z:\\..."},
         "pending_remote_operations":[]}
 
