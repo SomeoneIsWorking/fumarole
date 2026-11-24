@@ -23,7 +23,8 @@ native installs are refused.
      folders for Auto-Cloud files), one per app. Wine populates it on its first start
      (`WINEDLLOVERRIDES=mshtml=` keeps the Gecko prompt away; Mono stays on, since a .NET game
      cannot load without `mscoree` and the runner ships wine-mono).
-   - Staging: `steamclient.dll`, `steamclient64.dll` and `fumarole-launch.exe` from `windows/`
+   - Staging: `steamclient.dll`, `steamclient64.dll`, `fumarole-launch.exe` and `steam.dll` (a copy
+     of the 32-bit steamclient, for Steam2 games: `docs/steamclient.md`) from `windows/`
      beside the `fumarole` executable (`Config::windows_binaries_dir`; the Windows build trees copy
      them there) into the prefix's `C:\fumarole`, replaced by rename only when their bytes differ.
    - Command: `wine C:\fumarole\fumarole-launch.exe <Z: path of the executable> <arguments>`, the

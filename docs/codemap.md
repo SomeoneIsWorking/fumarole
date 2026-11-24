@@ -46,7 +46,7 @@
 | `src/content/installer.*` | `install`: licences, app info, depots, keys, manifests, downloads, record. |
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
 | `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine. See `docs/steamclient.md`. |
-| `src/steamclient/exports.cpp` | DLL boundary: `CreateInterface`, `Steam_BGetCallback`, `Steam_FreeLastCallback`, `Steam_GetAPICallResult`. |
+| `src/steamclient/exports.cpp` | DLL boundary: `CreateInterface`, `Steam_BGetCallback`, `Steam_FreeLastCallback`, `Steam_GetAPICallResult`; Steam2's `SteamStartup`, `SteamSetUser`, `SteamIsAppSubscribed`, `SteamBlockingCall`, `SteamCleanup` for the copy staged as `steam.dll`. |
 | `src/steamclient/client.*` | `Client`: interface objects by version, pipes, the global user, shutdown. |
 | `src/steamclient/connection.*` | The game's signed-in session on a worker thread: licences, tickets, auth ticket handles. |
 | `src/steamclient/callbacks.*` | Callback queue and API call results. |
@@ -60,7 +60,7 @@
 | `src/launch/launch_option.*` | The launch option Steam picks from PICS `config/launch` for a platform. See `docs/launch.md`. |
 | `src/launch/wine_launch.*` | `launch` under Wine: staged Windows binaries, environment, command; run and wait, or JSON plan. |
 | `src/launch/wine_prefix.*` | An app's Wine prefix path and its Windows user folders (Auto-Cloud roots). |
-| `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, runs the game in its working directory, waits. |
+| `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits. |
 | `src/cli/app_cloud.*` | One app's cloud for the CLI: paths composed from config, prefix and install; launch/exit signals and sync. |
 | `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `stats`, `cloud`, `install`, `verify`, `launch`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |

@@ -22,7 +22,13 @@ namespace fumarole::launch {
 namespace {
 
 constexpr const char* kLauncher = "fumarole-launch.exe";
-constexpr const char* kBinaries[] = {kLauncher, "steamclient.dll", "steamclient64.dll"};
+// Each staged name and the built file it is a copy of: the 32-bit steamclient also serves the
+// Steam2 games that load steam.dll (its Steam2 exports, src/steamclient/exports.cpp).
+constexpr std::pair<const char*, const char*> kBinaries[] = {
+    {kLauncher, kLauncher},
+    {"steamclient.dll", "steamclient.dll"},
+    {"steamclient64.dll", "steamclient64.dll"},
+    {"steam.dll", "steamclient.dll"}};
 // Where the binaries sit inside the prefix, as Windows sees it.
 constexpr const char* kStagedDir = "C:\\fumarole";
 // Exit status of a child whose exec failed, as shells report it.
@@ -196,8 +202,8 @@ WineLauncher::find_wine(const std::optional<std::filesystem::path>& wine) const 
 void WineLauncher::stage_binaries(const std::filesystem::path& prefix) const {
     std::filesystem::path staged = prefix / "drive_c" / "fumarole";
     std::filesystem::create_directories(staged);
-    for (const char* name : kBinaries) {
-        std::filesystem::path built = windows_binaries_dir_ / name;
+    for (const auto& [name, source] : kBinaries) {
+        std::filesystem::path built = windows_binaries_dir_ / source;
         if (!std::filesystem::is_regular_file(built)) {
             throw std::runtime_error(built.string() + " is missing; build the Windows trees");
         }

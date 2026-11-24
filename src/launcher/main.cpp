@@ -87,6 +87,16 @@ int run() {
         return 1;
     }
 
+    // A Steam2 game loads steam.dll by name, which Windows looks for along PATH: this
+    // directory's copy (the 32-bit steamclient, with the Steam2 exports) comes first.
+    std::wstring path = here;
+    if (DWORD size = GetEnvironmentVariableW(L"PATH", nullptr, 0); size > 0) {
+        std::wstring inherited(size, L'\0');
+        inherited.resize(GetEnvironmentVariableW(L"PATH", inherited.data(), size));
+        path += L";" + inherited;
+    }
+    SetEnvironmentVariableW(L"PATH", path.c_str());
+
     std::wstring command = arguments_after_launcher();
     STARTUPINFOW startup{};
     startup.cb = sizeof startup;

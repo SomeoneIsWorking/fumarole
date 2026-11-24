@@ -26,6 +26,14 @@ A game's `steam_api(64).dll` (read in Snakebird's, SDK 1.32 era, with Ghidra):
 working directory, waits, then sets `pid` to 0. `fumarole launch` (`docs/launch.md`) stages it and
 runs it under Wine.
 
+Steam2-era games (Zuma Deluxe, a 2006 PopCap DRM wrapper) load `steam.dll` by name instead and call
+its C functions: `SteamStartup`, `SteamSetUser`, `SteamIsAppSubscribed` with `SteamBlockingCall`
+on its handle, `SteamCleanup` (cdecl, a `TSteamError` filled, 1 for success). The 32-bit
+steamclient exports them (`exports.cpp`): `SteamIsAppSubscribed` answers from the licence list
+like `BIsSubscribedApp`, at once, so the blocking call has nothing to wait for. `fumarole launch`
+stages that same file a second time as `steam.dll`, and `fumarole-launch` puts its own directory
+first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
+
 ## Inputs
 
 - `SteamAppId` (else `SteamGameId`): the running app.
