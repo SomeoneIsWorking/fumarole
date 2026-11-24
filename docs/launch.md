@@ -1,13 +1,15 @@
 # Launch (`src/launch/`)
 
 `fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
-[--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk. Today
-that is a Windows install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`);
-native installs are refused.
+[--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk: a Windows
+install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`), or on macOS a
+`macos` install natively with the macOS `steamclient.dylib` (Native macOS games, below). Linux
+installs are refused.
 
 ## Steps
 
-1. The install record (`docs/content.md`) must exist, be complete and be a `windows` install.
+1. The install record (`docs/content.md`) must exist, be complete and be a `windows` install, or
+   on macOS a `macos` one; its `os` picks the path.
 2. Sign in and read the app's PICS info. `launch_option.*` picks the entry of `config/launch` that
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every
@@ -47,6 +49,44 @@ native installs are refused.
         "env":{"WINEPREFIX":"...","WINEDLLOVERRIDES":"mshtml=","FUMAROLE_CONFIG_DIR":"...",
                "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","LUCENT_LOG_FILE":"Z:\\..."},
         "pending_remote_operations":[]}
+
+## Native macOS games (`native_launch.*`)
+
+A Mac `libsteam_api.dylib` asks the running Steam over the Mach bootstrap service
+`com.valvesoftware.steam.ipctool`, then loads `steamclient.dylib` from the directory of the path
+Steam answers. `fumarole steam-host --steam-dir DIR -- GAME [args]` stands in for that Steam:
+
+- It refuses while the name is already registered (Valve's Steam is running, or another fumarole
+  game), since the game would then sign in through that one.
+- `bootstrap_check_in` registers the name for the host's lifetime, and a thread answers the
+  client's 32-byte requests (command at byte 24, `msgh_id` echoed):
+  - `100001`, version: echoes the client's version from byte 28 (104 in SDK 1.32's). A zero
+    answer makes the client log `ipcserver restart: expected: 104, got: 0` and send kill.
+  - `100000`, kill: one way, ignored.
+  - `14`, GetSteamPath: Steam's pid (the host's) at byte 28, `<DIR>/steam_osx` at byte 32. The
+    client checks the pid with `kill(pid, 0)` and swaps the last component for
+    `steamclient.dylib`. Replies stay within 0x220 bytes, the client's buffer less the trailer.
+- The game runs as a child in its own process group. A SIGTERM, SIGINT or SIGHUP is passed to the
+  group, SIGKILL follows after 5 s, and the host exits with the game's status.
+
+`launch` on a `macos` record runs `<fumarole> steam-host --steam-dir <macos/> -- <executable>
+<arguments>`: `<macos/>` is the directory beside the `fumarole` executable
+(`Config::macos_binaries_dir`, filled by `bootstrap.py` and `tools.fumarole_tools.install`). The
+executable is the launch option's file, or for a `.app` bundle its `CFBundleExecutable`. The
+working directory is the option's `workingdir`, else the directory holding what the option names.
+The environment is `FUMAROLE_CONFIG_DIR`, `FUMAROLE_DATA_DIR`, `SteamAppId`, `SteamGameId`,
+`LUCENT_LOG_FILE` (a host path) and `DYLD_LIBRARY_PATH=<macos/>`, which an older libsteam_api with
+no Steam to ask uses to `dlopen("steamclient.dylib")`. The cloud sync before and after is the same
+as for Wine. `--json` prints the same shape with `"os":"macos"` and an empty `prefix`:
+
+    {"app_id":357300,"os":"macos","executable":".../Snakebird.app/Contents/MacOS/Snakebird",
+     "working_dir":".../Snakebird","prefix":"","log":"...",
+     "command":[".../fumarole","steam-host","--steam-dir",".../macos","--",".../Snakebird"],
+     "env":{...,"SteamAppId":"357300","DYLD_LIBRARY_PATH":".../macos"},
+     "pending_remote_operations":[]}
+
+openSU runs that command as it is and stops the game by signalling it. Every `launch --json` line
+carries `os` (`windows` or `macos`).
 
 ## Check it
 

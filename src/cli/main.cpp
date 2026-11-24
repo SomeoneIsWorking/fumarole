@@ -14,6 +14,9 @@
 #include "content/verifier.h"
 #include "launch/launch_option.h"
 #include "launch/wine_launch.h"
+#ifdef __APPLE__
+#include "launch/native_launch.h"
+#endif
 #include "stats/user_stats.h"
 
 #include <lucent/log.h>
@@ -323,14 +326,28 @@ struct LaunchArguments {
     bool json = false;
 };
 
-void print_launch_json(const launch::WineCommand& command,
+// What `launch --json` prints: the command to run and how; `prefix` is empty for a native game.
+struct LaunchJson {
+    std::uint32_t app_id = 0;
+    std::string os;
+    std::filesystem::path executable;
+    std::filesystem::path working_dir;
+    std::filesystem::path prefix;
+    std::filesystem::path log;
+    std::filesystem::path program;
+    std::vector<std::string> arguments;
+    std::vector<std::pair<std::string, std::string>> environment;
+};
+
+void print_launch_json(const LaunchJson& command,
                        const std::vector<cloud::PendingOperation>& pending) {
     std::string out = "{\"app_id\":" + std::to_string(command.app_id) +
+                      ",\"os\":" + lucent::text::json_quote(command.os) +
                       ",\"executable\":" + lucent::text::json_quote(command.executable.string()) +
                       ",\"working_dir\":" + lucent::text::json_quote(command.working_dir.string()) +
                       ",\"prefix\":" + lucent::text::json_quote(command.prefix.string()) +
                       ",\"log\":" + lucent::text::json_quote(command.log.string()) +
-                      ",\"command\":[" + lucent::text::json_quote(command.wine.string());
+                      ",\"command\":[" + lucent::text::json_quote(command.program.string());
     for (const std::string& argument : command.arguments) {
         out += "," + lucent::text::json_quote(argument);
     }
@@ -351,8 +368,9 @@ void print_launch_json(const launch::WineCommand& command,
     std::printf("%s\n", out.c_str());
 }
 
-// Signs in, signals the launch and syncs the cloud, then runs the game under Wine and syncs again
-// after it exits. With `--json` it prints the Wine command instead of running it; the caller runs
+// Signs in, signals the launch and syncs the cloud, then runs the game (a Windows install under
+// Wine, a macOS install natively under steam-host) and syncs again after it exits. With `--json` it
+// prints the command instead of running it; the caller runs
 // `fumarole cloud <appid> --exited` after the game exits.
 int launch_app(const Config& config, const LaunchArguments& arguments) {
     content::InstallStore store(config.data_dir());
@@ -365,10 +383,15 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         throw std::runtime_error("app " + std::to_string(arguments.app_id) +
                                  " did not finish installing; run `fumarole install` again");
     }
-    if (record->platform.os != "windows") {
-        throw std::runtime_error("only Windows installs launch for now, under Wine; app " +
-                                 std::to_string(arguments.app_id) + " is a " + record->platform.os +
-                                 " install");
+#ifdef __APPLE__
+    const bool native = record->platform.os == "macos";
+#else
+    const bool native = false;
+#endif
+    if (record->platform.os != "windows" && !native) {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) + " is a " +
+                                 record->platform.os +
+                                 " install, which does not launch on this system");
     }
     std::optional<launch::LaunchOption> option;
     std::vector<cloud::PendingOperation> pending;
@@ -399,13 +422,41 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     }
     lucent::info("launch", "app {}: launch option {} ({}): {} {}", arguments.app_id, option->key,
                  option->description, option->executable, option->arguments);
-    launch::WineCommand command =
-        launch::WineLauncher(config).prepare(*record, *option, arguments.request);
-    if (arguments.json) {
-        print_launch_json(command, pending);
-        return 0;
+    int status = 0;
+#ifdef __APPLE__
+    if (native) {
+        launch::NativeLaunchRequest request{arguments.request.log,
+                                            arguments.request.extra_arguments};
+        launch::NativeCommand command =
+            launch::NativeLauncher(config).prepare(*record, *option, request);
+        if (arguments.json) {
+            print_launch_json({command.app_id,
+                               record->platform.os,
+                               command.executable,
+                               command.working_dir,
+                               {},
+                               command.log,
+                               command.program,
+                               command.arguments,
+                               command.environment},
+                              pending);
+            return 0;
+        }
+        status = launch::NativeLauncher::run(command);
     }
-    int status = launch::WineLauncher::run(command);
+#endif
+    if (!native) {
+        launch::WineCommand command =
+            launch::WineLauncher(config).prepare(*record, *option, arguments.request);
+        if (arguments.json) {
+            print_launch_json({command.app_id, record->platform.os, command.executable,
+                               command.working_dir, command.prefix, command.log, command.wine,
+                               command.arguments, command.environment},
+                              pending);
+            return 0;
+        }
+        status = launch::WineLauncher::run(command);
+    }
     CloudArguments after;
     after.app_id = arguments.app_id;
     after.request.upload = arguments.cloud.upload;
@@ -425,7 +476,9 @@ int usage() {
         "[--json]\n"
         "       fumarole verify <appid> [--json]\n"
         "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload] "
-        "[--keep local|cloud] [-- game arguments]\n");
+        "[--keep local|cloud] [-- game arguments]\n"
+        "       fumarole steam-host --steam-dir DIR -- GAME [arguments]   (macOS; run by "
+        "launch)\n");
     return 2;
 }
 
@@ -574,6 +627,12 @@ int run(int argc, char** argv) {
         std::optional<LaunchArguments> arguments = parse_launch(argc, argv);
         return arguments ? launch_app(config, *arguments) : usage();
     }
+#ifdef __APPLE__
+    if (command == "steam-host" && argc >= 6 && std::string_view(argv[2]) == "--steam-dir" &&
+        std::string_view(argv[4]) == "--") {
+        return launch::run_steam_host(argv[3], std::vector<std::string>(argv + 5, argv + argc));
+    }
+#endif
     if (command == "verify" &&
         (argc == 3 || (argc == 4 && std::string_view(argv[3]) == "--json"))) {
         std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);

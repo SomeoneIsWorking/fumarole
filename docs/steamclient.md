@@ -1,7 +1,8 @@
-# Windows steamclient (`src/steamclient/`, `src/launcher/`)
+# Steamclient (`src/steamclient/`, `src/launcher/`)
 
 fumarole's `steamclient.dll` (x86) and `steamclient64.dll` (x64) load into a Windows game under
-Wine in place of Valve's. They sign in with fumarole's stored account and answer the game's
+Wine in place of Valve's, and its universal (arm64 + x86_64) `steamclient.dylib` into a game's own
+macOS build (how that game finds it: `docs/launch.md`, Native macOS games). They sign in with fumarole's stored account and answer the game's
 Steamworks calls from Steam's servers. Valve's client is not involved.
 
 ## How a game finds it
@@ -76,7 +77,10 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   `__thiscall` on x86; `serve()` derives their x86 stack words (a pointer is one word on either
   build) and struct return from the C++ signature, and `build_vtable` throws if they differ from
   the slot. On x64 the one Microsoft convention applies (caller cleans up, a struct return through
-  a hidden pointer after `this`), so the same tables hold. Every other slot is a generated stub that
+  a hidden pointer after `this`), so the same tables hold. On macOS (Itanium ABI) a small struct such as `CSteamID` comes back in a
+register, so `serve_returning<F>` wraps a method written for the hidden pointer to return by value,
+and `kHiddenStructReturn` is false for the unserved stubs; callback payloads use `#pragma pack(4)`
+off Windows, as Valve's headers do on Mac and Linux. Every other slot is a generated stub that
   pops the slot's words, logs `not served: ISteamX::Method (version)` once, counts, and returns
   0/false/null (a zeroed struct for struct returns). `BShutdownIfAllPipesClosed` lists the counts.
   A served name a version lacks (a removed accessor) is skipped.
@@ -137,6 +141,13 @@ static MSVC CRT and an `xwin splat` SDK per arch (`~/.local/share/xwin-x86`, `~/
 `cmake/toolchains/windows-clang-cl.cmake`). zlib, abseil, protobuf (runtime only; the host protoc
 generates) and curl (Schannel, WebSockets) are pinned in `deps.py` and built per arch into
 `fumarole-deps/clang-cl<N>-<arch>`.
+
+The macOS tree, `build/macos-steamclient` (`-DFUMAROLE_MACOS_STEAMCLIENT=ON`), builds only
+`steamclient.dylib`, universal, with Apple's `/usr/bin/clang` for a 13.3 deployment target, and
+copies it to `build/agent/src/macos`. Its pinned prefix `fumarole-deps/clang<N>-macos-universal`
+has curl on mbedTLS (curl 8.22 dropped Secure Transport; CA bundle `/etc/ssl/cert.pem`). Only
+`CreateInterface` and the `Steam*` entry points are exported, so a game that brings its own zlib or
+curl doesn't bind to the copies inside.
 
 ## Check it
 

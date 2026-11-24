@@ -4,11 +4,13 @@
 #include "account/product_info.h"
 #include "content/cdn.h"
 #include "content/content_service.h"
+#include "fs/relative_path.h"
 
 #include <lucent/zip.h>
 
 #include <lucent/log.h>
 
+#include <algorithm>
 #include <chrono>
 #include <stdexcept>
 
@@ -38,6 +40,45 @@ Manifest fetch_manifest(ContentService& service, ServerPool& servers, const Depo
     }
     manifest.decrypt_names(key);
     return manifest;
+}
+
+// Installing the other OS's build replaces the install, as Steam does when its platform setting
+// changes: the files the previous build's manifests list go first, then its directories left
+// empty. Anything else in the folder (saves a game wrote there) stays.
+void remove_previous_build(const InstallStore& store, const InstallRecord& previous) {
+    std::vector<std::filesystem::path> directories;
+    std::size_t removed = 0;
+    for (const InstalledDepot& depot : previous.depots) {
+        std::optional<Manifest> manifest = store.load_manifest(depot.depot_id, depot.manifest_id);
+        if (!manifest) {
+            lucent::warn("install", "app {}: no manifest {} for depot {}; its {} files stay",
+                         previous.app_id, depot.manifest_id, depot.depot_id, previous.platform.os);
+            continue;
+        }
+        for (const FileMapping& file : manifest->files()) {
+            std::filesystem::path path = previous.path / fs::relative_path(file.filename());
+            if ((file.flags() & kFileFlagDirectory) != 0) {
+                directories.push_back(path);
+                continue;
+            }
+            std::error_code error;
+            if (std::filesystem::remove(path, error)) {
+                ++removed;
+            }
+        }
+    }
+    // Deepest first; a directory something else still sits in stays.
+    std::ranges::sort(directories, [](const auto& a, const auto& b) {
+        return a.native().size() > b.native().size();
+    });
+    for (const std::filesystem::path& directory : directories) {
+        std::error_code error;
+        if (std::filesystem::is_empty(directory, error)) {
+            std::filesystem::remove(directory, error);
+        }
+    }
+    lucent::info("install", "app {}: removed the {} build's {} files from {}", previous.app_id,
+                 previous.platform.os, removed, previous.path.string());
 }
 
 } // namespace
@@ -80,6 +121,10 @@ InstallReport Installer::install(const InstallRequest& request) {
     for (const DepotChoice& depot : depots) {
         record.depots.push_back({depot.depot_id, depot.manifest_id, depot.size});
     }
+    if (previous && previous->platform.os != request.platform.os &&
+        std::filesystem::exists(previous->path)) {
+        remove_previous_build(store_, *previous);
+    }
     record.complete = false;
     std::filesystem::create_directories(record.path);
     store_.save(record);
@@ -111,8 +156,8 @@ InstallReport Installer::install(const InstallRequest& request) {
                                   .bytes_per_second = rate});
             };
         }
-        DownloadStats stats =
-            DepotDownload(manifest, key, record.path, servers).run(kDownloadWorkers, depot_progress);
+        DownloadStats stats = DepotDownload(manifest, key, record.path, servers)
+                                  .run(kDownloadWorkers, depot_progress);
         depots_done += manifest.original_size();
         report.totals.files += stats.files;
         report.totals.chunks_fetched += stats.chunks_fetched;

@@ -24,23 +24,36 @@ class Dependency:
     cmake_args: tuple[str, ...]
     # Directory of the top-level CMakeLists.txt inside the release tarball.
     source_subdir: str = "."
-    # Extra arguments when building for Windows.
+    # Extra arguments when building for Windows, and for the macOS steamclient.
     windows_args: tuple[str, ...] = ()
+    macos_args: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Toolchain:
-    """A compiler and target: the host (clang) or Windows through clang-cl and xwin."""
+    """A compiler and target: the host (clang), Windows through clang-cl and xwin, or the macOS
+    steamclient (clang, universal arm64 + x86_64)."""
 
     # Windows architecture ("x86", "x86_64"), or None for the host.
     windows_arch: str | None = None
+    macos_universal: bool = False
 
     def tag(self) -> str:
+        if self.macos_universal:
+            return f"clang{_clang_major(APPLE_CLANGXX)}-macos-universal"
         if self.windows_arch is None:
             return f"clang{_clang_major('clang++')}"
         return f"clang-cl{_clang_major('clang-cl')}-{self.windows_arch}"
 
     def cmake_args(self) -> list[str]:
+        if self.macos_universal:
+            # Many Mac ports are Intel-only and run under Rosetta; native ones are arm64.
+            return [
+                f"-DCMAKE_C_COMPILER={APPLE_CLANG}",
+                f"-DCMAKE_CXX_COMPILER={APPLE_CLANGXX}",
+                "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64",
+                f"-DCMAKE_OSX_DEPLOYMENT_TARGET={MACOS_DEPLOYMENT_TARGET}",
+            ]
         if self.windows_arch is None:
             return ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
         _windows_tools_on_path()
@@ -51,7 +64,17 @@ class Toolchain:
         ]
 
 
+# The oldest macOS steamclient.dylib loads on: Ventura 13.3, the first whose libc++ formats floats
+# (std::format, which lucent's logging uses).
+MACOS_DEPLOYMENT_TARGET = "13.3"
+# The universal tree uses Apple's clang by path: building the Windows trees first puts Homebrew's
+# keg-only llvm on PATH (_windows_tools_on_path), and a `clang++` that changes between runs makes
+# CMake throw the tree's cache away, -D options and all.
+APPLE_CLANG = "/usr/bin/clang"
+APPLE_CLANGXX = "/usr/bin/clang++"
+
 HOST = Toolchain()
+MACOS_UNIVERSAL = Toolchain(macos_universal=True)
 WINDOWS_X86 = Toolchain("x86")
 WINDOWS_X64 = Toolchain("x86_64")
 
@@ -80,6 +103,7 @@ PROTOBUF = Dependency(
     ),
     # The host build's protoc generates the code; the runtime is all Windows needs.
     windows_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF", "-Dprotobuf_MSVC_STATIC_RUNTIME=ON"),
+    macos_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF",),
 )
 
 XZ = Dependency(
@@ -124,6 +148,19 @@ ZLIB = Dependency(
     cmake_args=("-DZLIB_BUILD_TESTING=OFF", "-DZLIB_BUILD_SHARED=OFF", "-DZLIB_BUILD_STATIC=ON"),
 )
 
+MBEDTLS = Dependency(
+    name="mbedtls",
+    version="3.6.8",
+    url="https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2",
+    sha256="bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b",
+    cmake_args=(
+        "-DENABLE_TESTING=OFF",
+        "-DENABLE_PROGRAMS=OFF",
+        "-DUSE_SHARED_MBEDTLS_LIBRARY=OFF",
+        "-DUSE_STATIC_MBEDTLS_LIBRARY=ON",
+    ),
+)
+
 CURL = Dependency(
     name="curl",
     version="8.22.0",
@@ -138,7 +175,6 @@ CURL = Dependency(
         "-DBUILD_MISC_DOCS=OFF",
         "-DENABLE_CURL_MANUAL=OFF",
         "-DENABLE_WEBSOCKETS=ON",
-        "-DCURL_USE_SCHANNEL=ON",
         "-DCURL_USE_LIBPSL=OFF",
         "-DCURL_USE_LIBSSH2=OFF",
         "-DUSE_LIBIDN2=OFF",
@@ -146,7 +182,16 @@ CURL = Dependency(
         "-DCURL_BROTLI=OFF",
         "-DCURL_ZSTD=OFF",
         "-DCURL_ZLIB=OFF",
-        "-DCURL_STATIC_CRT=ON",
+    ),
+    windows_args=("-DCURL_USE_SCHANNEL=ON", "-DCURL_STATIC_CRT=ON"),
+    # Secure Transport is gone from curl (8.15); mbedTLS builds universal with CMake. Its CA
+    # certificates are macOS's bundle.
+    macos_args=(
+        "-DCURL_USE_MBEDTLS=ON",
+        "-DCURL_USE_OPENSSL=OFF",
+        "-DCURL_CA_BUNDLE=/etc/ssl/cert.pem",
+        "-DCURL_CA_PATH=none",
+        "-DCURL_DISABLE_LDAP=ON",
     ),
 )
 
@@ -154,6 +199,7 @@ CURL = Dependency(
 # Windows steamclient carries its own.
 HOST_DEPS = (ABSEIL, PROTOBUF, XZ, ZSTD)
 WINDOWS_DEPS = (ZLIB, ABSEIL, PROTOBUF, CURL)
+MACOS_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL)
 
 
 def _windows_tools_on_path() -> None:
@@ -227,7 +273,12 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
     if build_dir.exists():
         shutil.rmtree(build_dir)
     prefix_path = ";".join(str(prefix_of(d, toolchain)) for d in deps if d != dep)
-    extra = dep.windows_args if toolchain.windows_arch else ()
+    if toolchain.macos_universal:
+        extra = dep.macos_args
+    elif toolchain.windows_arch:
+        extra = dep.windows_args
+    else:
+        extra = ()
     subprocess.run(
         [
             "cmake", "-S", str(source / dep.source_subdir), "-B", str(build_dir), "-G", "Ninja",
@@ -254,5 +305,10 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
 
 
 def provision(toolchain: Toolchain, work: Path) -> list[Path]:
-    deps = WINDOWS_DEPS if toolchain.windows_arch else HOST_DEPS
+    if toolchain.macos_universal:
+        deps = MACOS_STEAMCLIENT_DEPS
+    elif toolchain.windows_arch:
+        deps = WINDOWS_DEPS
+    else:
+        deps = HOST_DEPS
     return [build(dep, toolchain, deps, work) for dep in deps]

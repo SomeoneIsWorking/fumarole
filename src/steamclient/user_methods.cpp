@@ -128,7 +128,7 @@ std::vector<ServedMethod> user_methods(const InterfaceSpec& spec) {
     return {
         serve("GetHSteamUser", &get_hsteam_user),
         serve("BLoggedOn", &logged_on),
-        serve("GetSteamID", &steam_id),
+        serve_returning<&steam_id>("GetSteamID"),
         user_version(spec) >= kFirstIdentityBoundVersion
             ? serve("GetAuthSessionTicket", &bound_auth_session_ticket)
             : serve("GetAuthSessionTicket", &auth_session_ticket),

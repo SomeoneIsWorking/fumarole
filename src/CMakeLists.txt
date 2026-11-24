@@ -25,11 +25,18 @@ target_link_libraries(fumarole_session
     PUBLIC fumarole_steam_protobufs lucent::lucent
     PRIVATE CURL::libcurl ZLIB::ZLIB)
 
-if(WIN32)
-    target_sources(fumarole_session PRIVATE platform/wine.cpp)
-    target_compile_options(fumarole_session PRIVATE /W4)
+if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
+    if(WIN32)
+        target_sources(fumarole_session PRIVATE platform/wine.cpp)
+        set(_warnings /W4)
+    else()
+        set(_warnings -Wall -Wextra)
+    endif()
+    target_compile_options(fumarole_session PRIVATE ${_warnings})
 
-    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    if(FUMAROLE_MACOS_STEAMCLIENT)
+        set(_steamclient_name steamclient)
+    elseif(CMAKE_SIZEOF_VOID_P EQUAL 8)
         set(_steamclient_name steamclient64)
     else()
         set(_steamclient_name steamclient)
@@ -58,7 +65,24 @@ if(WIN32)
     )
     set_target_properties(steamclient PROPERTIES OUTPUT_NAME ${_steamclient_name} PREFIX "")
     target_link_libraries(steamclient PRIVATE fumarole_session)
-    target_compile_options(steamclient PRIVATE /W4)
+    target_compile_options(steamclient PRIVATE ${_warnings})
+
+    if(FUMAROLE_MACOS_STEAMCLIENT)
+        # Export only the Steam entry points: the static zlib, curl and mbedTLS inside would
+        # otherwise be visible to a game that loads its own copies.
+        target_link_options(steamclient PRIVATE
+            "LINKER:-exported_symbol,_CreateInterface" "LINKER:-exported_symbol,_Steam*")
+        # `fumarole launch` puts it where the game's libsteam_api.dylib looks: Steam's path, which
+        # fumarole answers (src/launch/native_launch.cpp), with steamclient.dylib in it.
+        set(FUMAROLE_MACOS_STAGE_DIR "" CACHE PATH "The host build's macos/ directory")
+        if(FUMAROLE_MACOS_STAGE_DIR)
+            add_custom_command(TARGET steamclient POST_BUILD
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${FUMAROLE_MACOS_STAGE_DIR}"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                        "$<TARGET_FILE:steamclient>" "${FUMAROLE_MACOS_STAGE_DIR}")
+        endif()
+        return()
+    endif()
 
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         # One launcher serves both bitnesses; it runs as the "Steam process" a game's steam_api
@@ -109,7 +133,12 @@ add_library(fumarole_core STATIC
     launch/launch_option.cpp
     launch/wine_prefix.cpp
     launch/wine_launch.cpp
+    launch/stop_catcher.cpp
 )
+if(APPLE)
+    target_sources(fumarole_core PRIVATE launch/native_launch.cpp)
+    target_link_libraries(fumarole_core PRIVATE "-framework CoreFoundation")
+endif()
 target_link_libraries(fumarole_core
     PUBLIC fumarole_session
     PRIVATE CURL::libcurl ZLIB::ZLIB PNG::PNG PkgConfig::QRENCODE OpenSSL::Crypto lucent::zip

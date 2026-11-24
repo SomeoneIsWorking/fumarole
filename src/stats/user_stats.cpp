@@ -9,7 +9,11 @@
 #include <bit>
 #include <charconv>
 #include <cstring>
+#include <locale>
 #include <span>
+#include <sstream>
+#include <string>
+#include <type_traits>
 #include <utility>
 
 namespace fumarole::stats {
@@ -20,10 +24,24 @@ constexpr auto kStatsTimeout = std::chrono::seconds(30);
 constexpr std::uint32_t kBitsPerBlock = 32;
 
 template <class Number> std::optional<Number> number_of(std::string_view text) {
-    Number value{};
-    auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (text.empty() || ec != std::errc()) {
+    if (text.empty()) {
         return std::nullopt;
+    }
+    Number value{};
+    if constexpr (std::is_floating_point_v<Number>) {
+        // Apple's libc++ only has floating-point from_chars from macOS 26, so
+        // floats go through a stream in the classic locale.
+        std::istringstream stream{std::string(text)};
+        stream.imbue(std::locale::classic());
+        stream >> value;
+        if (stream.fail()) {
+            return std::nullopt;
+        }
+    } else {
+        auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+        if (ec != std::errc()) {
+            return std::nullopt;
+        }
     }
     return value;
 }

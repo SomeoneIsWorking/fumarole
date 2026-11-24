@@ -1,13 +1,20 @@
-// The DLL boundary a game's steam_api.dll binds by name: CreateInterface and the callback pump.
-// The same file is staged as steam.dll for games of the Steam2 era (Zuma Deluxe), which load it by
-// that name and call its C functions instead: the Steam2 exports at the end.
+// The library boundary a game's steam_api binds by name: CreateInterface and the callback pump.
+// Built as steamclient.dll for games under Wine and as steamclient.dylib for macOS builds. The
+// Windows file is also staged as steam.dll for games of the Steam2 era (Zuma Deluxe), which load
+// it by that name and call its C functions instead: the Steam2 exports at the end.
 #include "config/config.h"
 #include "steamclient/client.h"
 
 #include <lucent/log.h>
 
+#ifdef _WIN32
 #include <windows.h>
+#define FUMAROLE_EXPORT extern "C" __declspec(dllexport)
+#else
+#define FUMAROLE_EXPORT extern "C" __attribute__((visibility("default")))
+#endif
 
+#include <cstdio>
 #include <cstring>
 #include <exception>
 #include <memory>
@@ -17,8 +24,14 @@ namespace fumarole::steamclient {
 
 namespace {
 
-// The one client of this process, created by the first CreateInterface.
+// The one client of this process, created by the first CreateInterface. Never destroyed at exit,
+// where the game's other threads may still call in: DllMain leaves it to the OS on Windows, and
+// elsewhere the holder itself is never destroyed.
+#ifdef _WIN32
 std::unique_ptr<Client> client_instance;
+#else
+std::unique_ptr<Client>& client_instance = *new std::unique_ptr<Client>;
+#endif
 std::mutex client_mutex;
 
 Client* client() {
@@ -42,7 +55,7 @@ using fumarole::steamclient::CallbackMsg;
 using fumarole::steamclient::HSteamPipe;
 using fumarole::steamclient::SteamAPICall;
 
-extern "C" __declspec(dllexport) void* CreateInterface(const char* version, int* return_code) {
+FUMAROLE_EXPORT void* CreateInterface(const char* version, int* return_code) {
     void* object = nullptr;
     try {
         object = fumarole::steamclient::client()->interface(version);
@@ -55,8 +68,8 @@ extern "C" __declspec(dllexport) void* CreateInterface(const char* version, int*
     return object;
 }
 
-extern "C" __declspec(dllexport) bool Steam_BGetCallback(HSteamPipe /*pipe*/, CallbackMsg* message,
-                                                         std::int32_t* call) {
+FUMAROLE_EXPORT bool Steam_BGetCallback(HSteamPipe /*pipe*/, CallbackMsg* message,
+                                        std::int32_t* call) {
     fumarole::steamclient::Client* client = fumarole::steamclient::existing_client();
     if (call != nullptr) {
         *call = 0;
@@ -64,15 +77,14 @@ extern "C" __declspec(dllexport) bool Steam_BGetCallback(HSteamPipe /*pipe*/, Ca
     return client != nullptr && message != nullptr && client->callbacks().next(message);
 }
 
-extern "C" __declspec(dllexport) void Steam_FreeLastCallback(HSteamPipe /*pipe*/) {
+FUMAROLE_EXPORT void Steam_FreeLastCallback(HSteamPipe /*pipe*/) {
     if (fumarole::steamclient::Client* client = fumarole::steamclient::existing_client()) {
         client->callbacks().free_last();
     }
 }
 
-extern "C" __declspec(dllexport) bool Steam_GetAPICallResult(HSteamPipe /*pipe*/, SteamAPICall call,
-                                                             void* result, int size, int callback,
-                                                             bool* failed) {
+FUMAROLE_EXPORT bool Steam_GetAPICallResult(HSteamPipe /*pipe*/, SteamAPICall call, void* result,
+                                            int size, int callback, bool* failed) {
     fumarole::steamclient::Client* client = fumarole::steamclient::existing_client();
     if (client == nullptr) {
         if (failed != nullptr) {
@@ -106,7 +118,7 @@ void no_error(TSteamError* error) {
 
 } // namespace
 
-extern "C" __declspec(dllexport) int SteamStartup(unsigned int /*using_mask*/, TSteamError* error) {
+FUMAROLE_EXPORT int SteamStartup(unsigned int /*using_mask*/, TSteamError* error) {
     no_error(error);
     try {
         fumarole::steamclient::client();
@@ -114,7 +126,7 @@ extern "C" __declspec(dllexport) int SteamStartup(unsigned int /*using_mask*/, T
         lucent::error("steamclient", "SteamStartup failed: {}", failure.what());
         if (error != nullptr) {
             error->code = 1;
-            strncpy_s(error->description, failure.what(), _TRUNCATE);
+            std::snprintf(error->description, sizeof error->description, "%s", failure.what());
         }
         return 0;
     }
@@ -122,8 +134,7 @@ extern "C" __declspec(dllexport) int SteamStartup(unsigned int /*using_mask*/, T
     return kSteamOk;
 }
 
-extern "C" __declspec(dllexport) int SteamSetUser(const char* /*user*/, int* user_set,
-                                                  TSteamError* error) {
+FUMAROLE_EXPORT int SteamSetUser(const char* /*user*/, int* user_set, TSteamError* error) {
     no_error(error);
     if (user_set != nullptr) {
         *user_set = 1;
@@ -131,8 +142,8 @@ extern "C" __declspec(dllexport) int SteamSetUser(const char* /*user*/, int* use
     return kSteamOk;
 }
 
-extern "C" __declspec(dllexport) int SteamIsAppSubscribed(unsigned int app, int* subscribed,
-                                                          int* pending, TSteamError* error) {
+FUMAROLE_EXPORT int SteamIsAppSubscribed(unsigned int app, int* subscribed, int* pending,
+                                         TSteamError* error) {
     no_error(error);
     fumarole::steamclient::Client* client = fumarole::steamclient::client();
     bool owned = client->connection().owns(app);
@@ -147,17 +158,17 @@ extern "C" __declspec(dllexport) int SteamIsAppSubscribed(unsigned int app, int*
     return kAnsweredCall;
 }
 
-extern "C" __declspec(dllexport) int SteamBlockingCall(int /*call*/, unsigned int /*tick_ms*/,
-                                                       TSteamError* error) {
+FUMAROLE_EXPORT int SteamBlockingCall(int /*call*/, unsigned int /*tick_ms*/, TSteamError* error) {
     no_error(error);
     return kSteamOk;
 }
 
-extern "C" __declspec(dllexport) int SteamCleanup(TSteamError* error) {
+FUMAROLE_EXPORT int SteamCleanup(TSteamError* error) {
     no_error(error);
     return kSteamOk;
 }
 
+#ifdef _WIN32
 BOOL WINAPI DllMain(HINSTANCE /*module*/, DWORD reason, LPVOID reserved) {
     // At process exit other threads are already gone and the loader lock is held: leave the
     // client to the OS instead of running its destructor.
@@ -167,3 +178,4 @@ BOOL WINAPI DllMain(HINSTANCE /*module*/, DWORD reason, LPVOID reserved) {
     }
     return TRUE;
 }
+#endif

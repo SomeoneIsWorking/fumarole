@@ -1,8 +1,8 @@
 """Install the built fumarole for this user, so other programs (openSU) find it on PATH.
 
-Copies build/agent/src/fumarole and the Windows steamclient beside it (`windows/`) into
-`<prefix>/libexec/fumarole`, then links `<prefix>/bin/fumarole` to it; `fumarole launch` finds
-`windows/` beside its resolved executable. Run after a build; a running fumarole keeps its copy.
+Copies build/agent/src/fumarole, the Windows steamclient beside it (`windows/`) and on macOS the
+macOS one (`macos/`) into `<prefix>/libexec/fumarole`, then links `<prefix>/bin/fumarole` to it;
+`fumarole launch` finds both beside its resolved executable. Run after a build; a running fumarole keeps its copy.
 
 Usage: install.py [--prefix DIR]   (default ~/.local)
 """
@@ -31,6 +31,11 @@ def install(prefix: Path) -> Path:
     staged.mkdir(parents=True)
     shutil.copy2(program, staged / "fumarole")
     shutil.copytree(windows, staged / "windows")
+    macos = BUILT / "macos"
+    if sys.platform == "darwin":
+        if not (macos / "steamclient.dylib").is_file():
+            raise SystemExit(f"no macos/steamclient.dylib in {BUILT}; run bootstrap.py first")
+        shutil.copytree(macos, staged / "macos")
     old = prefix / "libexec" / "fumarole.old"
     if old.exists():
         shutil.rmtree(old)

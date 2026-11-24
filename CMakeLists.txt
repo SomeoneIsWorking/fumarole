@@ -9,13 +9,19 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if(WIN32)
-    # The Windows build is the in-process steamclient for games under Wine; its curl and zlib come
-    # from the pinned dependency prefix.
+# The macOS steamclient.dylib for games' own macOS builds: a separate universal (arm64 + x86_64)
+# tree that builds only the steamclient, from the pinned prefix like the Windows trees.
+option(FUMAROLE_MACOS_STEAMCLIENT "Build only steamclient.dylib (macOS, universal)" OFF)
+
+if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
+    # The Windows build is the in-process steamclient for games under Wine, the macOS one the same
+    # for macOS builds; their curl and zlib come from the pinned dependency prefix.
     set(ZLIB_USE_STATIC_LIBS ON)
     find_package(ZLIB REQUIRED)
     find_package(CURL CONFIG REQUIRED)
-    add_compile_definitions(_WIN32_WINNT=0x0A00 WIN32_LEAN_AND_MEAN NOMINMAX)
+    if(WIN32)
+        add_compile_definitions(_WIN32_WINNT=0x0A00 WIN32_LEAN_AND_MEAN NOMINMAX)
+    endif()
     # The host build's protoc generates the message code.
     set(FUMAROLE_PROTOC "" CACHE FILEPATH "Host protoc of the same protobuf release")
 else()

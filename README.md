@@ -41,8 +41,9 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
     fumarole verify <appid> [--json]  # check an install's sizes and SHA-1 against its manifests
     fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
                     [--keep local|cloud] [-- ARGS]
-                                # sync the app's cloud, run a Windows install under Wine with
-                                # fumarole's steamclient, sync again after it exits;
+                                # sync the app's cloud, run a Windows install under Wine (or on
+                                # macOS a macOS install natively) with fumarole's steamclient,
+                                # sync again after it exits;
                                 # --json prints the command and environment instead of running it
 
 `auth --from-steam` reads the desktop client's own saved login (the most-recent account in
@@ -51,7 +52,7 @@ changes or signs out that client. The refresh token lives in `$XDG_CONFIG_HOME/f
 (mode 0600) and is never printed.
 
 `uv run --frozen python -m tools.fumarole_tools.install` copies the built fumarole and its Windows
-steamclient into `~/.local/libexec/fumarole` and links `~/.local/bin/fumarole`, so openSU finds it and
+steamclient (and on macOS its `steamclient.dylib`) into `~/.local/libexec/fumarole` and links `~/.local/bin/fumarole`, so openSU finds it and
 lists its Windows installs as Steam games it launches.
 
 Installs default to `$XDG_DATA_HOME/fumarole/apps/<installdir>`; records and manifests live beside

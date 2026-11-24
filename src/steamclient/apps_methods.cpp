@@ -102,7 +102,7 @@ std::vector<ServedMethod> apps_methods() {
         serve("BIsLowViolence", &is_low_violence),
         serve("GetCurrentGameLanguage", &current_game_language),
         serve("GetCurrentBetaName", &current_beta_name),
-        serve("GetAppOwner", &app_owner),
+        serve_returning<&app_owner>("GetAppOwner"),
         serve("GetDLCCount", &dlc_count),
         serve("BGetDLCDataByIndex", &dlc_data_by_index),
     };

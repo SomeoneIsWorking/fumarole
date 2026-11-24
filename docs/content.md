@@ -39,7 +39,13 @@ record of what is installed, and checking an install against it.
    keep-alive HTTP handle; every target `(file, offset)` is written with `pwrite`.
 7. Files: directories are created, files created at their manifest size; afterwards permissions
    follow the flags (`0x20` executable: a+x; `0x8` read-only: no write bit), `0x200` symlinks
-   point at the link target with `/` separators. Windows-only flags (hidden) are ignored.
+   point at the link target with `/` separators. Windows-only flags (hidden) are ignored. A file
+   that starts like a program (Mach-O, universal Mach-O, ELF, `#!`) gets a+x as well: Mac depots
+   leave the flag clear on their binaries (Snakebird's game binary and `libsteam_api.dylib`).
+
+   Installing the other OS's build over an install (`--os macos` over `windows`, or back) first
+   removes the files the previous build's manifests list and the directories left empty, as Steam
+   does when its platform setting changes. Files the game wrote (saves, logs) stay.
 
 Resume: the install record is written with state `installing` before any download. Running
 `install` again (same app; the recorded path is reused) re-plans: for a file already on disk, each

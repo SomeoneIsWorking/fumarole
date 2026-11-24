@@ -2,7 +2,8 @@
 
 Builds the host CLI into build/agent and the Windows steamclient (x86 and x64, with
 fumarole-launch.exe) into build/windows-x86 and build/windows-x64, which copy their binaries into
-build/agent/src/windows for `fumarole launch`.
+build/agent/src/windows for `fumarole launch`. On macOS it also builds steamclient.dylib (universal
+arm64 + x86_64) into build/macos-steamclient, copied into build/agent/src/macos.
 """
 
 from __future__ import annotations
@@ -48,6 +49,17 @@ def main(argv: list[str] | None = None) -> int:
             ROOT / "build" / name,
             toolchain,
             [f"-DFUMAROLE_PROTOC={protoc}", f"-DFUMAROLE_WINDOWS_STAGE_DIR={stage}"],
+        )
+    if sys.platform == "darwin":
+        # steamclient.dylib for games' own macOS builds, beside the host executable too.
+        configure_and_build(
+            ROOT / "build" / "macos-steamclient",
+            deps.MACOS_UNIVERSAL,
+            [
+                "-DFUMAROLE_MACOS_STEAMCLIENT=ON",
+                f"-DFUMAROLE_PROTOC={protoc}",
+                f"-DFUMAROLE_MACOS_STAGE_DIR={ROOT / 'build' / 'agent' / 'src' / 'macos'}",
+            ],
         )
     return 0
 

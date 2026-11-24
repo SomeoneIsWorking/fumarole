@@ -119,6 +119,7 @@ Config Config::from_environment() {
 
     if (std::optional<std::filesystem::path> executable = lucent::platform::executable_path()) {
         config.windows_binaries_dir_ = executable->parent_path() / "windows";
+        config.macos_binaries_dir_ = executable->parent_path() / "macos";
     }
     config.search_path_ = split_search_path(lucent::config::text("PATH"));
 

@@ -59,6 +59,8 @@
 | `src/steamclient/steam_types.h` | Steamworks ABI types, callback ids and payloads. |
 | `src/launch/launch_option.*` | The launch option Steam picks from PICS `config/launch` for a platform. See `docs/launch.md`. |
 | `src/launch/wine_launch.*` | `launch` under Wine: staged Windows binaries, environment, command; run and wait, or JSON plan. |
+| `src/launch/native_launch.*` | `launch` for a macOS install: the `steam-host` command (Steam's `ipctool` service answered, the game as a child), `.app` bundle executable. |
+| `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
 | `src/launch/wine_prefix.*` | An app's Wine prefix path and its Windows user folders (Auto-Cloud roots). |
 | `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits. |
 | `src/cli/app_cloud.*` | One app's cloud for the CLI: paths composed from config, prefix and install; launch/exit signals and sync. |

@@ -39,6 +39,10 @@ class Config {
     const std::filesystem::path& windows_binaries_dir() const {
         return windows_binaries_dir_;
     }
+    // fumarole's macOS steamclient.dylib: `macos/` beside the running executable.
+    const std::filesystem::path& macos_binaries_dir() const {
+        return macos_binaries_dir_;
+    }
     // The login name (USER, else the password database); Wine names the prefix's Windows user
     // after it. Empty on Windows.
     const std::string& user_name() const {
@@ -56,6 +60,7 @@ class Config {
     std::optional<std::uint32_t> app_id_;
     std::vector<std::filesystem::path> steam_roots_;
     std::filesystem::path windows_binaries_dir_;
+    std::filesystem::path macos_binaries_dir_;
     std::vector<std::filesystem::path> search_path_;
     std::string user_name_;
 };

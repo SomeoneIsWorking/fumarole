@@ -25,7 +25,7 @@ struct SteamId {
     std::uint64_t value;
 };
 
-// CallbackMsg_t, filled by Steam_BGetCallback.
+// CallbackMsg_t, filled by Steam_BGetCallback; same offsets under either packing.
 struct CallbackMsg {
     HSteamUser user;
     std::int32_t callback;
@@ -33,10 +33,15 @@ struct CallbackMsg {
     std::int32_t param_size;
 };
 
+#ifndef _WIN32
+#pragma pack(push, 4)
+#endif
+
 // Callback ids and payloads (k_iSteamUserCallbacks = 100, k_iSteamUtilsCallbacks = 700,
 // k_iSteamUserStatsCallbacks = 1100, k_iClientRemoteStorageCallbacks = 1300,
-// k_iSteamInventoryCallbacks = 4700). Payloads use the Windows SDK's 8-byte packing, which is
-// natural alignment for these fields.
+// k_iSteamInventoryCallbacks = 4700). Payloads use the SDK's packing: 8 bytes on Windows,
+// which is natural alignment for these fields, and 4 on macOS and Linux
+// (VALVE_CALLBACK_PACK_SMALL), where a 64-bit field may sit at an offset of 4 modulo 8.
 inline constexpr int kSteamServersConnected = 101;
 inline constexpr int kSteamServerConnectFailure = 102;
 inline constexpr int kEncryptedAppTicketResponse = 154;
@@ -108,8 +113,17 @@ struct SteamApiCallCompletedPayload {
     std::uint32_t param_size;
 };
 
+#ifndef _WIN32
+#pragma pack(pop)
+#endif
+
 // ESteamAPICallFailure.
 inline constexpr int kCallFailureNone = -1;
 inline constexpr int kCallFailureInvalidHandle = 2;
 
 } // namespace fumarole::steamclient
+
+#ifndef _WIN32
+static_assert(sizeof(fumarole::steamclient::UserStatsReceivedPayload) == 20,
+              "callback payloads use the SDK's 4-byte packing outside Windows");
+#endif

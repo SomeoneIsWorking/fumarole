@@ -71,7 +71,7 @@ template <const InterfaceSpec& Spec, std::size_t Slot, std::size_t... I>
 const void* unserved_entry(std::index_sequence<I...> /*words*/) {
     if constexpr (sizeof(void*) == 4 && Spec.slots[Slot].words < 0) {
         return reinterpret_cast<const void*>(&unknown_shape<Spec, Slot>);
-    } else if constexpr (Spec.slots[Slot].struct_return) {
+    } else if constexpr (Spec.slots[Slot].struct_return && kHiddenStructReturn) {
         return reinterpret_cast<const void*>(&unserved_returning<Spec, Slot, I...>);
     } else {
         return reinterpret_cast<const void*>(&unserved<Spec, Slot, I...>);

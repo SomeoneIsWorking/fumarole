@@ -1,6 +1,7 @@
 #include "launch/wine_launch.h"
 
 #include "fs/atomic_file.h"
+#include "launch/stop_catcher.h"
 #include "launch/wine_prefix.h"
 
 #include <lucent/log.h>
@@ -34,41 +35,6 @@ constexpr const char* kStagedDir = "C:\\fumarole";
 // Exit status of a child whose exec failed, as shells report it.
 constexpr int kExecFailed = 127;
 constexpr int kSignalBase = 128;
-// The signals a launcher (openSU, a terminal) stops a game with.
-constexpr std::array kStopSignals = {SIGTERM, SIGINT, SIGHUP};
-
-// The stop signal that arrived while Wine ran, or 0.
-volatile std::sig_atomic_t stop_signal = 0;
-
-extern "C" void note_stop(int signal) {
-    stop_signal = signal;
-}
-
-// Catches the stop signals while Wine runs, without SA_RESTART so waitpid returns, and puts the
-// caller's handlers back when it goes.
-class StopCatcher {
-  public:
-    StopCatcher() {
-        stop_signal = 0;
-        struct sigaction action {};
-        action.sa_handler = note_stop;
-        sigemptyset(&action.sa_mask);
-        for (std::size_t i = 0; i < kStopSignals.size(); ++i) {
-            ::sigaction(kStopSignals[i], &action, &previous_[i]);
-        }
-    }
-    ~StopCatcher() {
-        for (std::size_t i = 0; i < kStopSignals.size(); ++i) {
-            ::sigaction(kStopSignals[i], &previous_[i], nullptr);
-        }
-    }
-    StopCatcher(const StopCatcher&) = delete;
-    StopCatcher& operator=(const StopCatcher&) = delete;
-
-  private:
-    std::array<struct sigaction, kStopSignals.size()> previous_{};
-};
-
 // Ends every process of the prefix's Wine session: the game and the services Wine started leave
 // fumarole's process group (Wine double-forks each Windows process and wineserver calls setsid),
 // so stopping the group alone leaves them running on macOS, where no cgroup holds them.
@@ -276,13 +242,7 @@ int WineLauncher::run(const WineCommand& command) {
         throw std::runtime_error(std::string("cannot start Wine: ") + std::strerror(errno));
     }
     if (child == 0) {
-        // Wine gets the default handlers and an open mask, whatever the caller set.
-        sigset_t none;
-        sigemptyset(&none);
-        ::sigprocmask(SIG_SETMASK, &none, nullptr);
-        for (int signal : kStopSignals) {
-            ::signal(signal, SIG_DFL);
-        }
+        reset_signals_for_exec();
         for (const auto& [name, value] : command.environment) {
             ::setenv(name.c_str(), value.c_str(), 1);
         }
@@ -299,15 +259,15 @@ int WineLauncher::run(const WineCommand& command) {
             throw std::runtime_error(std::string("waiting for Wine failed: ") +
                                      std::strerror(errno));
         }
-        if (stop_signal != 0 && !stopped) {
+        if (StopCatcher::signal() != 0 && !stopped) {
             stopped = true;
             lucent::info("launch", "app {}: stopped by signal {}; ending its Wine session",
-                         command.app_id, static_cast<int>(stop_signal));
-            ::kill(child, static_cast<int>(stop_signal));
+                         command.app_id, StopCatcher::signal());
+            ::kill(child, StopCatcher::signal());
             end_wine_session(command);
         }
     }
-    int code = stopped ? kSignalBase + static_cast<int>(stop_signal)
+    int code = stopped             ? kSignalBase + StopCatcher::signal()
                : WIFEXITED(status) ? WEXITSTATUS(status)
                                    : kSignalBase + WTERMSIG(status);
     lucent::info("launch", "app {}: Wine exited with {}", command.app_id, code);

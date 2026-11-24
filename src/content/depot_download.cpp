@@ -10,12 +10,14 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <exception>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <stdexcept>
@@ -77,6 +79,24 @@ class File {
   private:
     int fd_;
 };
+
+// Whether a file's first bytes are a program's: Mach-O (thin or universal), ELF, or a `#!` script.
+// Mac depots leave their binaries' executable flag clear (Snakebird's game binary and
+// libsteam_api.dylib), so this is how a native game's files become runnable.
+bool looks_executable(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::array<unsigned char, 4> head{};
+    if (!in.read(reinterpret_cast<char*>(head.data()), head.size())) {
+        return false;
+    }
+    const std::uint32_t big = (std::uint32_t{head[0]} << 24) | (std::uint32_t{head[1]} << 16) |
+                              (std::uint32_t{head[2]} << 8) | head[3];
+    constexpr std::array<std::uint32_t, 7> kMagics = {0xFEEDFACE, 0xFEEDFACF, 0xCEFAEDFE,
+                                                      0xCFFAEDFE, // Mach-O 32/64, either byte order
+                                                      0xCAFEBABE, 0xCAFEBABF, // universal Mach-O
+                                                      0x7F454C46};            // ELF
+    return std::ranges::find(kMagics, big) != kMagics.end() || (head[0] == '#' && head[1] == '!');
+}
 
 std::string link_target(std::string_view target) {
     std::string out(target);
@@ -262,7 +282,7 @@ void DepotDownload::apply_flags() const {
         if ((file.flags() & kFileFlagReadOnly) == 0) {
             mode |= stdfs::perms::owner_write;
         }
-        if ((file.flags() & kFileFlagExecutable) != 0) {
+        if ((file.flags() & kFileFlagExecutable) != 0 || looks_executable(path)) {
             mode |= stdfs::perms::owner_exec | stdfs::perms::group_exec | stdfs::perms::others_exec;
         }
         stdfs::permissions(path, mode, stdfs::perm_options::replace);

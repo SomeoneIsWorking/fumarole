@@ -1,6 +1,6 @@
 # macOS builds of games, as a choice beside the Windows build
 
-Status: planned, not started.
+Status: built and checked with Snakebird (`docs/launch.md`, Native macOS games). openSU's side (the choice on the details page) is the `openSU` agent's.
 
 ## What the user asked (2026-11-24)
 
@@ -48,9 +48,11 @@ So fumarole needs:
 
 ## Contract for openSU (to send when built)
 
-- `fumarole list --json`: each game's `systems` (already there) is what openSU reads for "has a
-  macOS build".
-- `fumarole install <appid> --os macos|windows --json` and `fumarole launch <appid> [--wine W]`,
-  the launch picking the native path from the install record's `os`.
+- `fumarole list --json`: each game's `os` array (from `config/oslist`) is what openSU reads for
+  "has a macOS build".
+- `fumarole install <appid> --os macos|windows --json` (the final `installed` line carries `os`)
+  and `fumarole launch <appid> [--wine W] [--json]`, the launch picking the native path from the
+  install record's `os`. `launch --json` carries `os` too, and for `macos` its `command` is
+  fumarole's own `steam-host`, run as it is.
 - Both builds may not sit in one folder: installing the other OS replaces the install, as Steam
   does when its platform setting changes.

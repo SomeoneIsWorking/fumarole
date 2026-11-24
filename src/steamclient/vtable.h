@@ -19,6 +19,15 @@
 
 namespace fumarole::steamclient {
 
+// How a method returns a class such as CSteamID. MSVC: through a hidden pointer after `this`,
+// which the method fills and returns. Itanium (macOS x86_64 and arm64, Linux): a trivially
+// copyable class of at most 16 bytes comes back in registers.
+#ifdef _WIN32
+inline constexpr bool kHiddenStructReturn = true;
+#else
+inline constexpr bool kHiddenStructReturn = false;
+#endif
+
 class Client;
 
 // An interface object as a game sees it: the vtable pointer first, then fumarole's own fields.
@@ -53,6 +62,32 @@ template <class R, class... Args>
 ServedMethod serve(std::string_view name, R(FUMAROLE_THISCALL* function)(Interface*, Args...)) {
     return ServedMethod{name, reinterpret_cast<const void*>(function),
                         (0 + ... + detail::kStackWords<Args>), detail::IsReturned<R>::value};
+}
+
+// A method returning a class, written once in the MSVC shape,
+// `Returned<T>* f(Interface*, Returned<T>* out, ...)`, and served in the platform's shape:
+// as written on Windows, as `T f(Interface*, ...)` elsewhere. Its slot keeps the MSVC words.
+template <auto F> struct ReturningByValue;
+template <class T, class... Args,
+          Returned<T>*(FUMAROLE_THISCALL* F)(Interface*, Returned<T>*, Args...)>
+struct ReturningByValue<F> {
+    static T call(Interface* self, Args... args) {
+        Returned<T> out{};
+        F(self, &out, args...);
+        return out.value;
+    }
+    static ServedMethod method(std::string_view name) {
+        return ServedMethod{name, reinterpret_cast<const void*>(&call),
+                            1 + (0 + ... + detail::kStackWords<Args>), true};
+    }
+};
+
+template <auto F> ServedMethod serve_returning(std::string_view name) {
+    if constexpr (kHiddenStructReturn) {
+        return serve(name, F);
+    } else {
+        return ReturningByValue<F>::method(name);
+    }
 }
 
 // The vtable for `spec`: served methods by name, every other slot a stub that records the gap
