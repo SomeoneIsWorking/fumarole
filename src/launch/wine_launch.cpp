@@ -198,7 +198,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                               ? command.executable.parent_path()
                               : install_relative(record.path, option.working_dir);
 
-    command.prefix = WinePrefix(data_dir_, record.app_id, user_name_).root();
+    command.prefix = WinePrefix::shared(data_dir_, user_name_).root();
     stage_binaries(command.prefix);
 
     command.log = std::filesystem::absolute(

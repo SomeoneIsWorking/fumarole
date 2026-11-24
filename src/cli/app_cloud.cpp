@@ -16,7 +16,7 @@ namespace {
 cloud::CloudPaths paths_for(const Config& config, std::uint32_t app_id, std::uint64_t steam_id,
                             const kv::Node& app_info,
                             const std::optional<content::InstallRecord>& record) {
-    launch::WinePrefix prefix(config.data_dir(), app_id, config.user_name());
+    launch::WinePrefix prefix = launch::WinePrefix::shared(config.data_dir(), config.user_name());
     std::vector<cloud::SaveLocation> locations = cloud::save_locations(app_info, steam_id);
     for (const cloud::SaveLocation& location : locations) {
         lucent::info("cloud", "app {}: Auto-Cloud rule {}{} (platforms {:#x}{})", app_id,

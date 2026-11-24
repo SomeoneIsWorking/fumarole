@@ -2,27 +2,40 @@
 
 #include "cloud/cloud_paths.h"
 
-#include <cstdint>
 #include <filesystem>
 #include <string>
 
 namespace fumarole::launch {
 
-// An app's Wine prefix, `<data>/prefixes/<appid>`, and the Windows user's folders in it. Wine
-// populates the prefix on the app's first start and names its user after the login name.
+// The one Wine prefix every fumarole game runs in, `<data>/prefix`, and the Windows user's folders
+// in it. Wine populates it on the first game's start.
 class WinePrefix {
   public:
-    WinePrefix(const std::filesystem::path& data_dir, std::uint32_t app_id, std::string user_name);
+    // The shared prefix. The first use folds in the per-app prefixes (`<data>/prefixes/<appid>`)
+    // earlier versions made (`adopt_app_prefixes`).
+    static WinePrefix shared(const std::filesystem::path& data_dir, std::string user_name);
 
     const std::filesystem::path& root() const {
         return root_;
     }
     // The user's folders, also before Wine has made them; `install` is the game's install folder.
+    // The user is the one Wine named: `steamuser` under Proton's Wine, else the login name.
     cloud::WindowsFolders folders(const std::filesystem::path& install) const;
 
   private:
+    WinePrefix(std::filesystem::path root, std::string user_name);
+
     std::filesystem::path root_;
     std::string user_name_;
 };
+
+// Folds the per-app prefixes under `prefixes` into `shared` and removes them. The one with the
+// most registry settings becomes `shared` when that does not exist yet. From each other one, the
+// files under `drive_c/users` and `drive_c/ProgramData` move across (symlinks to host folders are
+// left; of two different files the newer stays and the older is kept as `<name>.older-<appid>`),
+// and its HKCU `Software` keys that `shared` lacks are added to its `user.reg`. Then files under a
+// user named after the login move to Proton's `steamuser` when Wine named the user that.
+void adopt_app_prefixes(const std::filesystem::path& prefixes, const std::filesystem::path& shared,
+                        const std::string& user_name);
 
 } // namespace fumarole::launch

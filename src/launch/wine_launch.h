@@ -35,7 +35,7 @@ struct WineLaunchRequest {
     std::vector<std::string> extra_arguments;
 };
 
-// Prepares the app's Wine prefix (`<data>/prefixes/<appid>`, populated by Wine on first start)
+// Prepares the shared Wine prefix (`<data>/prefix`, populated by Wine on first start)
 // with fumarole's Windows binaries in `C:\fumarole`, and builds the command that runs the launch
 // option's executable through fumarole-launch.
 class WineLauncher {

@@ -56,10 +56,10 @@ steamclient (and on macOS its `steamclient.dylib`) into `~/.local/libexec/fumaro
 lists its Windows installs as Steam games it launches.
 
 Installs default to `$XDG_DATA_HOME/fumarole/apps/<installdir>`; records and manifests live beside
-them in `$XDG_DATA_HOME/fumarole` (see `docs/content.md`). `launch` keeps one Wine prefix per app
-in `$XDG_DATA_HOME/fumarole/prefixes/<appid>` and the steamclient's log in `logs/<appid>.log`
+them in `$XDG_DATA_HOME/fumarole` (see `docs/content.md`). `launch` runs every game in one Wine prefix,
+`$XDG_DATA_HOME/fumarole/prefix`, and keeps the steamclient's log in `logs/<appid>.log`
 (see `docs/launch.md`). Per-app user data, `ISteamRemoteStorage` files and cloud backups live in
-`userdata/<appid>`; Auto-Cloud saves live in the app's prefix. Like Steam, fumarole uploads a game's
+`userdata/<appid>`; Auto-Cloud saves live in the shared prefix. Like Steam, fumarole uploads a game's
 saves after it exits (off with `--no-cloud-upload`), backing up each cloud copy first (see
 `docs/cloud.md`).
 

@@ -21,8 +21,14 @@ installs are refused.
 3. `wine_launch.*`:
    - Wine: `--wine` (a path, or a name looked up on PATH), else `wine` on PATH. Which Wine build
      to use (system, a bundled runner) is the caller's choice; openSU passes it later.
-   - Prefix: `<data>/prefixes/<appid>` (`wine_prefix.*`, which also maps the Windows user's
-     folders for Auto-Cloud files), one per app. Wine populates it on its first start
+   - Prefix: `<data>/prefix`, one for every game (`wine_prefix.*`, which also maps the Windows
+     user's folders for Auto-Cloud files: `steamuser` when Proton's Wine named the user that, else
+     the login name). The first use folds in the per-app prefixes `<data>/prefixes/<appid>` that
+     earlier versions made: the one with the most registry settings becomes the shared prefix, the
+     others' `drive_c/users` and `drive_c/ProgramData` files move across (of two different files
+     the newer stays, the older is kept as `<name>.older-<appid>`) with their HKCU `Software`
+     registry keys, and then they are removed. Stopping a game ends the prefix's whole Wine
+     session, so one game runs at a time. Wine populates the prefix on its first start
      (`WINEDLLOVERRIDES=mshtml=` keeps the Gecko prompt away; Mono stays on, since a .NET game
      cannot load without `mscoree` and the runner ships wine-mono).
    - Staging: `steamclient.dll`, `steamclient64.dll`, `fumarole-launch.exe` and `steam.dll` (a copy
