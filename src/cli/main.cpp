@@ -25,6 +25,7 @@
 #include <charconv>
 #include <cstdio>
 #include <ctime>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -49,15 +50,16 @@ account::StoredAccount sign_in_from_steam(const Config& config) {
     return sign_in.run();
 }
 
-account::StoredAccount sign_in_by_qr(const Config& config) {
-    account::QrSignIn sign_in(config.scratch_dir() / "auth" / "qr.png");
+account::StoredAccount sign_in_by_qr(const std::filesystem::path& qr) {
+    account::QrSignIn sign_in(qr);
     return sign_in.run(std::chrono::minutes(90));
 }
 
-int auth(const Config& config, bool from_steam) {
+int auth(const Config& config, bool from_steam, std::optional<std::filesystem::path> qr) {
     account::TokenStore store(config.config_dir());
     account::StoredAccount signed_in =
-        from_steam ? sign_in_from_steam(config) : sign_in_by_qr(config);
+        from_steam ? sign_in_from_steam(config)
+                   : sign_in_by_qr(qr.value_or(config.scratch_dir() / "auth" / "qr.png"));
     {
         cm::Client client;
         account::Session session(client, signed_in);
@@ -468,7 +470,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
 int usage() {
     std::fprintf(
         stderr,
-        "usage: fumarole auth [--from-steam] | list [--json] | web-session | ticket <appid> | "
+        "usage: fumarole auth [--from-steam | --qr PNG] | list [--json] | web-session | ticket <appid> | "
         "stats <appid>\n"
         "       fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] "
         "[--json] | --backup DIR\n"
@@ -595,11 +597,16 @@ int run(int argc, char** argv) {
     Config config = Config::from_environment();
     std::string command = argv[1];
     if (command == "auth") {
-        bool from_steam = argc == 3 && std::string_view(argv[2]) == "--from-steam";
-        if (argc == 3 && !from_steam) {
-            return usage();
+        if (argc == 2) {
+            return auth(config, false, std::nullopt);
         }
-        return auth(config, from_steam);
+        if (argc == 3 && std::string_view(argv[2]) == "--from-steam") {
+            return auth(config, true, std::nullopt);
+        }
+        if (argc == 4 && std::string_view(argv[2]) == "--qr") {
+            return auth(config, false, std::filesystem::path(argv[3]));
+        }
+        return usage();
     }
     if (command == "list" && (argc == 2 || (argc == 3 && std::string_view(argv[2]) == "--json"))) {
         return list(config, argc == 3);

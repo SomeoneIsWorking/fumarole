@@ -1,7 +1,8 @@
 # Account (`src/account/`)
 
 - Sign-in: `Authentication.BeginAuthSessionViaQR#1` with platform SteamClient and website id
-  `Client`; the challenge URL becomes `scratch/auth/qr.png`. `PollAuthSessionStatus` runs at the
+  `Client`; the challenge URL becomes `scratch/auth/qr.png`, or the PNG `auth --qr` names (openSU
+  shows it while the player signs in), deleted on approval. `PollAuthSessionStatus` runs at the
   returned interval; a new challenge URL (about every 21 s) rewrites the PNG; an expired session
   starts a new one. The CM closes a connection that has not logged on after about 64 s; the auth
   session lives on Steam's side, so polling continues on a new connection. Approval yields a
