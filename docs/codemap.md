@@ -11,7 +11,7 @@
 | `src/cm/directory.*` | CM server list from `ISteamDirectory/GetCMListForConnect`. |
 | `src/cm/client.*` | CM connection: protobuf framing, `CMsgMulti`, jobs, service calls, heartbeat. See `docs/cm.md`. |
 | `src/cm/emsg.h` | EMsg ids and protocol constants. |
-| `src/account/token_store.*` | Stored account name, steam id and refresh token (0600 file). |
+| `src/account/token_store.*` | Stored account name, steam id and refresh token (0600 file); the account as `auth --export`'s JSON line and back. |
 | `src/account/qr_image.*` | QR code PNG writer. |
 | `src/account/qr_sign_in.*` | IAuthentication QR sign-in flow. See `docs/account.md`. |
 | `src/account/steam_login.*` | Reuses the desktop Steam client's saved login (loginusers.vdf most-recent account, local.vdf ConnectCache token). See `docs/account.md`. |

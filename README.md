@@ -27,6 +27,8 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
 
     fumarole auth [--qr PNG]    # QR sign-in with the Steam mobile app; QR PNG in scratch/auth/qr.png or PNG
     fumarole auth --from-steam  # reuse the desktop Steam client's saved login on this machine
+    fumarole auth --export      # print the stored sign-in (else the desktop client's) as one JSON line, a secret
+    fumarole auth --import      # sign in with a line `auth --export` printed elsewhere, read on stdin
     fumarole list [--json]      # owned games: app id and name; --json adds the systems each ships for
     fumarole web-session        # JSON {steamid, steamLoginSecure}: the account's Steam web login, a secret
     fumarole ticket <appid>     # request ownership and encrypted app tickets; logs size and validity
@@ -49,7 +51,7 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
 `auth --from-steam` reads the desktop client's own saved login (the most-recent account in
 `loginusers.vdf` and its `local.vdf` ConnectCache refresh token); it is read-only and never starts,
 changes or signs out that client. The refresh token lives in `$XDG_CONFIG_HOME/fumarole/account`
-(mode 0600) and is never printed.
+(mode 0600) and is printed only by `auth --export`, for a pipe into another machine's `auth --import`.
 
 `uv run --frozen python -m tools.fumarole_tools.install` copies the built fumarole and its Windows
 steamclient (and on macOS its `steamclient.dylib`) into `~/.local/libexec/fumarole` and links `~/.local/bin/fumarole`, so openSU finds it and

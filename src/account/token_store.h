@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace fumarole::account {
 
@@ -28,5 +29,12 @@ class TokenStore {
     std::filesystem::path dir_;
     std::filesystem::path path_;
 };
+
+// The account as one JSON line, `{"account_name","steam_id","refresh_token"}` (the steam id as a
+// decimal string): what `auth --export` prints and `auth --import` reads. A secret.
+std::string account_json(const StoredAccount& account);
+// The account `text` holds; throws without echoing it when it is not that JSON or lacks a name or
+// a token.
+StoredAccount account_from_json(std::string_view text);
 
 } // namespace fumarole::account

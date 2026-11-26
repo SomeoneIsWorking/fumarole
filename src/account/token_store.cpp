@@ -2,6 +2,10 @@
 
 #include "fs/atomic_file.h"
 
+#include <lucent/json.h>
+#include <lucent/text.h>
+
+#include <charconv>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -49,6 +53,34 @@ void TokenStore::save(const StoredAccount& account) const {
          << "steam_id=" << account.steam_id << '\n'
          << "refresh_token=" << account.refresh_token << '\n';
     fs::write_file_atomically(path_, text.str(), fs::kPrivateFile);
+}
+
+std::string account_json(const StoredAccount& account) {
+    return "{\"account_name\":" + lucent::text::json_quote(account.account_name) +
+           ",\"steam_id\":\"" + std::to_string(account.steam_id) +
+           "\",\"refresh_token\":" + lucent::text::json_quote(account.refresh_token) + "}";
+}
+
+StoredAccount account_from_json(std::string_view text) {
+    std::string error;
+    const std::optional<lucent::json::Value> document = lucent::json::parse(text, error);
+    const lucent::json::Value* name = document ? document->find("account_name") : nullptr;
+    const lucent::json::Value* token = document ? document->find("refresh_token") : nullptr;
+    const lucent::json::Value* id = document ? document->find("steam_id") : nullptr;
+    if (name == nullptr || token == nullptr || name->string() == nullptr ||
+        token->string() == nullptr || name->string()->empty() || token->string()->empty()) {
+        throw std::runtime_error("the sign-in given is not an account `auth --export` printed");
+    }
+    StoredAccount account{*name->string(), 0, *token->string()};
+    if (id != nullptr && id->string() != nullptr) {
+        const std::string& digits = *id->string();
+        auto [end, ec] =
+            std::from_chars(digits.data(), digits.data() + digits.size(), account.steam_id);
+        if (ec != std::errc() || end != digits.data() + digits.size()) {
+            account.steam_id = 0;
+        }
+    }
+    return account;
 }
 
 } // namespace fumarole::account

@@ -22,7 +22,16 @@
   the VDF contents are never printed or copied. If no saved login is present or the token cannot be
   decrypted, it fails with a message to sign in by QR.
 - Storage: `$XDG_CONFIG_HOME/fumarole/account` (dir 0700, file 0600, written atomically) holds
-  account name, steam id and refresh token. The token is never logged or printed.
+  account name, steam id and refresh token. The token is never logged, and printed only by
+  `auth --export`.
+- Copying the sign-in to another machine (`fumarole auth --export`, `--import`; openSU pipes one
+  into the other over its sealed LAN link): `--export` prints the stored account, else the desktop
+  client's saved login as `--from-steam` reads it, as one JSON line on stdout,
+  `{"account_name","steam_id","refresh_token"}` (`account_json`, the steam id a decimal string, 0
+  when not yet known). `--import` reads that line on stdin (`account_from_json`), logs on with it
+  as `auth` does, which checks the token and fills the steam id, and only then stores it. Both
+  exit 1 with the reason on stderr when there is no account or the line is not one; a refused
+  logon stores nothing.
 - Web login (`web_login.*`, `fumarole web-session`): after logon,
   `Authentication.GenerateAccessTokenForApp#1` with the stored refresh token and steam id gives a
   web access token; Steam's `steamLoginSecure` cookie is `<steam id>%7C%7C<access token>`, which

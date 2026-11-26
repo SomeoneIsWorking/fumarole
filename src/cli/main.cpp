@@ -26,6 +26,8 @@
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
+#include <iostream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
@@ -55,11 +57,9 @@ account::StoredAccount sign_in_by_qr(const std::filesystem::path& qr) {
     return sign_in.run(std::chrono::minutes(90));
 }
 
-int auth(const Config& config, bool from_steam, std::optional<std::filesystem::path> qr) {
+// Logs `signed_in` on, which checks its token and gives its steam id, then stores it.
+int keep_signed_in(const Config& config, account::StoredAccount signed_in) {
     account::TokenStore store(config.config_dir());
-    account::StoredAccount signed_in =
-        from_steam ? sign_in_from_steam(config)
-                   : sign_in_by_qr(qr.value_or(config.scratch_dir() / "auth" / "qr.png"));
     {
         cm::Client client;
         account::Session session(client, signed_in);
@@ -68,6 +68,28 @@ int auth(const Config& config, bool from_steam, std::optional<std::filesystem::p
     store.save(signed_in);
     lucent::info("auth", "refresh token stored in {}", store.path().string());
     return 0;
+}
+
+int auth(const Config& config, bool from_steam, const std::optional<std::filesystem::path>& qr) {
+    return keep_signed_in(
+        config, from_steam ? sign_in_from_steam(config)
+                           : sign_in_by_qr(qr.value_or(config.scratch_dir() / "auth" / "qr.png")));
+}
+
+// Prints the stored account, else the desktop client's saved login, as one JSON line: a secret,
+// for a caller copying the sign-in to another machine's `auth --import`.
+int export_account(const Config& config) {
+    account::TokenStore store(config.config_dir());
+    std::optional<account::StoredAccount> stored = store.load();
+    const account::StoredAccount account = stored ? *stored : sign_in_from_steam(config);
+    std::printf("%s\n", account::account_json(account).c_str());
+    return 0;
+}
+
+// Signs in with the account `auth --export` printed elsewhere, read from stdin.
+int import_account(const Config& config) {
+    std::string text{std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>()};
+    return keep_signed_in(config, account::account_from_json(text));
 }
 
 int list(const Config& config, bool json) {
@@ -94,7 +116,7 @@ int list(const Config& config, bool json) {
             std::size_t comma = oslist.find(',');
             std::string_view os = oslist.substr(0, comma);
             if (!os.empty()) {
-                out += (first ? "" : ",") + lucent::text::json_quote(std::string(os));
+                out += (first ? "" : ",") + lucent::text::json_quote(os);
                 first = false;
             }
             oslist = comma == std::string_view::npos ? "" : oslist.substr(comma + 1);
@@ -467,11 +489,11 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     return synced != 0 ? synced : status;
 }
 
-int usage() {
+int usage(std::FILE* out = stderr) {
     std::fprintf(
-        stderr,
-        "usage: fumarole auth [--from-steam | --qr PNG] | list [--json] | web-session | ticket <appid> | "
-        "stats <appid>\n"
+        out,
+        "usage: fumarole auth [--from-steam | --qr PNG | --export | --import] | list [--json] | "
+        "web-session | ticket <appid> | stats <appid>\n"
         "       fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] "
         "[--json] | --backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
@@ -480,8 +502,14 @@ int usage() {
         "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n"
         "       fumarole steam-host --steam-dir DIR -- GAME [arguments]   (macOS; run by "
-        "launch)\n");
-    return 2;
+        "launch)\n"
+        "\n"
+        "auth --export prints the stored account (else the desktop Steam client's saved login) "
+        "as one\n"
+        "JSON line on stdout, a secret; auth --import reads that line on stdin, logs on with it "
+        "and\n"
+        "stores it. Both exit non-zero with a message on stderr when there is no account.\n");
+    return out == stderr ? 2 : 0;
 }
 
 std::optional<std::uint32_t> parse_app_id(std::string_view text) {
@@ -594,6 +622,10 @@ int run(int argc, char** argv) {
     if (argc < 2) {
         return usage();
     }
+    const std::string_view first(argv[1]);
+    if (first == "--help" || first == "-h" || first == "help") {
+        return usage(stdout);
+    }
     Config config = Config::from_environment();
     std::string command = argv[1];
     if (command == "auth") {
@@ -602,6 +634,12 @@ int run(int argc, char** argv) {
         }
         if (argc == 3 && std::string_view(argv[2]) == "--from-steam") {
             return auth(config, true, std::nullopt);
+        }
+        if (argc == 3 && std::string_view(argv[2]) == "--export") {
+            return export_account(config);
+        }
+        if (argc == 3 && std::string_view(argv[2]) == "--import") {
+            return import_account(config);
         }
         if (argc == 4 && std::string_view(argv[2]) == "--qr") {
             return auth(config, false, std::filesystem::path(argv[3]));
