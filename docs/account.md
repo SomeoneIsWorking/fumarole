@@ -9,16 +9,17 @@
   refresh token, then a fresh connection logs on once to record the steam id.
 - Sign-in from the desktop client (`steam_login.*`, `fumarole auth --from-steam`): reuses the
   Steam client's own saved login on this machine, strictly read-only; it never starts, changes or
-  signs out the desktop client. The account name is the most-recent entry in
-  `<Steam root>/config/loginusers.vdf` (the one with `MostRecent "1"`, else the sole account; only
-  `AccountName` and `MostRecent` are read). Its refresh token is the `ConnectCache` value in
+  signs out the desktop client. The account is one of the entries in
+  `<Steam root>/config/loginusers.vdf` whose token the `ConnectCache` below holds: the one with
+  `MostRecent "1"`, else the only one (only `AccountName` and `MostRecent` are read). Several with
+  a token and none marked most recent is refused. Its refresh token is the `ConnectCache` value in
   `<Steam root>/local.vdf` under `MachineUserConfigStore/Software/Valve/Steam/ConnectCache`, keyed
   by lower-case-hex `crc32(lower(account_name))` + `"1"`. The value is a lower-case-hex blob whose
   first 16 bytes are the IV under AES-256-ECB (no padding) and the rest the token under AES-256-CBC
   (PKCS7), the AES key being `SHA256(lower(account_name))` (SteamKit `CryptoHelper.SymmetricDecrypt`;
   see `docs/prior-art.md`). Steam roots tried, in order: `~/.local/share/Steam`, `~/.steam/steam`,
-  then the Flatpak `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`. The log line is "found
-  saved login for the most recent account" and nothing identifying; the token, the account name and
+  then the Flatpak `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`. The log line is "found the
+  desktop client's saved login" and nothing identifying; the token, the account name and
   the VDF contents are never printed or copied. If no saved login is present or the token cannot be
   decrypted, it fails with a message to sign in by QR.
 - Storage: `$XDG_CONFIG_HOME/fumarole/account` (dir 0700, file 0600, written atomically) holds

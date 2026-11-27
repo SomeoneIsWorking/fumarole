@@ -88,30 +88,36 @@ std::string decrypt_token(const std::string& lower_name, std::span<const std::ui
     }
 }
 
-std::string most_recent_account(const kv::Node& login_users) {
+/// The account to sign in as: of the saved accounts whose token `cache` holds, the one marked most
+/// recent, else the only one.
+std::string account_with_token(const kv::Node& login_users, const kv::Node* cache) {
     const kv::Node* users = login_users.find("users");
     if (users == nullptr || users->children.empty()) {
         throw std::runtime_error("steam-login: no accounts in loginusers.vdf");
     }
     std::vector<std::string> names;
     for (const kv::Node& user : users->children) {
-        std::string_view name = user.text("AccountName");
-        if (name.empty()) {
+        const std::string name = to_lower(std::string(user.text("AccountName")));
+        const kv::Node* entry = cache == nullptr ? nullptr : cache->find(connect_cache_key(name));
+        if (name.empty() || entry == nullptr || entry->value.empty()) {
             continue;
         }
         if (user.text("MostRecent") == "1") {
-            return std::string(name);
+            return name;
         }
-        names.emplace_back(name);
+        names.push_back(name);
     }
     if (names.size() == 1) {
         return names.front();
     }
     if (names.empty()) {
-        throw std::runtime_error("steam-login: no usable account in loginusers.vdf");
+        throw std::runtime_error(
+            "steam-login: the desktop client has no saved token for any account (enable "
+            "\"Remember my password\" and sign in once), or sign in by QR");
     }
     throw std::runtime_error(
-        "steam-login: several saved accounts and none marked most recent; sign in by QR");
+        "steam-login: several saved accounts have a token and none is marked most recent; sign "
+        "in by QR");
 }
 
 } // namespace
@@ -129,18 +135,11 @@ StoredAccount SteamLogin::run() const {
         }
 
         kv::Node login_users = kv::parse_text(read_file(login_path));
-        std::string lower_name = to_lower(most_recent_account(login_users));
-
         kv::Node local = kv::parse_text(read_file(local_path));
         const kv::Node* cache =
             local.path("MachineUserConfigStore/Software/Valve/Steam/ConnectCache");
-        const kv::Node* entry =
-            cache == nullptr ? nullptr : cache->find(connect_cache_key(lower_name));
-        if (entry == nullptr || entry->value.empty()) {
-            throw std::runtime_error(
-                "steam-login: the desktop client has no saved token for the most recent account "
-                "(enable \"Remember my password\" and sign in once), or sign in by QR");
-        }
+        const std::string lower_name = account_with_token(login_users, cache);
+        const kv::Node* entry = cache->find(connect_cache_key(lower_name));
 
         std::vector<std::uint8_t> blob = from_hex(entry->value);
         if (blob.empty()) {
@@ -153,7 +152,7 @@ StoredAccount SteamLogin::run() const {
         if (account.refresh_token.empty()) {
             throw std::runtime_error("steam-login: recovered an empty token; sign in by QR");
         }
-        lucent::info("auth", "found saved login for the most recent account");
+        lucent::info("auth", "found the desktop client's saved login");
         return account;
     }
     throw std::runtime_error(
