@@ -43,7 +43,9 @@
 | `src/content/chunk.*` | Chunk decrypt, VZip/VZstd/PKZip decompress, Adler-32 check. |
 | `src/content/depot_download.*` | One depot into a directory: plan (keep good chunks), parallel fetch and write, file flags. |
 | `src/content/install_store.*` | Install records and saved manifests under the data directory. |
+| `src/fs/read_file.*` | A whole file's bytes. |
 | `src/content/install_removal.*` | Removing an install's build files (`remove_build`) and `uninstall`. |
+| `src/content/steam_installs.*` | A game the desktop Steam client installed, read from its libraries, as the record `launch` takes. |
 | `src/content/installer.*` | `install`: licences, app info, depots, keys, manifests, downloads, record. |
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
 | `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine. See `docs/steamclient.md`. |

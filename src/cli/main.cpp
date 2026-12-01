@@ -12,6 +12,7 @@
 #include "config/config.h"
 #include "content/install_removal.h"
 #include "content/installer.h"
+#include "content/steam_installs.h"
 #include "content/verifier.h"
 #include "launch/launch_option.h"
 #include "launch/wine_launch.h"
@@ -397,26 +398,39 @@ void print_launch_json(const LaunchJson& command,
 // Wine, a macOS install natively under steam-host) and syncs again after it exits. With `--json` it
 // prints the command instead of running it; the caller runs
 // `fumarole cloud <appid> --exited` after the game exits.
+// A macOS build on macOS, which runs without Wine.
+bool runs_natively(const content::InstallRecord& record) {
+#ifdef __APPLE__
+    return record.platform.os == "macos";
+#else
+    (void)record;
+    return false;
+#endif
+}
+
+// Only Windows builds run here, under Wine, and on macOS its own builds too.
+void refuse_foreign_build(const content::InstallRecord& record) {
+    if (record.platform.os != "windows" && !runs_natively(record)) {
+        throw std::runtime_error("app " + std::to_string(record.app_id) + " is a " +
+                                 record.platform.os +
+                                 " install, which does not launch on this system");
+    }
+}
+
 int launch_app(const Config& config, const LaunchArguments& arguments) {
     content::InstallStore store(config.data_dir());
     std::optional<content::InstallRecord> record = store.load(arguments.app_id);
+    // A game Steam installed runs from Steam's library when fumarole has no install of its own.
+    std::optional<content::SteamInstall> steam_install;
     if (!record) {
-        throw std::runtime_error("app " + std::to_string(arguments.app_id) +
-                                 " is not installed by fumarole");
-    }
-    if (!record->complete) {
+        steam_install = content::find_steam_install(arguments.app_id, config.steam_roots());
+        if (!steam_install) {
+            throw std::runtime_error("app " + std::to_string(arguments.app_id) +
+                                     " is installed by neither fumarole nor Steam");
+        }
+    } else if (!record->complete) {
         throw std::runtime_error("app " + std::to_string(arguments.app_id) +
                                  " did not finish installing; run `fumarole install` again");
-    }
-#ifdef __APPLE__
-    const bool native = record->platform.os == "macos";
-#else
-    const bool native = false;
-#endif
-    if (record->platform.os != "windows" && !native) {
-        throw std::runtime_error("app " + std::to_string(arguments.app_id) + " is a " +
-                                 record->platform.os +
-                                 " install, which does not launch on this system");
     }
     std::optional<launch::LaunchOption> option;
     std::vector<cloud::PendingOperation> pending;
@@ -426,6 +440,12 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         account::Session session(client, stored_or_throw(tokens));
         account::Licences licences(session);
         kv::Node info = account::ProductInfo(client).app(arguments.app_id);
+        if (steam_install) {
+            record = content::record_of(*steam_install, info);
+            lucent::info("launch", "app {}: Steam's {} install at {}", arguments.app_id,
+                         record->platform.os, record->path.string());
+        }
+        refuse_foreign_build(*record);
         option = launch::choose_launch_option(info, record->platform, licences);
         AppCloud cloud(config, session, arguments.app_id, info);
         pending = cloud.signal_launch_intent();
@@ -448,6 +468,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     lucent::info("launch", "app {}: launch option {} ({}): {} {}", arguments.app_id, option->key,
                  option->description, option->executable, option->arguments);
     int status = 0;
+    const bool native = runs_natively(*record);
 #ifdef __APPLE__
     if (native) {
         launch::NativeLaunchRequest request{arguments.request.log,

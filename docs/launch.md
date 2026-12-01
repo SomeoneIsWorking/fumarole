@@ -1,15 +1,20 @@
 # Launch (`src/launch/`)
 
 `fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
-[--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk: a Windows
+[--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk, or that the desktop Steam client installed: a Windows
 install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`), or on macOS a
 `macos` install natively with the macOS `steamclient.dylib` (Native macOS games, below). Linux
 installs are refused.
 
 ## Steps
 
-1. The install record (`docs/content.md`) must exist, be complete and be a `windows` install, or
-   on macOS a `macos` one; its `os` picks the path.
+1. The install record (`docs/content.md`) must exist and be complete; with none, Steam's install
+   is used, read from its libraries and never changed (`content/steam_installs.*`: each of
+   `Config::steam_roots`' `steamapps/libraryfolders.vdf`, then `appmanifest_<appid>.acf` with
+   StateFlags fully installed, the game in `steamapps/common/<installdir>`). Steam's manifest does
+   not name the build's OS, so it is the `oslist` app info gives an installed depot (a Windows
+   build Steam installed for Proton is `windows`), else the host's. It must be a `windows` install,
+   or on macOS a `macos` one; its `os` picks the path. Steam need not run.
 2. Sign in and read the app's PICS info. `launch_option.*` picks the entry of `config/launch` that
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every

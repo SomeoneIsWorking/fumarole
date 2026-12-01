@@ -1,6 +1,6 @@
 # Launching games Steam installed
 
-Status: planned.
+Status: built for Windows builds; Steam's native Linux builds are refused (no Linux steamclient).
 
 Asked by the player (2026-12-01, Fedora), after openSU could not run Snakebird hidden because Steam
 had installed it:
@@ -12,3 +12,8 @@ had installed it:
 libraries (`libraryfolders.vdf`, `steamapps/appmanifest_<appid>.acf`, `common/<installdir>`), with
 fumarole's steamclient and the player's Wine, Steam not running. Steam's files are only read;
 fumarole writes no record into Steam's library and never changes the install.
+
+Built: `content/steam_installs.*`. Shown with The Big Catch: Tacklebox (2985610), which Steam
+installed here as its Windows build on another drive: `fumarole launch 2985610 --json` resolves
+Steam's install and gives the Wine command. A native Linux build Steam installed (Snakebird's,
+for one) is refused as a `linux` install: fumarole has no Linux steamclient.
