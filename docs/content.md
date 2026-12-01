@@ -65,8 +65,18 @@ macOS): `installed/<appid>.vdf` (KeyValues: appid, name, path, os, arch, languag
 directory and symlink exists and every file has the manifest size and SHA-1 (`sha_content`; empty
 files by size). Exit status 0 only when nothing is missing or wrong and the install completed.
 
+## uninstall
+
+`fumarole uninstall <appid>` removes the files the record's manifests list and the directories
+left empty (`install_removal`, the same removal an install of the other OS's build does first),
+then the install folder when nothing else is in it, then the record. Files the game wrote there
+(saves) stay, and the folder with them. The manifests stay. An app fumarole did not install is
+refused.
+
 ## Check it
 
 `fumarole install 357300 --os windows --path scratch/install/Snakebird` logs the depot, chunks to
 fetch and MiB/s every 5 s; `fumarole verify 357300` reports `0 missing, 0 wrong`. Interrupt an
-install and run it again: the plan line reports chunks `already on disk`.
+install and run it again: the plan line reports chunks `already on disk`. Uninstall a copy: a data dir under `scratch/` (`XDG_DATA_HOME`) holding the
+record with its `path` pointed at a copied folder, plus the manifests; `fumarole uninstall <appid>`
+logs the files removed and leaves only what the build did not install.

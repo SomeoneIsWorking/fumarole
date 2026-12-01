@@ -32,6 +32,7 @@ macOS Wine.
 | `fumarole verify` | verified: 0 missing / 0 wrong on both; a flipped byte is reported and the next `install` refetches one chunk |
 | CDN auth tokens (403 from third-party CDNs) | missing: fails with the 403 |
 | Beta branches, encrypted branch manifests, shared-install redistributables | missing |
-| update / uninstall | missing |
+| update | missing |
+| uninstall | verified: `fumarole uninstall` on a copied install |
 
 Baseline: Valve's Steam client on the same account.

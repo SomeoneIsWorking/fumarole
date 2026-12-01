@@ -127,6 +127,7 @@ add_library(fumarole_core STATIC
     content/content_service.cpp
     content/cdn.cpp
     content/depot_download.cpp
+    content/install_removal.cpp
     content/install_store.cpp
     content/installer.cpp
     content/verifier.cpp

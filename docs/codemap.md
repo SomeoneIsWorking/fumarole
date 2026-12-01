@@ -43,6 +43,7 @@
 | `src/content/chunk.*` | Chunk decrypt, VZip/VZstd/PKZip decompress, Adler-32 check. |
 | `src/content/depot_download.*` | One depot into a directory: plan (keep good chunks), parallel fetch and write, file flags. |
 | `src/content/install_store.*` | Install records and saved manifests under the data directory. |
+| `src/content/install_removal.*` | Removing an install's build files (`remove_build`) and `uninstall`. |
 | `src/content/installer.*` | `install`: licences, app info, depots, keys, manifests, downloads, record. |
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
 | `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine. See `docs/steamclient.md`. |
@@ -64,7 +65,7 @@
 | `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), and folding in the old per-app prefixes. |
 | `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits. |
 | `src/cli/app_cloud.*` | One app's cloud for the CLI: paths composed from config, prefix and install; launch/exit signals and sync. |
-| `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `stats`, `cloud`, `install`, `verify`, `launch`. |
+| `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `stats`, `cloud`, `install`, `verify`, `uninstall`, `launch`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |
 | `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd; Windows: zlib, abseil, protobuf, curl) into the shared prefix. |
 | `cmake/toolchains/windows-clang-cl.cmake` | clang-cl + xwin cross toolchain for the Windows trees. |

@@ -107,6 +107,10 @@ void InstallStore::save(const InstallRecord& record) const {
     fs::write_file_atomically(path, kv::write_text(root), fs::kSharedFile);
 }
 
+void InstallStore::forget(std::uint32_t app_id) const {
+    std::filesystem::remove(record_path(app_id));
+}
+
 void InstallStore::save_manifest(const Manifest& manifest) const {
     std::filesystem::path path = manifest_path(manifest.depot_id(), manifest.manifest_id());
     std::filesystem::create_directories(path.parent_path());

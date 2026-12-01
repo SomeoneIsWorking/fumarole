@@ -37,6 +37,8 @@ class InstallStore {
 
     std::optional<InstallRecord> load(std::uint32_t app_id) const;
     void save(const InstallRecord& record) const;
+    // Drops the app's record; its manifests stay for another install of the same build.
+    void forget(std::uint32_t app_id) const;
 
     void save_manifest(const Manifest& manifest) const;
     std::optional<Manifest> load_manifest(std::uint32_t depot_id, std::uint64_t manifest_id) const;

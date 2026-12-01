@@ -10,6 +10,7 @@
 #include "cloud/cloud_backup.h"
 #include "cm/client.h"
 #include "config/config.h"
+#include "content/install_removal.h"
 #include "content/installer.h"
 #include "content/verifier.h"
 #include "launch/launch_option.h"
@@ -498,7 +499,7 @@ int usage(std::FILE* out = stderr) {
         "[--json] | --backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
         "[--json]\n"
-        "       fumarole verify <appid> [--json]\n"
+        "       fumarole verify <appid> [--json] | uninstall <appid>\n"
         "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n"
         "       fumarole steam-host --steam-dir DIR -- GAME [arguments]   (macOS; run by "
@@ -678,6 +679,14 @@ int run(int argc, char** argv) {
         return launch::run_steam_host(argv[3], std::vector<std::string>(argv + 5, argv + argc));
     }
 #endif
+    if (command == "uninstall" && argc == 3) {
+        std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+        if (!app_id) {
+            return usage();
+        }
+        content::uninstall(content::InstallStore(config.data_dir()), *app_id);
+        return 0;
+    }
     if (command == "verify" &&
         (argc == 3 || (argc == 4 && std::string_view(argv[3]) == "--json"))) {
         std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
