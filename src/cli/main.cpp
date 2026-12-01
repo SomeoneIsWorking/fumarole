@@ -88,6 +88,18 @@ int export_account(const Config& config) {
     return 0;
 }
 
+// Says whether an account is stored, offline: its name on stdout and 0, else 1.
+int account_status(const Config& config) {
+    account::TokenStore store(config.config_dir());
+    const std::optional<account::StoredAccount> stored = store.load();
+    if (!stored) {
+        std::fprintf(stderr, "no account is stored; sign in with `fumarole auth`\n");
+        return 1;
+    }
+    std::printf("%s\n", stored->account_name.c_str());
+    return 0;
+}
+
 // Signs in with the account `auth --export` printed elsewhere, read from stdin.
 int import_account(const Config& config) {
     std::string text{std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>()};
@@ -514,7 +526,8 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
 int usage(std::FILE* out = stderr) {
     std::fprintf(
         out,
-        "usage: fumarole auth [--from-steam | --qr PNG | --export | --import] | list [--json] | "
+        "usage: fumarole auth [--from-steam | --qr PNG | --export | --import | --status] | list "
+        "[--json] | "
         "web-session | ticket <appid> | stats <appid>\n"
         "       fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] "
         "[--json] | --backup DIR\n"
@@ -530,7 +543,9 @@ int usage(std::FILE* out = stderr) {
         "as one\n"
         "JSON line on stdout, a secret; auth --import reads that line on stdin, logs on with it "
         "and\n"
-        "stores it. Both exit non-zero with a message on stderr when there is no account.\n");
+        "stores it. Both exit non-zero with a message on stderr when there is no account.\n"
+        "auth --status prints the stored account's name and exits 0, offline; with none it exits "
+        "1.\n");
     return out == stderr ? 2 : 0;
 }
 
@@ -662,6 +677,9 @@ int run(int argc, char** argv) {
         }
         if (argc == 3 && std::string_view(argv[2]) == "--import") {
             return import_account(config);
+        }
+        if (argc == 3 && std::string_view(argv[2]) == "--status") {
+            return account_status(config);
         }
         if (argc == 4 && std::string_view(argv[2]) == "--qr") {
             return auth(config, false, std::filesystem::path(argv[3]));

@@ -29,6 +29,7 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
     fumarole auth --from-steam  # reuse the desktop Steam client's saved login on this machine
     fumarole auth --export      # print the stored sign-in (else the desktop client's) as one JSON line, a secret
     fumarole auth --import      # sign in with a line `auth --export` printed elsewhere, read on stdin
+    fumarole auth --status      # the stored account's name, offline; exit 1 when none is stored
     fumarole list [--json]      # owned games: app id and name; --json adds the systems each ships for
     fumarole web-session        # JSON {steamid, steamLoginSecure}: the account's Steam web login, a secret
     fumarole ticket <appid>     # request ownership and encrypted app tickets; logs size and validity
