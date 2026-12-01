@@ -61,6 +61,7 @@ class Toolchain:
         return [
             f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
             f"-DFUMAROLE_WINDOWS_ARCH={self.windows_arch}",
+            f"-DFUMAROLE_XWIN_ROOT={_xwin_root(self.windows_arch)}",
         ]
 
 
@@ -219,6 +220,23 @@ def _windows_tools_on_path() -> None:
             "Install them with `brew install llvm lld`."
         )
     os.environ["PATH"] = f"{llvm_bin}{os.pathsep}{os.environ.get('PATH', '')}"
+
+
+def _xwin_root(arch: str) -> Path:
+    """The `xwin splat` tree holding `arch`'s MSVC CRT and Windows SDK; refused when missing.
+
+    CMake goes on past a toolchain file's fatal error and buries it under generator errors, so the
+    tree is checked here, before CMake runs.
+    """
+    name = "xwin-x86" if arch == "x86" else "xwin"
+    root = Path.home() / ".local" / "share" / name
+    if not (root / "crt" / "lib" / arch).is_dir():
+        raise SystemExit(
+            f"No {arch} Windows SDK at {root}. Install xwin (`cargo install xwin --locked`) and "
+            f"run `xwin --accept-license --arch {arch} splat --output {root}`; that accepts "
+            "Microsoft's licence for the MSVC CRT and Windows SDK."
+        )
+    return root
 
 
 def _clang_major(compiler: str) -> str:

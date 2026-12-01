@@ -9,22 +9,15 @@ endif()
 if(FUMAROLE_WINDOWS_ARCH STREQUAL "x86")
     set(CMAKE_SYSTEM_PROCESSOR X86)
     set(_target i686-pc-windows-msvc)
-    set(_xwin_default "$ENV{HOME}/.local/share/xwin-x86")
 elseif(FUMAROLE_WINDOWS_ARCH STREQUAL "x86_64")
     set(CMAKE_SYSTEM_PROCESSOR AMD64)
     set(_target x86_64-pc-windows-msvc)
-    set(_xwin_default "$ENV{HOME}/.local/share/xwin")
 else()
     message(FATAL_ERROR "FUMAROLE_WINDOWS_ARCH must be x86 or x86_64")
 endif()
+# bootstrap.py (tools/fumarole_tools/deps.py) finds and checks the xwin tree.
 if(NOT FUMAROLE_XWIN_ROOT)
-    set(FUMAROLE_XWIN_ROOT "${_xwin_default}")
-endif()
-if(NOT EXISTS "${FUMAROLE_XWIN_ROOT}/crt/lib/${FUMAROLE_WINDOWS_ARCH}")
-    message(FATAL_ERROR
-        "No ${FUMAROLE_WINDOWS_ARCH} Windows SDK at ${FUMAROLE_XWIN_ROOT}. Install xwin "
-        "(`cargo install xwin --locked`) and run `xwin --accept-license --arch "
-        "${FUMAROLE_WINDOWS_ARCH} splat --output ${FUMAROLE_XWIN_ROOT}`")
+    message(FATAL_ERROR "FUMAROLE_XWIN_ROOT must name an `xwin splat` tree")
 endif()
 
 # Homebrew's llvm is keg-only on macOS, so clang-cl, llvm-rc, llvm-mt and llvm-lib are looked for
