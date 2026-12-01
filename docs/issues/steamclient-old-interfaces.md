@@ -5,6 +5,9 @@
 (its `steam_api.dll` names `SteamClient015`), logs `unknown interface version SteamClient014` and
 exits with 53.
 
+Dust: An Elysian Tail (236090, Windows build, on the Mac 2026-11-28) stops the same way:
+`unknown interface version SteamClient012`, then Wine exits 0 with no game window.
+
 Other owned Windows games on older SDKs, by the `SteamClient` string in their `steam_api.dll`:
 Borderlands 2 and Gatling Gears (`SteamClient012`), Lara Croft and the Guardian of Light
 (`SteamClient009`).
