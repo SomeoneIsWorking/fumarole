@@ -3,6 +3,7 @@ add_library(fumarole_session STATIC
     config/config.cpp
     kv/key_values.cpp
     fs/atomic_file.cpp
+    fs/read_file.cpp
     fs/relative_path.cpp
     net/http_client.cpp
     cm/web_socket.cpp

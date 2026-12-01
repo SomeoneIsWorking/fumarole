@@ -1,6 +1,7 @@
 #include "content/install_store.h"
 
 #include "fs/atomic_file.h"
+#include "fs/read_file.h"
 #include "kv/key_values.h"
 
 #include <charconv>
@@ -11,13 +12,6 @@
 namespace fumarole::content {
 
 namespace {
-
-std::string read_file(const std::filesystem::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    std::ostringstream bytes;
-    bytes << in.rdbuf();
-    return bytes.str();
-}
 
 template <class Number> Number number_of(std::string_view text) {
     Number value = 0;
@@ -52,7 +46,7 @@ std::optional<InstallRecord> InstallStore::load(std::uint32_t app_id) const {
     if (!std::filesystem::exists(path)) {
         return std::nullopt;
     }
-    kv::Node root = kv::parse_text(read_file(path));
+    kv::Node root = kv::parse_text(fs::read_file(path));
     const kv::Node* install = root.find("install");
     if (install == nullptr) {
         throw std::runtime_error(path.string() + " is not an install record");
@@ -123,7 +117,7 @@ std::optional<Manifest> InstallStore::load_manifest(std::uint32_t depot_id,
     if (!std::filesystem::exists(path)) {
         return std::nullopt;
     }
-    std::string bytes = read_file(path);
+    std::string bytes = fs::read_file(path);
     return Manifest::parse(std::span<const std::uint8_t>(
         reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
 }

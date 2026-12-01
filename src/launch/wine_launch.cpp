@@ -1,6 +1,7 @@
 #include "launch/wine_launch.h"
 
 #include "fs/atomic_file.h"
+#include "fs/read_file.h"
 #include "launch/stop_catcher.h"
 #include "launch/wine_prefix.h"
 
@@ -62,14 +63,6 @@ void end_wine_session(const WineCommand& command) {
     }
     lucent::info("launch", "app {}: ended the prefix's Wine session (wineserver -k exited {})",
                  command.app_id, WIFEXITED(status) ? WEXITSTATUS(status) : -1);
-}
-
-std::string read_file(const std::filesystem::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-        throw std::runtime_error("cannot read " + path.string());
-    }
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
 // An app info path (`bin\game.exe`, `x64\`) under the install directory.
@@ -173,9 +166,9 @@ void WineLauncher::stage_binaries(const std::filesystem::path& prefix) const {
         if (!std::filesystem::is_regular_file(built)) {
             throw std::runtime_error(built.string() + " is missing; build the Windows trees");
         }
-        std::string bytes = read_file(built);
+        std::string bytes = fs::read_file(built);
         std::filesystem::path target = staged / name;
-        if (std::filesystem::is_regular_file(target) && read_file(target) == bytes) {
+        if (std::filesystem::is_regular_file(target) && fs::read_file(target) == bytes) {
             continue;
         }
         // A rename, not an overwrite: a running game may have the old DLL mapped.

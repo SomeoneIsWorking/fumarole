@@ -4,6 +4,7 @@
 #include "cloud/cloud_file_io.h"
 #include "crypto/sha1.h"
 #include "fs/atomic_file.h"
+#include "fs/read_file.h"
 #include "kv/key_values.h"
 
 #include <lucent/log.h>
@@ -107,14 +108,6 @@ void save_record(const std::filesystem::path& path, const Record& record) {
     root.children.push_back(std::move(cloud));
     std::filesystem::create_directories(path.parent_path());
     fs::write_file_atomically(path, kv::write_text(root), fs::kPrivateFile);
-}
-
-std::string read_file(const std::filesystem::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-        throw std::runtime_error("cannot read " + path.string());
-    }
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
 SyncedFile synced(const CloudFile& file) {
@@ -266,8 +259,8 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
             if (entry.action == Action::kUpload) {
                 std::uint32_t platforms =
                     entry.cloud != nullptr ? entry.cloud->platforms : entry.local_platforms;
-                uploads.push_back(
-                    Upload{path, read_file(entry.local), file_timestamp(entry.local), platforms});
+                uploads.push_back(Upload{path, fs::read_file(entry.local),
+                                         file_timestamp(entry.local), platforms});
             } else {
                 deletes.push_back(path);
             }

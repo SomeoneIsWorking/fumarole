@@ -1,6 +1,7 @@
 #include "account/steam_login.h"
 
 #include "crypto/symmetric.h"
+#include "fs/read_file.h"
 #include "kv/key_values.h"
 
 #include <lucent/content.h>
@@ -20,13 +21,6 @@
 namespace fumarole::account {
 
 namespace {
-
-std::string read_file(const std::filesystem::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    std::ostringstream text;
-    text << in.rdbuf();
-    return text.str();
-}
 
 std::string to_lower(std::string_view text) {
     std::string out(text);
@@ -134,8 +128,8 @@ StoredAccount SteamLogin::run() const {
             continue;
         }
 
-        kv::Node login_users = kv::parse_text(read_file(login_path));
-        kv::Node local = kv::parse_text(read_file(local_path));
+        kv::Node login_users = kv::parse_text(fs::read_file(login_path));
+        kv::Node local = kv::parse_text(fs::read_file(local_path));
         const kv::Node* cache =
             local.path("MachineUserConfigStore/Software/Valve/Steam/ConnectCache");
         const std::string lower_name = account_with_token(login_users, cache);
