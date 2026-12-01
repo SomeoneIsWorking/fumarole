@@ -48,7 +48,10 @@ installs are refused.
    - Environment over the caller's: `WINEPREFIX`, `WINEDLLOVERRIDES`, `FUMAROLE_CONFIG_DIR` (the
      host config dir with the stored account), `FUMAROLE_DATA_DIR` (the host data dir with the
      app's user data and cloud store), `SteamAppId`, `LUCENT_LOG_FILE` (the steamclient's log as a
-     `Z:` path; default `<data>/logs/<appid>.log`).
+     `Z:` path; default `<data>/logs/<appid>.log`), and `WINEDLLPATH=<runner>/lib/vkd3d` when the
+     runner is a Proton build: its wined3d imports vkd3d from there, and Wine's prefix update copies
+     into `system32` only the DLLs on its search path, so without it every Direct3D game fails to
+     load `wined3d.dll`.
 4. Without `--json` Wine runs as a child in that directory with that environment and the host waits
    for it; then it signs in again as the launch's client instance, syncs the cloud (no uploads or
    deletes with `--no-cloud-upload`) and signals the exit sync, also after a crash. `launch` exits

@@ -217,6 +217,12 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         {"SteamAppId", std::to_string(record.app_id)},
         {"LUCENT_LOG_FILE", wine_drive_path(command.log)},
     };
+    // A Proton build keeps vkd3d, which its wined3d imports, outside Wine's own DLL directory,
+    // and the prefix update installs only the DLLs on Wine's search path.
+    const std::filesystem::path vkd3d = command.wine.parent_path().parent_path() / "lib" / "vkd3d";
+    if (std::filesystem::is_directory(vkd3d)) {
+        command.environment.emplace_back("WINEDLLPATH", vkd3d.string());
+    }
     return command;
 }
 
