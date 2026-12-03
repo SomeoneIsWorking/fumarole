@@ -191,7 +191,9 @@ def main() -> int:
 
     env = dict(os.environ)
     env.setdefault("WINEDEBUG", "-all")
-    env.update({"TMPDIR": str(tmp), "WAYLAND_DISPLAY": ""})
+    env["TMPDIR"] = str(tmp)
+    # Gamescope 3.16 takes an empty WAYLAND_DISPLAY as a socket name and exits.
+    env.pop("WAYLAND_DISPLAY", None)
     gamescope_command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--",
                          "env", "WAYLAND_DISPLAY="]
     if options.host:
