@@ -66,7 +66,9 @@ must be gone, and the record takes the new change number.
 ## Flow
 
 - `fumarole launch <appid>`: sign in, `SignalAppLaunchIntent`, sync; conflicts stop the launch (exit
-  status 3). The launch's client instance id is kept in `userdata/<appid>/launch.vdf`. Then Wine
+  status 3). Any other sync failure (a refused upload, a lost connection) is a warning and the game
+  starts with the files already here, as Steam's "play anyway"; a failed exit sync is a warning too,
+  and the launch exits with the game's status. The launch's client instance id is kept in `userdata/<appid>/launch.vdf`. Then Wine
   runs and the host waits for it, signs in again asking for that client instance
   (`client_instance_id` at logon), syncs and sends `SignalAppExitSyncDone`, then forgets the id. A
   game that crashes still gets the post-exit sync.

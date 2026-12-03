@@ -461,7 +461,16 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         option = launch::choose_launch_option(info, record->platform, licences);
         AppCloud cloud(config, session, arguments.app_id, info);
         pending = cloud.signal_launch_intent();
-        cloud::SyncReport report = cloud.sync(arguments.cloud);
+        // Steam offers to play anyway when the launch sync fails: a refused upload must not stop
+        // every later launch (docs/issues/refused-cloud-upload-blocks-launch.md). The files here
+        // stay as they are and the exit sync tries again.
+        cloud::SyncReport report;
+        try {
+            report = cloud.sync(arguments.cloud);
+        } catch (const std::runtime_error& failure) {
+            lucent::warn("launch", "app {}: cloud sync failed, launching with the files here: {}",
+                         arguments.app_id, failure.what());
+        }
         if (!report.conflicts.empty()) {
             if (arguments.json) {
                 std::printf("%s\n", conflicts_json(arguments.app_id, report).c_str());
@@ -519,7 +528,14 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     after.app_id = arguments.app_id;
     after.request.upload = arguments.cloud.upload;
     after.exited = true;
-    int synced = cloud_files(config, after);
+    int synced = 0;
+    try {
+        synced = cloud_files(config, after);
+    } catch (const std::runtime_error& failure) {
+        // The game ran: its status stands, and the next launch tries the upload again.
+        lucent::warn("launch", "app {}: exit cloud sync failed: {}", arguments.app_id,
+                     failure.what());
+    }
     return synced != 0 ? synced : status;
 }
 
