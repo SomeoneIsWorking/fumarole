@@ -161,7 +161,9 @@ Vampire Survivors (1794680) adds `GetDLCCount() -> 8`, one `BGetDLCDataByIndex` 
 `GetAchievement(<name>) -> unlocked (stats from Steam)` per achievement and the cloud save read
 from the store; Bloons TD 6 (960090) the IP-bound ticket and the inventory and user data folder
 answers. None of the three logs a `not served:` line. Snakebird (357300, x86) is the
-`SteamClient017` check.
+`SteamClient017` check. Dust: An Elysian Tail (236090, x86, 2012 SDK) is the `SteamClient012`
+check: the log lists its 13 interfaces, `signed in`, the auth ticket and its stats, and no
+`unknown interface version`; its frame needs the XNA redistributable (`docs/issues/dust-needs-xna-redist.md`).
 
 `wine_run` asks `fumarole launch <appid> --json` for the command (`docs/launch.md`), runs it inside
 `gamescope --backend headless` (child `WAYLAND_DISPLAY` empty), saves a frame from Gamescope's

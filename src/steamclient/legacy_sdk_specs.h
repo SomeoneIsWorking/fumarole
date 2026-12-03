@@ -199,14 +199,12 @@ inline constexpr InterfaceSpec kSteamUGC010{"ISteamUGC", "STEAMUGC_INTERFACE_VER
 // Dust: An Elysian Tail's steam_api.dll (a 2012 SDK, 32-bit, no flat API) asks for SteamClient012
 // and, through it, SteamUser016, SteamFriends013, SteamUtils005, STEAMAPPS_INTERFACE_VERSION005,
 // STEAMREMOTESTORAGE_INTERFACE_VERSION010, SteamGameServer011 and SteamContentServer002 (the last
-// two only from its game server exports). Its slot orders and stack words come from
-// open-steamworks' headers of those versions (ISteamClient012.h and its siblings): a 64-bit
-// argument (CSteamID, CGameID, SteamAPICall_t, int64) is two words and a CSteamID return is the
-// hidden pointer. Each method also in a newer spec keeps that spec's words, which a script
-// confirmed; the exceptions are signatures the later SDKs changed (noted at the interface). The
-// dll's own vtable calls confirm the SteamClient012 slots it uses: ConnectToGlobalUser 2,
-// ReleaseUser 4, GetISteamGameServer 6, SetLocalIPBinding 7, GetISteamUtils 9 and
-// BShutdownIfAllPipesClosed 22.
+// two only from its game server exports). The slot order is open-steamworks' declaration order of
+// each version; a 64-bit argument (CSteamID, CGameID, SteamAPICall_t, int64) is two words and a
+// CSteamID return is the hidden pointer. Every slot Dust calls was read from a Ghidra decompile of
+// its steam_api.dll and SteamWrapper.dll and matches: SteamClient012 0-18, 22-24;
+// SteamUser016 1, 2, 13 (3 words), 14 (4), 17 (3); SteamUtils005 9, 14; SteamGameServer011 7-10;
+// SteamContentServer002 0-2.
 //
 // SteamClient012: slots 0-24. The header's trailing GetISteamController is left out: this dll
 // never asks for it and SteamClient013 is where it belongs.
