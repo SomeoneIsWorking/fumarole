@@ -11,6 +11,15 @@ Decided by the user 2026-12-04 (relayed from the Mac's coordinator), for Dust: A
 chosen over a per-app prefix, knowing it changes the runtime for every .NET game. Asked of it:
 Dust reaches a frame on Fedora, and a .NET game that already worked under wine-mono still runs.
 
+The user, 2026-12-04 (to the Fedora session):
+
+> We can add something like a wine dependency management and Steam already has those redists that
+> come with the game so it shouldn't be a problem. You are fixing it in place which is great but
+> you know fumarole itself should be able to handle these problems too
+
+So fumarole owns it: a Wine dependency step driven by the redistributables Steam lists for the
+game, with no manual prefix work.
+
 ## Design
 
 - Install: the app's `sharedinstall` depots (`depotfromapp` 228980, Steamworks Common
