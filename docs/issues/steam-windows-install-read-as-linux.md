@@ -1,5 +1,7 @@
 # A Windows game Steam installed is refused as a Linux install
 
+Status: fixed (2026-12-04).
+
 Found 2026-12-04 (Fedora desktop) while switching Painted Wall's Steam to fumarole, after the
 user's "You can switch fedora to fumarole too": Guacamelee! Super Turbo Championship Edition
 (275390), installed by the desktop Steam under Proton, did not start.
@@ -19,3 +21,12 @@ The folder holds `Game.exe`; the app's `common/oslist` is `windows`.
 ## Expected
 
 An install whose depots name no OS takes the app's own OS list when it names one, then the host's.
+
+## Fix
+
+`record_of` takes the app's `common/oslist` when no installed depot names an OS. The launch then
+failed on `names game.exe, which is not in ...`: app info names `game.exe`, the file is `Game.exe`.
+`wine_launch.cpp:install_relative` now resolves each path part ignoring ASCII case when the exact
+name is missing, as Windows does. `fumarole launch 275390 --json` reads "Steam's windows install"
+and plans `...\DrinkBox_Game4\Game.exe`; under Wine the game then stops at
+[SteamClient014](steamclient-old-interfaces.md).

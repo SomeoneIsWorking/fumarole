@@ -6,6 +6,7 @@
 #include "launch/wine_prefix.h"
 
 #include <lucent/log.h>
+#include <lucent/text.h>
 
 #include <sys/wait.h>
 #include <unistd.h>
@@ -17,6 +18,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 
 namespace fumarole::launch {
@@ -65,6 +67,22 @@ void end_wine_session(const WineCommand& command) {
                  command.app_id, WIFEXITED(status) ? WEXITSTATUS(status) : -1);
 }
 
+// The entry of `dir` named `name` ignoring ASCII case, when `name` itself is not there.
+std::optional<std::filesystem::path> case_folded_entry(const std::filesystem::path& dir,
+                                                       const std::string& name) {
+    std::error_code error;
+    if (std::filesystem::exists(dir / name, error)) {
+        return std::nullopt;
+    }
+    for (const std::filesystem::directory_entry& entry :
+         std::filesystem::directory_iterator(dir, error)) {
+        if (lucent::text::ascii_iequals(entry.path().filename().string(), name)) {
+            return entry.path().filename();
+        }
+    }
+    return std::nullopt;
+}
+
 // An app info path (`bin\game.exe`, `x64\`) under the install directory.
 std::filesystem::path install_relative(const std::filesystem::path& install,
                                        std::string_view relative) {
@@ -77,7 +95,12 @@ std::filesystem::path install_relative(const std::filesystem::path& install,
     while (!portable.empty() && portable.back() == '/') {
         portable.pop_back();
     }
-    return (install / portable).lexically_normal();
+    // Windows names match regardless of case: `game.exe` is the install's `Game.exe`.
+    std::filesystem::path resolved = install;
+    for (const std::filesystem::path& part : std::filesystem::path(portable).lexically_normal()) {
+        resolved /= case_folded_entry(resolved, part.string()).value_or(part);
+    }
+    return resolved.lexically_normal();
 }
 
 } // namespace

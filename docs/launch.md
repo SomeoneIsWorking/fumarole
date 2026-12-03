@@ -13,7 +13,8 @@ installs are refused.
    `Config::steam_roots`' `steamapps/libraryfolders.vdf`, then `appmanifest_<appid>.acf` with
    StateFlags fully installed, the game in `steamapps/common/<installdir>`). Steam's manifest does
    not name the build's OS, so it is the `oslist` app info gives an installed depot (a Windows
-   build Steam installed for Proton is `windows`), else the host's. It must be a `windows` install,
+   build Steam installed for Proton is `windows`), else the app's `common/oslist` when it names one
+   OS (Guacamelee's depots name none), else the host's. It must be a `windows` install,
    or on macOS a `macos` one; its `os` picks the path. Steam need not run.
 2. Sign in and read the app's PICS info. `launch_option.*` picks the entry of `config/launch` that
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
@@ -40,7 +41,8 @@ installs are refused.
      of the 32-bit steamclient, for Steam2 games: `docs/steamclient.md`) from `windows/`
      beside the `fumarole` executable (`Config::windows_binaries_dir`; the Windows build trees copy
      them there) into the prefix's `C:\fumarole`, replaced by rename only when their bytes differ.
-   - Command: `wine C:\fumarole\fumarole-launch.exe <Z: path of the executable> <arguments>`, the
+   - Command: `wine C:\fumarole\fumarole-launch.exe <Z: path of the executable> <arguments>` (each
+     part of an app info path matched ignoring ASCII case when the exact name is missing), the
      option's `arguments` split by Windows command-line rules, then the extra arguments.
    - Working directory: the option's `workingdir` under the install, else the executable's
      directory. `fumarole-launch` starts the game in its own working directory, which Wine maps
