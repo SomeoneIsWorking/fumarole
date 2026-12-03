@@ -7,7 +7,7 @@ namespace fumarole::steamclient::specs {
 // Interface versions that a game asks for and that interface_specs.h's decompiles never showed.
 // Written here rather than in the generated file, which flat_api.py rebuilds from its decompiles.
 //
-// Each slot comes from the game's own 32-bit steam_api.dll and not from an SDK header: the
+// Celeste's slots below come from its own 32-bit steam_api.dll and not from an SDK header: the
 // export's RVA (llvm-readobj --coff-exports), then the thunk's `movl 0xNN(%eax), %eax` after it
 // loads the vtable (llvm-objdump -d), slot = 0xNN / 4. The stack words are the `pushl 0xNN(%ebp)`
 // arguments the thunk forwards. When the dll gets a Ghidra decompile, add the game to flat_api.py's
@@ -196,7 +196,325 @@ inline constexpr SlotSpec kSteamUGC010Slots[] = {
 inline constexpr InterfaceSpec kSteamUGC010{"ISteamUGC", "STEAMUGC_INTERFACE_VERSION010",
                                             kSteamUGC010Slots};
 
-inline constexpr const InterfaceSpec* kLegacy[] = {&kSteamUtils009, &kSteamRemoteStorage014,
-                                                   &kSteamUGC010};
+// Dust: An Elysian Tail's steam_api.dll (a 2012 SDK, 32-bit, no flat API) asks for SteamClient012
+// and, through it, SteamUser016, SteamFriends013, SteamUtils005, STEAMAPPS_INTERFACE_VERSION005,
+// STEAMREMOTESTORAGE_INTERFACE_VERSION010, SteamGameServer011 and SteamContentServer002 (the last
+// two only from its game server exports). Its slot orders and stack words come from
+// open-steamworks' headers of those versions (ISteamClient012.h and its siblings): a 64-bit
+// argument (CSteamID, CGameID, SteamAPICall_t, int64) is two words and a CSteamID return is the
+// hidden pointer. Each method also in a newer spec keeps that spec's words, which a script
+// confirmed; the exceptions are signatures the later SDKs changed (noted at the interface). The
+// dll's own vtable calls confirm the SteamClient012 slots it uses: ConnectToGlobalUser 2,
+// ReleaseUser 4, GetISteamGameServer 6, SetLocalIPBinding 7, GetISteamUtils 9 and
+// BShutdownIfAllPipesClosed 22.
+//
+// SteamClient012: slots 0-24. The header's trailing GetISteamController is left out: this dll
+// never asks for it and SteamClient013 is where it belongs.
+inline constexpr SlotSpec kSteamClient012Slots[] = {
+    {"CreateSteamPipe", 0, false},
+    {"BReleaseSteamPipe", 1, false},
+    {"ConnectToGlobalUser", 1, false},
+    {"CreateLocalUser", 2, false},
+    {"ReleaseUser", 2, false},
+    {"GetISteamUser", 3, false},
+    {"GetISteamGameServer", 3, false},
+    {"SetLocalIPBinding", 2, false},
+    {"GetISteamFriends", 3, false},
+    {"GetISteamUtils", 2, false},
+    {"GetISteamMatchmaking", 3, false},
+    {"GetISteamMatchmakingServers", 3, false},
+    {"GetISteamGenericInterface", 3, false},
+    {"GetISteamUserStats", 3, false},
+    {"GetISteamGameServerStats", 3, false},
+    {"GetISteamApps", 3, false},
+    {"GetISteamNetworking", 3, false},
+    {"GetISteamRemoteStorage", 3, false},
+    {"GetISteamScreenshots", 3, false},
+    {"RunFrame", 0, false},
+    {"GetIPCCallCount", 0, false},
+    {"SetWarningMessageHook", 1, false},
+    {"BShutdownIfAllPipesClosed", 0, false},
+    {"GetISteamHTTP", 3, false},
+    {"GetISteamUnifiedMessages", 3, false},
+};
+inline constexpr InterfaceSpec kSteamClient012{"ISteamClient", "SteamClient012",
+                                               kSteamClient012Slots};
+
+// SteamUser016: slots 0-21, from ISteamUser016.h.
+inline constexpr SlotSpec kSteamUser016Slots[] = {
+    {"GetHSteamUser", 0, false},
+    {"BLoggedOn", 0, false},
+    {"GetSteamID", 1, true},
+    {"InitiateGameConnection", 7, false},
+    {"TerminateGameConnection", 2, false},
+    {"TrackAppUsageEvent", 4, false},
+    {"GetUserDataFolder", 2, false},
+    {"StartVoiceRecording", 0, false},
+    {"StopVoiceRecording", 0, false},
+    {"GetAvailableVoice", 3, false},
+    {"GetVoice", 9, false},
+    {"DecompressVoice", 6, false},
+    {"GetVoiceOptimalSampleRate", 0, false},
+    {"GetAuthSessionTicket", 3, false},
+    {"BeginAuthSession", 4, false},
+    {"EndAuthSession", 2, false},
+    {"CancelAuthTicket", 1, false},
+    {"UserHasLicenseForApp", 3, false},
+    {"BIsBehindNAT", 0, false},
+    {"AdvertiseGame", 4, false},
+    {"RequestEncryptedAppTicket", 2, false},
+    {"GetEncryptedAppTicket", 3, false},
+};
+inline constexpr InterfaceSpec kSteamUser016{"ISteamUser", "SteamUser016", kSteamUser016Slots};
+
+// SteamFriends013: from ISteamFriends013.h.
+inline constexpr SlotSpec kSteamFriends013Slots[] = {
+    {"GetPersonaName", 0, false},
+    {"SetPersonaName", 1, false},
+    {"GetPersonaState", 0, false},
+    {"GetFriendCount", 1, false},
+    {"GetFriendByIndex", 3, true},
+    {"GetFriendRelationship", 2, false},
+    {"GetFriendPersonaState", 2, false},
+    {"GetFriendPersonaName", 2, false},
+    {"GetFriendGamePlayed", 3, false},
+    {"GetFriendPersonaNameHistory", 3, false},
+    {"HasFriend", 3, false},
+    {"GetClanCount", 0, false},
+    {"GetClanByIndex", 2, true},
+    {"GetClanName", 2, false},
+    {"GetClanTag", 2, false},
+    {"GetClanActivityCounts", 5, false},
+    {"DownloadClanActivityCounts", 2, false},
+    {"GetFriendCountFromSource", 2, false},
+    {"GetFriendFromSourceByIndex", 4, true},
+    {"IsUserInSource", 4, false},
+    {"SetInGameVoiceSpeaking", 3, false},
+    {"ActivateGameOverlay", 1, false},
+    {"ActivateGameOverlayToUser", 3, false},
+    {"ActivateGameOverlayToWebPage", 1, false},
+    {"ActivateGameOverlayToStore", 2, false},
+    {"SetPlayedWith", 2, false},
+    {"ActivateGameOverlayInviteDialog", 2, false},
+    {"GetSmallFriendAvatar", 2, false},
+    {"GetMediumFriendAvatar", 2, false},
+    {"GetLargeFriendAvatar", 2, false},
+    {"RequestUserInformation", 3, false},
+    {"RequestClanOfficerList", 2, false},
+    {"GetClanOwner", 3, true},
+    {"GetClanOfficerCount", 2, false},
+    {"GetClanOfficerByIndex", 4, true},
+    {"GetUserRestrictions", 0, false},
+    {"SetRichPresence", 2, false},
+    {"ClearRichPresence", 0, false},
+    {"GetFriendRichPresence", 3, false},
+    {"GetFriendRichPresenceKeyCount", 2, false},
+    {"GetFriendRichPresenceKeyByIndex", 3, false},
+    {"RequestFriendRichPresence", 2, false},
+    {"InviteUserToGame", 3, false},
+    {"GetCoplayFriendCount", 0, false},
+    {"GetCoplayFriend", 2, true},
+    {"GetFriendCoplayTime", 2, false},
+    {"GetFriendCoplayGame", 2, false},
+    {"JoinClanChatRoom", 2, false},
+    {"LeaveClanChatRoom", 2, false},
+    {"GetClanChatMemberCount", 2, false},
+    {"GetChatMemberByIndex", 4, true},
+    {"SendClanChatMessage", 3, false},
+    {"GetClanChatMessage", 7, false},
+    {"IsClanChatAdmin", 4, false},
+    {"IsClanChatWindowOpenInSteam", 2, false},
+    {"OpenClanChatWindowInSteam", 2, false},
+    {"CloseClanChatWindowInSteam", 2, false},
+    {"SetListenForFriendsMessages", 1, false},
+    {"ReplyToFriendMessage", 3, false},
+    {"GetFriendMessage", 6, false},
+    {"GetFollowerCount", 2, false},
+    {"IsFollowing", 2, false},
+    {"EnumerateFollowingList", 1, false},
+};
+inline constexpr InterfaceSpec kSteamFriends013{"ISteamFriends", "SteamFriends013",
+                                                kSteamFriends013Slots};
+
+// SteamUtils005: slots 0-22, SteamUtils009's first 23 with ShowGamepadTextInput one word shorter
+// (009 added the existing-text argument), from ISteamUtils005.h.
+inline constexpr SlotSpec kSteamUtils005Slots[] = {
+    {"GetSecondsSinceAppActive", 0, false},
+    {"GetSecondsSinceComputerActive", 0, false},
+    {"GetConnectedUniverse", 0, false},
+    {"GetServerRealTime", 0, false},
+    {"GetIPCountry", 0, false},
+    {"GetImageSize", 3, false},
+    {"GetImageRGBA", 3, false},
+    {"GetCSERIPPort", 2, false},
+    {"GetCurrentBatteryPower", 0, false},
+    {"GetAppID", 0, false},
+    {"SetOverlayNotificationPosition", 1, false},
+    {"IsAPICallCompleted", 3, false},
+    {"GetAPICallFailureReason", 2, false},
+    {"GetAPICallResult", 6, false},
+    {"RunFrame", 0, false},
+    {"GetIPCCallCount", 0, false},
+    {"SetWarningMessageHook", 1, false},
+    {"IsOverlayEnabled", 0, false},
+    {"BOverlayNeedsPresent", 0, false},
+    {"CheckFileSignature", 1, false},
+    {"ShowGamepadTextInput", 4, false},
+    {"GetEnteredGamepadTextLength", 0, false},
+    {"GetEnteredGamepadTextInput", 2, false},
+};
+inline constexpr InterfaceSpec kSteamUtils005{"ISteamUtils", "SteamUtils005", kSteamUtils005Slots};
+
+// STEAMAPPS_INTERFACE_VERSION005: from ISteamApps005.h. GetInstalledDepots has no app id yet, so
+// it is two words here and three in 008.
+inline constexpr SlotSpec kSteamApps005Slots[] = {
+    {"BIsSubscribed", 0, false},
+    {"BIsLowViolence", 0, false},
+    {"BIsCybercafe", 0, false},
+    {"BIsVACBanned", 0, false},
+    {"GetCurrentGameLanguage", 0, false},
+    {"GetAvailableGameLanguages", 0, false},
+    {"BIsSubscribedApp", 1, false},
+    {"BIsDlcInstalled", 1, false},
+    {"GetEarliestPurchaseUnixTime", 1, false},
+    {"BIsSubscribedFromFreeWeekend", 0, false},
+    {"GetDLCCount", 0, false},
+    {"BGetDLCDataByIndex", 5, false},
+    {"InstallDLC", 1, false},
+    {"UninstallDLC", 1, false},
+    {"RequestAppProofOfPurchaseKey", 1, false},
+    {"GetCurrentBetaName", 2, false},
+    {"MarkContentCorrupt", 1, false},
+    {"GetInstalledDepots", 2, false},
+    {"GetAppInstallDir", 3, false},
+    {"BIsAppInstalled", 1, false},
+};
+inline constexpr InterfaceSpec kSteamApps005{"ISteamApps", "STEAMAPPS_INTERFACE_VERSION005",
+                                             kSteamApps005Slots};
+
+// STEAMREMOTESTORAGE_INTERFACE_VERSION010: from ISteamRemoteStorage010.h. It has no FileWriteAsync,
+// FileReadAsync or FileReadAsyncComplete, and a UGCRead without the action argument, a
+// GetPublishedFileDetails without the age limit and an EnumerateUserSharedWorkshopFiles that
+// still takes the app id, so those three differ in words from 014's.
+inline constexpr SlotSpec kSteamRemoteStorage010Slots[] = {
+    {"FileWrite", 3, false},
+    {"FileRead", 3, false},
+    {"FileForget", 1, false},
+    {"FileDelete", 1, false},
+    {"FileShare", 1, false},
+    {"SetSyncPlatforms", 2, false},
+    {"FileWriteStreamOpen", 1, false},
+    {"FileWriteStreamWriteChunk", 4, false},
+    {"FileWriteStreamClose", 2, false},
+    {"FileWriteStreamCancel", 2, false},
+    {"FileExists", 1, false},
+    {"FilePersisted", 1, false},
+    {"GetFileSize", 1, false},
+    {"GetFileTimestamp", 1, false},
+    {"GetSyncPlatforms", 1, false},
+    {"GetFileCount", 0, false},
+    {"GetFileNameAndSize", 2, false},
+    {"GetQuota", 2, false},
+    {"IsCloudEnabledForAccount", 0, false},
+    {"IsCloudEnabledForApp", 0, false},
+    {"SetCloudEnabledForApp", 1, false},
+    {"UGCDownload", 3, false},
+    {"GetUGCDownloadProgress", 4, false},
+    {"GetUGCDetails", 6, false},
+    {"UGCRead", 5, false},
+    {"GetCachedUGCCount", 0, false},
+    {"GetCachedUGCHandle", 1, false},
+    {"PublishWorkshopFile", 8, false},
+    {"CreatePublishedFileUpdateRequest", 2, false},
+    {"UpdatePublishedFileFile", 3, false},
+    {"UpdatePublishedFilePreviewFile", 3, false},
+    {"UpdatePublishedFileTitle", 3, false},
+    {"UpdatePublishedFileDescription", 3, false},
+    {"UpdatePublishedFileVisibility", 3, false},
+    {"UpdatePublishedFileTags", 3, false},
+    {"CommitPublishedFileUpdate", 2, false},
+    {"GetPublishedFileDetails", 2, false},
+    {"DeletePublishedFile", 2, false},
+    {"EnumerateUserPublishedFiles", 1, false},
+    {"SubscribePublishedFile", 2, false},
+    {"EnumerateUserSubscribedFiles", 1, false},
+    {"UnsubscribePublishedFile", 2, false},
+    {"UpdatePublishedFileSetChangeDescription", 3, false},
+    {"GetPublishedItemVoteDetails", 2, false},
+    {"UpdateUserPublishedItemVote", 3, false},
+    {"GetUserPublishedItemVoteDetails", 2, false},
+    {"EnumerateUserSharedWorkshopFiles", 6, false},
+    {"PublishVideo", 9, false},
+    {"SetUserPublishedFileAction", 3, false},
+    {"EnumeratePublishedFilesByUserAction", 2, false},
+    {"EnumeratePublishedWorkshopFiles", 6, false},
+    {"UGCDownloadToLocation", 4, false},
+};
+inline constexpr InterfaceSpec kSteamRemoteStorage010{
+    "ISteamRemoteStorage", "STEAMREMOTESTORAGE_INTERFACE_VERSION010", kSteamRemoteStorage010Slots};
+
+// SteamGameServer011: from ISteamGameServer011.h; LogOn still takes an account name and password.
+inline constexpr SlotSpec kSteamGameServer011Slots[] = {
+    {"InitGameServer", 6, false},
+    {"SetProduct", 1, false},
+    {"SetGameDescription", 1, false},
+    {"SetModDir", 1, false},
+    {"SetDedicatedServer", 1, false},
+    {"LogOn", 2, false},
+    {"LogOnAnonymous", 0, false},
+    {"LogOff", 0, false},
+    {"BLoggedOn", 0, false},
+    {"BSecure", 0, false},
+    {"GetSteamID", 1, true},
+    {"WasRestartRequested", 0, false},
+    {"SetMaxPlayerCount", 1, false},
+    {"SetBotPlayerCount", 1, false},
+    {"SetServerName", 1, false},
+    {"SetMapName", 1, false},
+    {"SetPasswordProtected", 1, false},
+    {"SetSpectatorPort", 1, false},
+    {"SetSpectatorServerName", 1, false},
+    {"ClearAllKeyValues", 0, false},
+    {"SetKeyValue", 2, false},
+    {"SetGameTags", 1, false},
+    {"SetGameData", 1, false},
+    {"SetRegion", 1, false},
+    {"SendUserConnectAndAuthenticate", 4, false},
+    {"CreateUnauthenticatedUserConnection", 1, true},
+    {"SendUserDisconnect", 2, false},
+    {"BUpdateUserData", 4, false},
+    {"GetAuthSessionTicket", 3, false},
+    {"BeginAuthSession", 4, false},
+    {"EndAuthSession", 2, false},
+    {"CancelAuthTicket", 1, false},
+    {"UserHasLicenseForApp", 3, false},
+    {"RequestUserGroupStatus", 4, false},
+    {"GetGameplayStats", 0, false},
+    {"GetServerReputation", 0, false},
+    {"GetPublicIP", 0, false},
+    {"HandleIncomingPacket", 4, false},
+    {"GetNextOutgoingPacket", 4, false},
+    {"EnableHeartbeats", 1, false},
+    {"SetHeartbeatInterval", 1, false},
+    {"ForceHeartbeat", 0, false},
+    {"AssociateWithClan", 2, false},
+    {"ComputeNewPlayerCompatibility", 2, false},
+};
+inline constexpr InterfaceSpec kSteamGameServer011{"ISteamGameServer", "SteamGameServer011",
+                                                   kSteamGameServer011Slots};
+
+// SteamContentServer002: from ISteamContentServer002.h.
+inline constexpr SlotSpec kSteamContentServer002Slots[] = {
+    {"LogOn", 1, false},        {"LogOff", 0, false},
+    {"BLoggedOn", 0, false},    {"SendClientContentAuthRequest", 6, false},
+    {"BCheckTicket", 5, false},
+};
+inline constexpr InterfaceSpec kSteamContentServer002{
+    "ISteamContentServer", "SteamContentServer002", kSteamContentServer002Slots};
+
+inline constexpr const InterfaceSpec* kLegacy[] = {
+    &kSteamUtils009,         &kSteamRemoteStorage014, &kSteamUGC010,          &kSteamClient012,
+    &kSteamUser016,          &kSteamFriends013,       &kSteamUtils005,        &kSteamApps005,
+    &kSteamRemoteStorage010, &kSteamGameServer011,    &kSteamContentServer002};
 
 } // namespace fumarole::steamclient::specs
