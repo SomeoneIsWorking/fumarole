@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <charconv>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 
 namespace fumarole::content {
 
@@ -18,6 +21,14 @@ template <class Number> Number number_of(std::string_view text) {
     Number value = 0;
     std::from_chars(text.data(), text.data() + text.size(), value);
     return value;
+}
+
+// The OS an oslist names when it names exactly one.
+std::optional<std::string> one_os(std::string_view oslist) {
+    if (oslist.empty() || oslist.find(',') != std::string_view::npos) {
+        return std::nullopt;
+    }
+    return std::string(oslist);
 }
 
 // Each root's libraries, the root itself first; a library two roots list is kept once.
@@ -92,21 +103,20 @@ InstallRecord record_of(const SteamInstall& install, const kv::Node& app_info) {
     record.build_id = install.build_id;
     record.complete = true;
     record.depots = install.depots;
-    record.platform.os = host_os();
     for (const InstalledDepot& depot : install.depots) {
         const kv::Node* entry = app_info.path("depots/" + std::to_string(depot.depot_id));
         if (entry == nullptr) {
             continue;
         }
-        std::string_view oslist = entry->text("config/oslist");
-        if (!oslist.empty() && oslist.find(',') == std::string_view::npos) {
-            record.platform.os = std::string(oslist);
+        if (std::optional<std::string> os = one_os(entry->text("config/oslist"))) {
+            record.platform.os = std::move(*os);
             if (std::string_view arch = entry->text("config/osarch"); !arch.empty()) {
                 record.platform.arch = std::string(arch);
             }
-            break;
+            return record;
         }
     }
+    record.platform.os = one_os(app_info.text("common/oslist")).value_or(host_os());
     return record;
 }
 

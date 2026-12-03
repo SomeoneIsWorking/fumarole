@@ -29,7 +29,8 @@ find_steam_install(std::uint32_t app_id, const std::vector<std::filesystem::path
 
 // The record a launch takes for `install`. Steam's manifest does not name the build's OS, so it
 // comes from `app_info` (an "appinfo" node): the oslist of an installed depot that has one, as a
-// Windows build Steam installed for Proton has; the host's when none does.
+// Windows build Steam installed for Proton has; else the app's own oslist when it names one OS;
+// else the host's.
 InstallRecord record_of(const SteamInstall& install, const kv::Node& app_info);
 
 } // namespace fumarole::content
