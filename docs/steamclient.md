@@ -163,7 +163,7 @@ from the store; Bloons TD 6 (960090) the IP-bound ticket and the inventory and u
 answers. None of the three logs a `not served:` line. Snakebird (357300, x86) is the
 `SteamClient017` check. Dust: An Elysian Tail (236090, x86, 2012 SDK) is the `SteamClient012`
 check: the log lists its 13 interfaces, `signed in`, the auth ticket and its stats, and no
-`unknown interface version`; its frame needs the XNA redistributable (`docs/issues/dust-needs-xna-redist.md`).
+`unknown interface version`; its frame needs Microsoft's .NET and XNA (`docs/issues/dust-needs-xna-redist.md`).
 
 `wine_run` asks `fumarole launch <appid> --json` for the command (`docs/launch.md`), runs it inside
 `gamescope --backend headless` (child `WAYLAND_DISPLAY` empty), saves a frame from Gamescope's
