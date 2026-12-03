@@ -23,7 +23,7 @@ A game's `steam_api(64).dll` (read in Snakebird's, SDK 1.32 era, with Ghidra):
 - Shutdown: `ReleaseUser`, `BReleaseSteamPipe`, `BShutdownIfAllPipesClosed`, `FreeLibrary`.
 
 `fumarole-launch.exe <game.exe> [args]` is the "Steam process": it writes `SteamClientDll`,
-`SteamClientDll64` (the DLLs beside it) and its own `pid` into that key, starts the game in its own
+`SteamClientDll64` (the DLLs beside it, staged as `fumarole-steamclient(64).dll`) and its own `pid` into that key, starts the game in its own
 working directory, waits, then sets `pid` to 0. `fumarole launch` (`docs/launch.md`) stages it and
 runs it under Wine.
 

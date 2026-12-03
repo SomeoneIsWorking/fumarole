@@ -4,6 +4,8 @@
 // (SteamClientDll, SteamClientDll64) only while the process with the key's `pid` is running. This
 // launcher is that process: it points the key at the steamclient DLLs beside it, starts the game
 // and waits for it.
+#include "launch/staged_names.h"
+
 #include <windows.h>
 
 #include <shellapi.h>
@@ -78,9 +80,10 @@ int run() {
         return 1;
     }
     std::wstring here = own_directory();
-    bool registered = set_string(key, L"SteamClientDll", here + L"\\steamclient.dll") &&
-                      set_string(key, L"SteamClientDll64", here + L"\\steamclient64.dll") &&
-                      set_pid(key, GetCurrentProcessId());
+    bool registered =
+        set_string(key, L"SteamClientDll", here + L"\\" + launch::kSteamClientNameW) &&
+        set_string(key, L"SteamClientDll64", here + L"\\" + launch::kSteamClient64NameW) &&
+        set_pid(key, GetCurrentProcessId());
     if (!registered) {
         report(L"cannot write the ActiveProcess key");
         RegCloseKey(key);

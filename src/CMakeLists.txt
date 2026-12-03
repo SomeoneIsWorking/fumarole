@@ -91,6 +91,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
         add_executable(fumarole_launch WIN32 launcher/main.cpp)
         set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME fumarole-launch)
         target_link_libraries(fumarole_launch PRIVATE advapi32 shell32)
+        target_include_directories(fumarole_launch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
         target_compile_options(fumarole_launch PRIVATE /W4)
     endif()
 

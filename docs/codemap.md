@@ -64,6 +64,7 @@
 | `src/launch/wine_launch.*` | `launch` under Wine: staged Windows binaries, environment, command; run and wait, or JSON plan. |
 | `src/launch/native_launch.*` | `launch` for a macOS install: the `steam-host` command (Steam's `ipctool` service answered, the game as a child), `.app` bundle executable. |
 | `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
+| `src/launch/staged_names.h` | File names of the Windows binaries staged in the prefix, shared by the host and `fumarole-launch.exe`. |
 | `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), and folding in the old per-app prefixes. |
 | `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits. |
 | `src/cli/app_cloud.*` | One app's cloud for the CLI: paths composed from config, prefix and install; launch/exit signals and sync. |

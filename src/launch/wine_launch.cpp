@@ -2,6 +2,7 @@
 
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"
+#include "launch/staged_names.h"
 #include "launch/stop_catcher.h"
 #include "launch/wine_prefix.h"
 
@@ -25,13 +26,12 @@ namespace fumarole::launch {
 
 namespace {
 
-constexpr const char* kLauncher = "fumarole-launch.exe";
 // Each staged name and the built file it is a copy of: the 32-bit steamclient also serves the
 // Steam2 games that load steam.dll (its Steam2 exports, src/steamclient/exports.cpp).
 constexpr std::pair<const char*, const char*> kBinaries[] = {
-    {kLauncher, kLauncher},
-    {"steamclient.dll", "steamclient.dll"},
-    {"steamclient64.dll", "steamclient64.dll"},
+    {kLauncherName, kLauncherName},
+    {kSteamClientName, "steamclient.dll"},
+    {kSteamClient64Name, "steamclient64.dll"},
     {"steam.dll", "steamclient.dll"}};
 // Where the binaries sit inside the prefix, as Windows sees it.
 constexpr const char* kStagedDir = "C:\\fumarole";
@@ -221,7 +221,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         request.log.value_or(data_dir_ / "logs" / (std::to_string(record.app_id) + ".log")));
     std::filesystem::create_directories(command.log.parent_path());
 
-    command.arguments = {std::string(kStagedDir) + "\\" + kLauncher,
+    command.arguments = {std::string(kStagedDir) + "\\" + kLauncherName,
                          wine_drive_path(command.executable)};
     for (std::string& argument : split_command_line(option.arguments)) {
         command.arguments.push_back(std::move(argument));
