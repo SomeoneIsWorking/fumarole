@@ -1,11 +1,9 @@
 # wine-mono cannot be removed from a prefix that older Proton builds set up
 
-Status: fix landed 2026-12-04, Mac retest pending. On the Fedora copy: `remove_wine_mono`
-removes the registration of a product whose cached package is gone (`launcher/msi_registration.*`,
-as msizap does) and then uninstalls the rest, which takes the shared `NDP\v4` keys; before scripts
-run, `own_system_files` replaces the prefix's 1261 links with copies, so the placeholder deletes.
-That copy then stops in the .NET 4.0 extractor (`Failed to get logical drives`, 0x800700cb),
-which happens on the untouched copy as well; the Mac's prefix is the next check.
+Status: fixed 2026-12-04 (2f7de1c, 82e5edc). On the Mac at 82e5edc the .NET 4.0 script ran,
+Microsoft .NET and XNA installed, and Dust got past Steam and .NET; it then stops in the Mac
+runner's Direct3D 9 path (wined3d over legacy OpenGL, `GL_INVALID_ENUM` on a swapchain resize),
+which Painted Wall owns.
 
 Reported 2026-12-04 by the Mac's coordinator (Mac, Painted Wall's GE-Proton11-12-macos-x86_64,
 shared prefix made by Painted Wall's earlier launches), Dust (236090) at d1e2e7a:
