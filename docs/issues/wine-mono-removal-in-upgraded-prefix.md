@@ -32,3 +32,11 @@ Found while fixing it: deleting the linked placeholder with POSIX semantics and 
 attribute ignored (`FileDispositionInfoEx`) made Wine remove the link's target, GE-Proton11-5's
 own `mscoree.dll` (both architectures); they were restored from the checksummed GE-Proton11-5
 release and the build's 5721 files compared equal. A link is only ever replaced from the host.
+
+Reported 2026-12-04 by the Mac's coordinator at 2f7de1c, same prefix after the d1e2e7a run:
+`fumarole-launch` printed no install-script lines, started `DustAET.exe` at once, and Wine exited
+255 with `err:mscoree:CLRRuntimeInfo_GetRuntimeHost Wine Mono is not installed`. The prefix has
+no links. The d1e2e7a run had removed the current wine-mono `{C6477445-…}` before failing on the
+orphan, so the prefix holds no wine-mono and no Microsoft .NET, while Proton's
+`CommonRedist\.NET\4.0` (and 3.5, 4.5.2, 4.6.2, 4.7.2, 4.8) keys say .NET was run. Every .NET game
+in that prefix is left without a runtime.
