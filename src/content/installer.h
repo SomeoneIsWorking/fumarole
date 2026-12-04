@@ -24,6 +24,7 @@ struct InstallProgress {
 
 struct InstallRequest {
     std::uint32_t app_id = 0;
+    // An empty OS is the recorded install's, else the host's.
     Platform platform;
     // Install directory; defaults to the recorded one, else <apps root>/<installdir>.
     std::optional<std::filesystem::path> path;
@@ -44,7 +45,7 @@ class Installer {
     Installer(account::Session& session, const InstallStore& store,
               std::filesystem::path apps_root);
 
-    InstallReport install(const InstallRequest& request);
+    InstallReport install(const InstallRequest& requested);
 
   private:
     // Downloads `depots` into `dir`, reporting progress for `progress_app_id`.

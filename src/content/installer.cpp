@@ -50,7 +50,12 @@ Installer::Installer(account::Session& session, const InstallStore& store,
     : session_(session), store_(store), apps_root_(std::move(apps_root)) {
 }
 
-InstallReport Installer::install(const InstallRequest& request) {
+InstallReport Installer::install(const InstallRequest& requested) {
+    const std::optional<InstallRecord> previous = store_.load(requested.app_id);
+    InstallRequest request = requested;
+    if (request.platform.os.empty()) {
+        request.platform.os = previous ? previous->platform.os : host_os();
+    }
     account::Licences licences(session_);
     if (!licences.owns(request.app_id)) {
         throw std::runtime_error("app " + std::to_string(request.app_id) +
@@ -67,7 +72,6 @@ InstallReport Installer::install(const InstallRequest& request) {
     }
 
     InstallRecord record;
-    std::optional<InstallRecord> previous = store_.load(request.app_id);
     record.app_id = request.app_id;
     record.name = info.text("common/name");
     record.platform = request.platform;

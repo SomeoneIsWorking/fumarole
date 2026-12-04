@@ -593,7 +593,6 @@ std::optional<InstallArguments> parse_install(int argc, char** argv) {
         return std::nullopt;
     }
     arguments.request.app_id = *app_id;
-    arguments.request.platform.os = content::host_os();
     for (int i = 3; i < argc; ++i) {
         std::string_view flag(argv[i]);
         if (flag == "--json") {
