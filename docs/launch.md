@@ -36,16 +36,40 @@ installs are refused.
      registry keys, and then they are removed. Stopping a game ends the prefix's whole Wine
      session, so one game runs at a time. Wine populates the prefix on its first start
      (`WINEDLLOVERRIDES=mshtml=` keeps the Gecko prompt away; Mono stays on, since a .NET game
-     cannot load without `mscoree` and the runner ships wine-mono).
+     cannot load without `mscoree` and the runner ships wine-mono, until a game's .NET 4.0
+     redistributable replaces it).
    - Staging: `steamclient.dll` and `steamclient64.dll` as `fumarole-steamclient.dll` and
      `fumarole-steamclient64.dll` (a Proton runner's loader answers the name `steamclient.dll`
-     with its own lsteamclient; `launch/staged_names.h`), `fumarole-launch.exe` and `steam.dll`
+     with its own lsteamclient; `launch/launcher_contract.h`), `fumarole-launch.exe` and `steam.dll`
      (a copy of the 32-bit steamclient, for Steam2 games: `docs/steamclient.md`) from `windows/`
      beside the `fumarole` executable (`Config::windows_binaries_dir`; the Windows build trees copy
      them there) into the prefix's `C:\fumarole`, replaced by rename only when their bytes differ.
+   - Redistributables: the `installscript.vdf` of each shared depot the app lists
+     (`content/redistributables.*`, `docs/content.md` step 8) go to the launcher in
+     `FUMAROLE_INSTALL_SCRIPTS`, Windows paths alternating script and its `%INSTALLDIR%`, joined
+     by `|` (`launch/launcher_contract.h`). A listed depot that is not installed is a warning naming
+     `fumarole install <appid>`.
    - Command: `wine C:\fumarole\fumarole-launch.exe <Z: path of the executable> <arguments>` (each
      part of an app info path matched ignoring ASCII case when the exact name is missing), the
      option's `arguments` split by Windows command-line rules, then the extra arguments.
+   - Before the game, `fumarole-launch` runs those scripts as Steam does
+     (`launcher/install_scripts.*`): each `Run Process` entry whose `Requirement_OS` fits
+     (`is64BitWindows`, and `OSType`, the one Windows it is for, such as `Windows XP`) and whose
+     `HasRunKey` registry key is missing runs its `process N`/`command N` in order (`.cmd`/`.bat`
+     through `cmd.exe /c`); exit codes 0, 3010 and 1641 succeed, and the keys are created once the
+     whole script succeeded. A failure stops the launch.
+   - .NET Framework entries (key under `CommonRedist\.NET\<version>`) under Wine
+     (`launcher/dotnet_on_wine.*`) follow winetricks' recipe. A Proton runner's `wine.inf` writes
+     the `.NET` and `XNA` keys so Steam skips what wine-mono stands in for. While wine-mono is
+     installed a .NET 4.0 or older entry runs anyway: it first removes wine-mono's MSI products with
+     those keys, deletes Wine's placeholder `mscoree.dll` from both system directories and sets
+     `mscoree` native, and its installer runs with Windows XP reported, since it lays down
+     `mscoree.dll` only on systems before Windows 7. Microsoft's .NET then replaces wine-mono for
+     every game in the prefix, the user's choice for the shared prefix
+     (`docs/plans/shared-redistributables.md`). A later .NET runs only once wine-mono is gone, with
+     Windows 7 reported, as it takes Windows 10 to ship it already. The .NET shim's dialogs are off
+     for every script (`COMPlus_NoGuiFromShim`): DXSETUP's Managed DirectX asks for .NET 1.1, and
+     the shim's offer to install it would wait unseen.
    - Working directory: the option's `workingdir` under the install, else the executable's
      directory. `fumarole-launch` starts the game in its own working directory, which Wine maps
      from the host's.

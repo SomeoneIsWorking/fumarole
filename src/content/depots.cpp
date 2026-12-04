@@ -69,4 +69,21 @@ std::vector<DepotChoice> select_depots(const kv::Node& app_info, const Platform&
     return out;
 }
 
+std::vector<SharedDepot> shared_depots(const kv::Node& app_info, const Platform& platform) {
+    std::vector<SharedDepot> out;
+    const kv::Node* depots = app_info.find("depots");
+    if (depots == nullptr) {
+        return out;
+    }
+    for (const kv::Node& depot : depots->children) {
+        SharedDepot shared;
+        if (depot.text("sharedinstall").empty() || !parse_number(depot.key, shared.depot_id) ||
+            !parse_number(depot.text("depotfromapp"), shared.app_id) || !targets(depot, platform)) {
+            continue;
+        }
+        out.push_back(shared);
+    }
+    return out;
+}
+
 } // namespace fumarole::content

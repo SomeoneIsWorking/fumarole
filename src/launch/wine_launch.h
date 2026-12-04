@@ -2,6 +2,7 @@
 
 #include "config/config.h"
 #include "content/install_store.h"
+#include "content/redistributables.h"
 #include "launch/launch_option.h"
 
 #include <cstdint>
@@ -42,8 +43,10 @@ class WineLauncher {
   public:
     explicit WineLauncher(const Config& config);
 
+    // `redistributables`' install scripts run inside Wine before the game (fumarole-launch).
     WineCommand prepare(const content::InstallRecord& record, const LaunchOption& option,
-                        const WineLaunchRequest& request) const;
+                        const WineLaunchRequest& request,
+                        const content::Redistributables& redistributables) const;
 
     // Runs the command and waits for Wine to exit; returns its exit status (128 + signal if
     // killed). A SIGTERM, SIGINT or SIGHUP meanwhile is passed to Wine and ends the prefix's

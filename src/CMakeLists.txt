@@ -88,9 +88,15 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         # One launcher serves both bitnesses; it runs as the "Steam process" a game's steam_api
         # looks for.
-        add_executable(fumarole_launch WIN32 launcher/main.cpp)
+        add_executable(fumarole_launch WIN32
+            launcher/main.cpp
+            launcher/report.cpp
+            launcher/windows_host.cpp
+            launcher/install_scripts.cpp
+            launcher/dotnet_on_wine.cpp
+            kv/key_values.cpp)
         set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME fumarole-launch)
-        target_link_libraries(fumarole_launch PRIVATE advapi32 shell32)
+        target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 msi)
         target_include_directories(fumarole_launch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
         target_compile_options(fumarole_launch PRIVATE /W4)
     endif()
@@ -132,6 +138,7 @@ add_library(fumarole_core STATIC
     content/install_removal.cpp
     content/install_store.cpp
     content/installer.cpp
+    content/redistributables.cpp
     content/steam_installs.cpp
     content/verifier.cpp
     launch/launch_option.cpp

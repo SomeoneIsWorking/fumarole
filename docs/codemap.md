@@ -46,7 +46,7 @@
 | `src/fs/read_file.*` | A whole file's bytes. |
 | `src/content/install_removal.*` | Removing an install's build files (`remove_build`) and `uninstall`. |
 | `src/content/steam_installs.*` | A game the desktop Steam client installed, read from its libraries, as the record `launch` takes. |
-| `src/content/installer.*` | `install`: licences, app info, depots, keys, manifests, downloads, record. |
+| `src/content/installer.*` | `install`: licences, app info, depots, keys, manifests, downloads, record; the app's shared depots into their own app's folder. |
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
 | `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine. See `docs/steamclient.md`. |
 | `src/steamclient/exports.cpp` | DLL boundary: `CreateInterface`, `Steam_BGetCallback`, `Steam_FreeLastCallback`, `Steam_GetAPICallResult`; Steam2's `SteamStartup`, `SteamSetUser`, `SteamIsAppSubscribed`, `SteamBlockingCall`, `SteamCleanup` for the copy staged as `steam.dll`. |
@@ -64,9 +64,14 @@
 | `src/launch/wine_launch.*` | `launch` under Wine: staged Windows binaries, environment, command; run and wait, or JSON plan. |
 | `src/launch/native_launch.*` | `launch` for a macOS install: the `steam-host` command (Steam's `ipctool` service answered, the game as a child), `.app` bundle executable. |
 | `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
-| `src/launch/staged_names.h` | File names of the Windows binaries staged in the prefix, shared by the host and `fumarole-launch.exe`. |
+| `src/content/redistributables.*` | The `installscript.vdf` files of an app's installed shared depots, and the depots it lists that are not installed. See `docs/content.md`. |
+| `src/launch/launcher_contract.h` | What the host and `fumarole-launch.exe` agree on: staged binary names, the install scripts variable. |
 | `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), and folding in the old per-app prefixes. |
-| `src/launcher/main.cpp` | `fumarole-launch.exe`: writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits. |
+| `src/launcher/main.cpp` | `fumarole-launch.exe`: runs the install scripts, writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits. |
+| `src/launcher/install_scripts.*` | Steam's `installscript.vdf` `Run Process` entries, run once per `hasrunkey`. See `docs/launch.md`. |
+| `src/launcher/dotnet_on_wine.*` | A Wine prefix readied for Microsoft's .NET Framework installer: wine-mono removed, native `mscoree`, Windows XP while it runs. |
+| `src/launcher/windows_host.*` | Whether the launcher runs under Wine and on 64-bit Windows. |
+| `src/launcher/report.*` | The launcher's messages on stderr, with `GetLastError` where it applies. |
 | `src/cli/app_cloud.*` | One app's cloud for the CLI: paths composed from config, prefix and install; launch/exit signals and sync. |
 | `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `stats`, `cloud`, `install`, `verify`, `uninstall`, `launch`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |

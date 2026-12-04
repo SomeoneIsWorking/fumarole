@@ -2,7 +2,7 @@
 
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"
-#include "launch/staged_names.h"
+#include "launch/launcher_contract.h"
 #include "launch/stop_catcher.h"
 #include "launch/wine_prefix.h"
 
@@ -201,7 +201,8 @@ void WineLauncher::stage_binaries(const std::filesystem::path& prefix) const {
 }
 
 WineCommand WineLauncher::prepare(const content::InstallRecord& record, const LaunchOption& option,
-                                  const WineLaunchRequest& request) const {
+                                  const WineLaunchRequest& request,
+                                  const content::Redistributables& redistributables) const {
     WineCommand command;
     command.app_id = record.app_id;
     command.wine = find_wine(request.wine);
@@ -240,6 +241,14 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         {"SteamAppId", std::to_string(record.app_id)},
         {"LUCENT_LOG_FILE", wine_drive_path(command.log)},
     };
+    if (!redistributables.scripts.empty()) {
+        std::string scripts;
+        for (const content::InstallScript& entry : redistributables.scripts) {
+            scripts += (scripts.empty() ? "" : "|") + wine_drive_path(entry.script) + "|" +
+                       wine_drive_path(entry.install_dir);
+        }
+        command.environment.emplace_back(kInstallScriptsVariable, scripts);
+    }
     // A Proton build keeps vkd3d, which its wined3d imports, outside Wine's own DLL directory,
     // and the prefix update installs only the DLLs on Wine's search path.
     const std::filesystem::path vkd3d = command.wine.parent_path().parent_path() / "lib" / "vkd3d";

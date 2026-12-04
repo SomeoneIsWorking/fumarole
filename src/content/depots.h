@@ -25,4 +25,14 @@ struct DepotChoice {
 std::vector<DepotChoice> select_depots(const kv::Node& app_info, const Platform& platform,
                                        const account::Licences& licences);
 
+// A redistributable the app shares with other games (`sharedinstall`): Steam installs it once, from
+// the app named by `depotfromapp` (Steamworks Common Redistributables, 228980).
+struct SharedDepot {
+    std::uint32_t depot_id = 0;
+    std::uint32_t app_id = 0;
+};
+
+// The shared-install depots of `app_info` for `platform`, in app info order.
+std::vector<SharedDepot> shared_depots(const kv::Node& app_info, const Platform& platform);
+
 } // namespace fumarole::content

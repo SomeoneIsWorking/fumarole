@@ -12,6 +12,7 @@
 #include "config/config.h"
 #include "content/install_removal.h"
 #include "content/installer.h"
+#include "content/redistributables.h"
 #include "content/steam_installs.h"
 #include "content/verifier.h"
 #include "launch/launch_option.h"
@@ -446,6 +447,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     }
     std::optional<launch::LaunchOption> option;
     std::vector<cloud::PendingOperation> pending;
+    content::Redistributables redistributables;
     {
         account::TokenStore tokens(config.config_dir());
         cm::Client client;
@@ -459,6 +461,13 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         }
         refuse_foreign_build(*record);
         option = launch::choose_launch_option(info, record->platform, licences);
+        redistributables = content::redistributables_of(info, record->platform, store);
+        for (std::uint32_t depot : redistributables.missing) {
+            lucent::warn("launch",
+                         "app {}: redistributable depot {} is not installed; run `fumarole install "
+                         "{}` to fetch it",
+                         arguments.app_id, depot, arguments.app_id);
+        }
         AppCloud cloud(config, session, arguments.app_id, info);
         pending = cloud.signal_launch_intent();
         // Steam offers to play anyway when the launch sync fails: a refused upload must not stop
@@ -513,8 +522,8 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     }
 #endif
     if (!native) {
-        launch::WineCommand command =
-            launch::WineLauncher(config).prepare(*record, *option, arguments.request);
+        launch::WineCommand command = launch::WineLauncher(config).prepare(
+            *record, *option, arguments.request, redistributables);
         if (arguments.json) {
             print_launch_json({command.app_id, record->platform.os, command.executable,
                                command.working_dir, command.prefix, command.log, command.wine,

@@ -1,6 +1,9 @@
 # Dust stops in SteamWrapped's XNA patch under wine-mono
 
-Status: open; needs a decision (see Options).
+Status: fixed 2026-12-04 by option 1, the user's choice
+([shared-redistributables](../plans/shared-redistributables.md)): fumarole installs Dust's shared
+depots and runs their scripts, so Microsoft's .NET 4.0 and XNA replace wine-mono in the prefix and
+Dust reaches its title screen.
 
 Found 2026-12-04 on Fedora with `wine_run 236090`, after `SteamAPI_Init` passed
 ([steamclient-old-interfaces](steamclient-old-interfaces.md)); the Mac (GE-Proton11-12) stops the
@@ -27,8 +30,7 @@ not change it: the MSI puts Microsoft's assemblies in the Windows GAC, wine-mono
 own, and Microsoft's XNA is mixed-mode, which Mono cannot run.
 
 Dust's app info names three shared-install depots of 228980: 228990 (DirectX Jun2010), 229002
-(.NET 4.0, `Microsoft .NET Framework 4.0.cmd`) and 229012 (XNA 4.0). fumarole skips them
-(`docs/content.md`).
+(.NET 4.0, `Microsoft .NET Framework 4.0.cmd`) and 229012 (XNA 4.0). fumarole skipped them.
 
 ## Options
 

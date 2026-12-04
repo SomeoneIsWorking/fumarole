@@ -4,6 +4,7 @@
 #include "content/depot_download.h"
 #include "content/depots.h"
 #include "content/install_store.h"
+#include "kv/key_values.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -46,6 +47,14 @@ class Installer {
     InstallReport install(const InstallRequest& request);
 
   private:
+    // Downloads `depots` into `dir`, reporting progress for `progress_app_id`.
+    DownloadStats fetch(const std::vector<DepotChoice>& depots, const std::filesystem::path& dir,
+                        const InstallRequest& request, std::uint32_t progress_app_id) const;
+    // The app's shared-install depots into their source app's install (`Steamworks Shared`), whose
+    // record keeps every shared depot any game asked for.
+    void install_shared(const kv::Node& app_info, const InstallRequest& request,
+                        const account::Licences& licences) const;
+
     account::Session& session_;
     const InstallStore& store_;
     std::filesystem::path apps_root_;

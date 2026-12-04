@@ -4,7 +4,9 @@
 // (SteamClientDll, SteamClientDll64) only while the process with the key's `pid` is running. This
 // launcher is that process: it points the key at the steamclient DLLs beside it, starts the game
 // and waits for it.
-#include "launch/staged_names.h"
+#include "launch/launcher_contract.h"
+#include "launcher/install_scripts.h"
+#include "launcher/report.h"
 
 #include <windows.h>
 
@@ -18,10 +20,6 @@ namespace fumarole::launcher {
 namespace {
 
 constexpr const wchar_t* kActiveProcessKey = L"Software\\Valve\\Steam\\ActiveProcess";
-
-void report(const wchar_t* what) {
-    std::fwprintf(stderr, L"fumarole-launch: %ls (error %lu)\n", what, GetLastError());
-}
 
 std::wstring directory_of(const std::wstring& path) {
     std::size_t slash = path.find_last_of(L"\\/");
@@ -72,6 +70,18 @@ int run() {
     }
     std::wstring game = argv[1];
     LocalFree(static_cast<HLOCAL>(static_cast<void*>(argv)));
+
+    // The game's redistributables first, as Steam runs them before a game starts.
+    if (DWORD size = GetEnvironmentVariableW(launch::kInstallScriptsVariableW, nullptr, 0);
+        size > 0) {
+        std::wstring scripts(size, L'\0');
+        scripts.resize(
+            GetEnvironmentVariableW(launch::kInstallScriptsVariableW, scripts.data(), size));
+        if (!run_install_scripts(scripts)) {
+            note(L"a redistributable did not install; not starting the game");
+            return 1;
+        }
+    }
 
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kActiveProcessKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr,

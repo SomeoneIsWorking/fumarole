@@ -21,5 +21,5 @@ other than `steamclient.dll` reaches fumarole's DLL under any runner.
 ## Fix
 
 The DLLs are staged as `fumarole-steamclient.dll` and `fumarole-steamclient64.dll`
-(`src/launch/staged_names.h`, read by both `wine_launch.cpp` and the launcher). Snakebird under
+(`src/launch/launcher_contract.h`, read by both `wine_launch.cpp` and the launcher). Snakebird under
 GE-Proton11-16 then logs its `SteamClient017` interfaces from fumarole's steamclient.

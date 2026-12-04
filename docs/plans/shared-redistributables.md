@@ -1,6 +1,9 @@
 # Running a game's Steam redistributables in the shared prefix
 
-Status: planned.
+Status: built 2026-12-04 (`docs/content.md` step 8, `docs/launch.md`). Proven on Fedora with
+GE-Proton11-16: Dust reaches its title screen from a new prefix with no manual step (fumarole ran
+DirectX, .NET 4.0 and XNA from Steam's scripts); Celeste (504230), at its title under wine-mono
+before, reaches it again in that prefix after .NET 4.6.2 installs under Microsoft's 4.0.
 
 Decided by the user 2026-12-04 (relayed from the Mac's coordinator), for Dust: An Elysian Tail
 (236090, [dust-needs-xna-redist](../issues/dust-needs-xna-redist.md)). The option they picked:
@@ -50,5 +53,9 @@ screen ("Press Any Key to Begin") with fumarole's steamclient signed in:
    imports `d3d9`/`d3dx9_41`, so the runner's wined3d must load (32-bit vkd3d in `syswow64` for a
    Proton runner).
 
-Open: once, the `DXSETUP.exe /silent` that the XNA MSI runs hung with no CPU while .NET's
-`mscorsvw` was compiling; run alone it finished (exit 0).
+The `DXSETUP.exe /silent` that the XNA MSI runs waited forever in a .NET shim dialog
+(`mscoreei`, called from `dsetup32` for Managed DirectX, which asks for .NET 1.1); with the shim's
+dialogs off it finishes.
+
+Open: a game that lists only .NET 4.5 or later keeps wine-mono until a game with .NET 4.0 has
+replaced it, since those installers need Microsoft's 4.0 underneath.

@@ -94,14 +94,28 @@ InstallReport Installer::install(const InstallRequest& request) {
                  request.platform.os, request.platform.arch, record.path.string(),
                  previous && !previous->complete ? " (resuming)" : "");
 
-    ContentService service(session_.client());
-    ServerPool servers(service.servers(session_.cell_id()), request.app_id);
     InstallReport report;
     auto start = std::chrono::steady_clock::now();
+    report.totals = fetch(depots, record.path, request, request.app_id);
+    install_shared(info, request, licences);
+    report.seconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    record.complete = true;
+    store_.save(record);
+    report.record = std::move(record);
+    return report;
+}
+
+DownloadStats Installer::fetch(const std::vector<DepotChoice>& depots,
+                               const std::filesystem::path& dir, const InstallRequest& request,
+                               std::uint32_t progress_app_id) const {
+    ContentService service(session_.client());
+    ServerPool servers(service.servers(session_.cell_id()), progress_app_id);
     std::uint64_t app_total = 0;
     for (const DepotChoice& depot : depots) {
         app_total += depot.size;
     }
+    DownloadStats totals;
     std::uint64_t depots_done = 0;
     for (const DepotChoice& depot : depots) {
         DepotKey key = service.depot_key(depot.key_app_id, depot.depot_id);
@@ -112,27 +126,70 @@ InstallReport Installer::install(const InstallRequest& request) {
         DepotDownload::Progress depot_progress;
         if (request.progress) {
             depot_progress = [&](std::uint64_t done, std::uint64_t, double rate) {
-                request.progress({.app_id = request.app_id,
+                request.progress({.app_id = progress_app_id,
                                   .bytes_done = depots_done + done,
                                   .bytes_total = app_total,
                                   .bytes_per_second = rate});
             };
         }
-        DownloadStats stats = DepotDownload(manifest, key, record.path, servers)
-                                  .run(kDownloadWorkers, depot_progress);
+        DownloadStats stats =
+            DepotDownload(manifest, key, dir, servers).run(kDownloadWorkers, depot_progress);
         depots_done += manifest.original_size();
-        report.totals.files += stats.files;
-        report.totals.chunks_fetched += stats.chunks_fetched;
-        report.totals.chunks_present += stats.chunks_present;
-        report.totals.bytes_fetched += stats.bytes_fetched;
-        report.totals.bytes_written += stats.bytes_written;
+        totals.files += stats.files;
+        totals.chunks_fetched += stats.chunks_fetched;
+        totals.chunks_present += stats.chunks_present;
+        totals.bytes_fetched += stats.bytes_fetched;
+        totals.bytes_written += stats.bytes_written;
     }
-    report.seconds =
-        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    record.complete = true;
-    store_.save(record);
-    report.record = record;
-    return report;
+    return totals;
+}
+
+void Installer::install_shared(const kv::Node& app_info, const InstallRequest& request,
+                               const account::Licences& licences) const {
+    std::vector<SharedDepot> shared = shared_depots(app_info, request.platform);
+    account::ProductInfo product_info(session_.client());
+    for (size_t i = 0; i < shared.size(); ++i) {
+        const std::uint32_t source = shared[i].app_id;
+        if (std::ranges::any_of(shared.begin(), shared.begin() + static_cast<std::ptrdiff_t>(i),
+                                [&](const SharedDepot& seen) {
+                                    return seen.app_id == source;
+                                })) {
+            continue;
+        }
+        const kv::Node source_info = product_info.app(source);
+        std::vector<DepotChoice> wanted;
+        for (const DepotChoice& depot : select_depots(source_info, request.platform, licences)) {
+            if (std::ranges::any_of(shared, [&](const SharedDepot& entry) {
+                    return entry.app_id == source && entry.depot_id == depot.depot_id;
+                })) {
+                wanted.push_back(depot);
+            }
+        }
+        std::optional<InstallRecord> previous = store_.load(source);
+        InstallRecord record = previous.value_or(InstallRecord{});
+        record.app_id = source;
+        record.name = source_info.text("common/name");
+        record.platform = request.platform;
+        record.build_id = source_info.text("depots/branches/public/buildid");
+        if (!previous) {
+            std::string_view folder = source_info.text("config/installdir");
+            record.path = apps_root_ / std::string(folder.empty() ? record.name : folder);
+        }
+        for (const DepotChoice& depot : wanted) {
+            std::erase_if(record.depots, [&](const InstalledDepot& installed) {
+                return installed.depot_id == depot.depot_id;
+            });
+            record.depots.push_back({depot.depot_id, depot.manifest_id, depot.size});
+        }
+        record.complete = false;
+        std::filesystem::create_directories(record.path);
+        store_.save(record);
+        lucent::info("install", "app {}: {} shared depots of app {} into {}", request.app_id,
+                     wanted.size(), source, record.path.string());
+        fetch(wanted, record.path, request, source);
+        record.complete = true;
+        store_.save(record);
+    }
 }
 
 } // namespace fumarole::content

@@ -1,7 +1,7 @@
 # SteamClient015 and older are not served
 
-Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` (Guacamelee!) and
-`SteamClient009` (Lara Croft and the Guardian of Light) are open.
+Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` (Guacamelee!), `SteamClient009`
+(Lara Croft and the Guardian of Light) and `SteamUser017` (Escape Goat) are open.
 
 `steamclient.dll` served `SteamClient017` and newer. Games built on older SDKs stop at
 `SteamAPI_Init`: Guacamelee! Super Turbo Championship Edition (275390) asks for `SteamClient014`
@@ -15,6 +15,10 @@ report on the Mac: Dust "did not start".
 Other owned Windows games on older SDKs, by the `SteamClient` string in their `steam_api.dll`:
 Borderlands 2 and Gatling Gears (`SteamClient012`), Lara Croft and the Guardian of Light
 (`SteamClient009`).
+
+Escape Goat (251370, Windows build, Fedora 2026-12-04) gets `SteamClient012` and then logs
+`unknown interface version SteamUser017`. Celeste (504230) logs
+`unknown interface version STEAMHTMLSURFACE_INTERFACE_VERSION_003` and runs on without it.
 
 These `steam_api.dll`s predate the flat API, so their slot order has to come from decompiling the
 dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` exports.

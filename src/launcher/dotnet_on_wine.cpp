@@ -1,0 +1,183 @@
+#include "launcher/dotnet_on_wine.h"
+
+#include "launcher/report.h"
+#include "launcher/windows_host.h"
+
+#include <windows.h>
+
+#include <msi.h>
+
+#include <array>
+#include <cstring>
+#include <cwchar>
+#include <fstream>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace fumarole::launcher {
+
+namespace {
+
+constexpr const wchar_t* kWineKey = L"Software\\Wine";
+constexpr const wchar_t* kDllOverridesKey = L"Software\\Wine\\DllOverrides";
+constexpr const wchar_t* kWineMonoPrefix = L"Wine Mono";
+// Steam's run keys for what wine-mono stands in for, as a Proton runner's wine.inf writes them.
+constexpr std::array<const wchar_t*, 2> kStandInKeys = {
+    L"Software\\Valve\\Steam\\Apps\\CommonRedist\\.NET",
+    L"Software\\Valve\\Steam\\Apps\\CommonRedist\\XNA",
+};
+// Wine marks its builtin and placeholder PE files with this text at offset 0x40.
+constexpr std::streamoff kWineMarkerOffset = 0x40;
+constexpr std::string_view kWineMarker = "Wine ";
+
+std::wstring windows_dir() {
+    std::array<wchar_t, MAX_PATH> buffer{};
+    UINT length = GetWindowsDirectoryW(buffer.data(), static_cast<UINT>(buffer.size()));
+    return {buffer.data(), length};
+}
+
+std::optional<std::wstring> read_string(HKEY root, const wchar_t* key, const wchar_t* name) {
+    std::array<wchar_t, 256> buffer{};
+    DWORD size = sizeof buffer;
+    if (RegGetValueW(root, key, name, RRF_RT_REG_SZ, nullptr, buffer.data(), &size) !=
+        ERROR_SUCCESS) {
+        return std::nullopt;
+    }
+    return std::wstring(buffer.data());
+}
+
+bool write_string(HKEY root, const wchar_t* key, const wchar_t* name, const std::wstring& value) {
+    const DWORD bytes = static_cast<DWORD>(value.size() + 1) * static_cast<DWORD>(sizeof(wchar_t));
+    return RegSetKeyValueW(root, key, name, REG_SZ, value.c_str(), bytes) == ERROR_SUCCESS;
+}
+
+std::vector<std::wstring> wine_mono_products() {
+    std::vector<std::wstring> products;
+    for (DWORD index = 0;; ++index) {
+        std::array<wchar_t, 39> code{};
+        if (MsiEnumProductsW(index, code.data()) != ERROR_SUCCESS) {
+            break;
+        }
+        std::array<wchar_t, 256> name{};
+        auto length = static_cast<DWORD>(name.size());
+        if (MsiGetProductInfoW(code.data(), L"ProductName", name.data(), &length) ==
+                ERROR_SUCCESS &&
+            std::wstring_view(name.data()).starts_with(kWineMonoPrefix)) {
+            products.emplace_back(code.data());
+        }
+    }
+    return products;
+}
+
+// Without wine-mono those keys are false: the redistributables they name are not installed.
+bool forget_stand_ins() {
+    for (const wchar_t* key : kStandInKeys) {
+        const LSTATUS status = RegDeleteTreeW(HKEY_LOCAL_MACHINE, key);
+        if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND) {
+            SetLastError(static_cast<DWORD>(status));
+            report(std::wstring(L"cannot delete HKLM\\") + key);
+            return false;
+        }
+    }
+    return true;
+}
+
+bool remove_wine_mono() {
+    const std::vector<std::wstring> products = wine_mono_products();
+    MsiSetInternalUI(INSTALLUILEVEL_NONE, nullptr);
+    for (const std::wstring& product : products) {
+        note(L"removing wine-mono product " + product);
+        if (MsiConfigureProductExW(product.c_str(), INSTALLLEVEL_DEFAULT, INSTALLSTATE_ABSENT,
+                                   L"") != ERROR_SUCCESS) {
+            report(L"cannot remove wine-mono product " + product);
+            return false;
+        }
+    }
+    return products.empty() || forget_stand_ins();
+}
+
+bool is_wine_placeholder(const std::wstring& path) {
+    std::ifstream file(path, std::ios::binary);
+    std::array<char, 16> marker{};
+    file.seekg(kWineMarkerOffset);
+    file.read(marker.data(), static_cast<std::streamsize>(marker.size()));
+    return file && std::string_view(marker.data(), marker.size()).starts_with(kWineMarker);
+}
+
+// Wine's mscoree.dll in both system directories; `Sysnative` reaches the 64-bit one from this
+// 32-bit process.
+bool delete_placeholder_mscoree() {
+    const std::wstring windows = windows_dir();
+    std::vector<std::wstring> paths = {windows + L"\\system32\\mscoree.dll"};
+    if (is_64bit_windows()) {
+        paths.push_back(windows + L"\\Sysnative\\mscoree.dll");
+    }
+    for (const std::wstring& path : paths) {
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES ||
+            !is_wine_placeholder(path)) {
+            continue;
+        }
+        note(L"deleting Wine's placeholder " + path);
+        if (DeleteFileW(path.c_str()) == 0) {
+            report(L"cannot delete " + path);
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+std::optional<DotnetVersion> dotnet_version(const std::wstring& hasrunkey) {
+    constexpr std::wstring_view kMarker = L"\\CommonRedist\\.NET\\";
+    const size_t at = hasrunkey.find(kMarker);
+    if (at == std::wstring::npos) {
+        return std::nullopt;
+    }
+    DotnetVersion version;
+    if (swscanf_s(hasrunkey.c_str() + at + kMarker.size(), L"%d.%d", &version.major,
+                  &version.minor) != 2) {
+        return std::nullopt;
+    }
+    return version;
+}
+
+bool lays_mscoree(DotnetVersion version) {
+    return version.major < 4 || (version.major == 4 && version.minor == 0);
+}
+
+bool wine_mono_installed() {
+    return running_on_wine() && !wine_mono_products().empty();
+}
+
+bool prepare_for_dotnet() {
+    if (!remove_wine_mono() || !delete_placeholder_mscoree()) {
+        return false;
+    }
+    if (!write_string(HKEY_CURRENT_USER, kDllOverridesKey, L"mscoree", L"native")) {
+        report(L"cannot set mscoree native");
+        return false;
+    }
+    return true;
+}
+
+DotnetWindowsScope::DotnetWindowsScope(DotnetVersion version)
+    : previous_(read_string(HKEY_CURRENT_USER, kWineKey, L"Version")) {
+    const std::wstring windows =
+        !lays_mscoree(version) ? L"win7" : (is_64bit_windows() ? L"winxp64" : L"winxp");
+    if (!write_string(HKEY_CURRENT_USER, kWineKey, L"Version", windows)) {
+        report(L"cannot set the Windows version to " + windows);
+    }
+}
+
+DotnetWindowsScope::~DotnetWindowsScope() {
+    if (previous_) {
+        write_string(HKEY_CURRENT_USER, kWineKey, L"Version", *previous_);
+    } else {
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, kWineKey, L"Version");
+    }
+}
+
+} // namespace fumarole::launcher

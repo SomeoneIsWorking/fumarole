@@ -12,8 +12,7 @@ record of what is installed, and checking an install against it.
 2. Depot choice (`depots.*`): every numeric child of `depots` whose `config/oslist` contains the OS
    (default: host OS), whose `config/osarch` is `64` and whose `config/language` is `english`, when
    those keys are present; `lowviolence` depots are skipped. Depots with `sharedinstall`
-   (Steamworks redistributables such as 228990/229000) are skipped: Steam installs them into a
-   shared folder, not the game's. A depot must appear in an active licence's package `depotids`
+   (Steamworks redistributables such as 228990/229000) are not the game's: see step 8. A depot must appear in an active licence's package `depotids`
    (or `appids`). The manifest is `manifests/public/gid` (or the branch's value in older app info);
    `depotfromapp` names the app whose keys cover the depot.
 3. Per depot (`content_service.*`, over the CM): `ClientGetDepotDecryptionKey` (EMsg 5438/5439)
@@ -42,6 +41,12 @@ record of what is installed, and checking an install against it.
    point at the link target with `/` separators. Windows-only flags (hidden) are ignored. A file
    that starts like a program (Mach-O, universal Mach-O, ELF, `#!`) gets a+x as well: Mac depots
    leave the flag clear on their binaries (Snakebird's game binary and `libsteam_api.dylib`).
+8. Shared depots (`depots.*` `shared_depots`): the app's `sharedinstall` depots for the platform,
+   grouped by their `depotfromapp` (228980, Steamworks Common Redistributables), are fetched the
+   same way into that app's folder, `<data>/apps/Steamworks Shared` (its `installdir`), and added
+   to that app's record, as Steam does. Only the depots some installed game lists are fetched.
+   `redistributables.*` turns them into the `installscript.vdf` files the launch runs
+   (`docs/launch.md`).
 
    Installing the other OS's build over an install (`--os macos` over `windows`, or back) first
    removes the files the previous build's manifests list and the directories left empty, as Steam
