@@ -30,3 +30,25 @@ game, with no manual prefix work.
   is written when the process succeeds. `%INSTALLDIR%` is the shared folder's Windows path.
 - Microsoft .NET Framework replaces wine-mono in the prefix: wine-mono is removed before the
   Framework installer runs, so `mscoree` is Microsoft's afterwards.
+
+## Wine steps for the .NET Framework
+
+Proven by hand 2026-12-04 on Fedora with GE-Proton11-16 in a scratch prefix, ending at Dust's title
+screen ("Press Any Key to Begin") with fumarole's steamclient signed in:
+
+1. Remove wine-mono's MSI products (`Wine Mono Windows Support`; with a system Wine also
+   `Wine Mono Runtime`) with `msiexec /x {product} /qn`: wine-mono registers .NET 4, and the
+   Framework installer then thinks it is already there and installs nothing.
+2. Delete Wine's placeholder `mscoree.dll` in `system32` and `syswow64` and set
+   `HKCU\Software\Wine\DllOverrides` `mscoree` = `native`; otherwise Wine's builtin shim keeps
+   loading wine-mono.
+3. Run the Framework installer with `HKCU\Software\Wine` `Version` = `winxp64` (`winxp` in a
+   32-bit prefix), then remove the value: on Windows 7 and later the installer leaves `mscoree.dll`
+   to the OS and lays down only `mscoreei.dll`.
+4. XNA 4.0 (`msiexec /i xnafx40_redist.msi /quiet /norestart`) then installs Microsoft's XNA into
+   the Windows GAC, where Microsoft's CLR finds it; its mixed-mode `Microsoft.Xna.Framework.Graphics`
+   imports `d3d9`/`d3dx9_41`, so the runner's wined3d must load (32-bit vkd3d in `syswow64` for a
+   Proton runner).
+
+Open: once, the `DXSETUP.exe /silent` that the XNA MSI runs hung with no CPU while .NET's
+`mscorsvw` was compiling; run alone it finished (exit 0).
