@@ -22,6 +22,11 @@ class WinePrefix {
     // The user is the one Wine named: `steamuser` under Proton's Wine, else the login name.
     cloud::WindowsFolders folders(const std::filesystem::path& install) const;
 
+    // Makes `system32` and `syswow64` hold their own files: a link into a runner's build (Proton
+    // links the prefix's DLLs into its read-only files) becomes a copy of what it points at, so an
+    // installer can replace it and nothing run in the prefix reaches the runner's files.
+    void own_system_files() const;
+
   private:
     WinePrefix(std::filesystem::path root, std::string user_name);
 

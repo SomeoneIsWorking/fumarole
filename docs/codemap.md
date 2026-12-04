@@ -66,10 +66,11 @@
 | `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
 | `src/content/redistributables.*` | The `installscript.vdf` files of an app's installed shared depots, and the depots it lists that are not installed. See `docs/content.md`. |
 | `src/launch/launcher_contract.h` | What the host and `fumarole-launch.exe` agree on: staged binary names, the install scripts variable. |
-| `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), and folding in the old per-app prefixes. |
+| `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), folding in the old per-app prefixes, and its own copies of linked system files. |
 | `src/launcher/main.cpp` | `fumarole-launch.exe`: runs the install scripts, writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits. |
 | `src/launcher/install_scripts.*` | Steam's `installscript.vdf` `Run Process` entries, run once per `hasrunkey`. See `docs/launch.md`. |
 | `src/launcher/dotnet_on_wine.*` | A Wine prefix readied for Microsoft's .NET Framework installer: wine-mono removed, native `mscoree`, Windows XP while it runs. |
+| `src/launcher/msi_registration.*` | A Windows Installer product's cached package, and removing an orphaned product's registration. |
 | `src/launcher/windows_host.*` | Whether the launcher runs under Wine and on 64-bit Windows. |
 | `src/launcher/report.*` | The launcher's messages on stderr, with `GetLastError` where it applies. |
 | `src/cli/app_cloud.*` | One app's cloud for the CLI: paths composed from config, prefix and install; launch/exit signals and sync. |

@@ -215,8 +215,13 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                               ? command.executable.parent_path()
                               : install_relative(record.path, option.working_dir);
 
-    command.prefix = WinePrefix::shared(data_dir_, user_name_).root();
+    const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
+    command.prefix = prefix.root();
     stage_binaries(command.prefix);
+    // The install scripts replace system files, which must not be links into the runner.
+    if (!redistributables.scripts.empty()) {
+        prefix.own_system_files();
+    }
 
     command.log = std::filesystem::absolute(
         request.log.value_or(data_dir_ / "logs" / (std::to_string(record.app_id) + ".log")));

@@ -1,5 +1,6 @@
 #include "launcher/dotnet_on_wine.h"
 
+#include "launcher/msi_registration.h"
 #include "launcher/report.h"
 #include "launcher/windows_host.h"
 
@@ -84,13 +85,28 @@ bool forget_stand_ins() {
     return true;
 }
 
+// A product whose cached package is gone (an older wine-mono a Proton update left registered) is
+// forgotten first, so removing the rest takes the files and keys they share.
 bool remove_wine_mono() {
     const std::vector<std::wstring> products = wine_mono_products();
-    MsiSetInternalUI(INSTALLUILEVEL_NONE, nullptr);
+    std::vector<std::wstring> removable;
     for (const std::wstring& product : products) {
+        if (has_cached_package(product)) {
+            removable.push_back(product);
+            continue;
+        }
+        note(L"forgetting wine-mono product " + product + L": its cached package is gone");
+        if (!forget_product(product)) {
+            return false;
+        }
+    }
+    MsiSetInternalUI(INSTALLUILEVEL_NONE, nullptr);
+    for (const std::wstring& product : removable) {
         note(L"removing wine-mono product " + product);
-        if (MsiConfigureProductExW(product.c_str(), INSTALLLEVEL_DEFAULT, INSTALLSTATE_ABSENT,
-                                   L"") != ERROR_SUCCESS) {
+        const UINT result =
+            MsiConfigureProductExW(product.c_str(), INSTALLLEVEL_DEFAULT, INSTALLSTATE_ABSENT, L"");
+        if (result != ERROR_SUCCESS) {
+            SetLastError(result);
             report(L"cannot remove wine-mono product " + product);
             return false;
         }

@@ -94,6 +94,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
             launcher/windows_host.cpp
             launcher/install_scripts.cpp
             launcher/dotnet_on_wine.cpp
+            launcher/msi_registration.cpp
             kv/key_values.cpp)
         set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME fumarole-launch)
         target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 msi)

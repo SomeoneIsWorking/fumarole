@@ -140,7 +140,7 @@ void merge_registry(const fs::path& from, const fs::path& to) {
     }
     std::string merged = read_text(to);
     if (!merged.ends_with("\n\n")) {
-        merged += "\n";
+        merged += '\n';
     }
     merged += added;
     const fs::path partial = fs::path(to) += ".part";
@@ -212,6 +212,41 @@ WinePrefix WinePrefix::shared(const fs::path& data_dir, std::string user_name) {
     WinePrefix prefix(data_dir / "prefix", std::move(user_name));
     adopt_app_prefixes(data_dir / "prefixes", prefix.root_, prefix.user_name_);
     return prefix;
+}
+
+void WinePrefix::own_system_files() const {
+    std::vector<fs::path> links;
+    for (const char* dir : {"system32", "syswow64"}) {
+        const fs::path system = root_ / "drive_c" / "windows" / dir;
+        std::error_code error;
+        if (!fs::is_directory(system, error)) {
+            continue;
+        }
+        for (const fs::directory_entry& entry : fs::recursive_directory_iterator(system)) {
+            if (entry.is_symlink()) {
+                links.push_back(entry.path());
+            }
+        }
+    }
+    size_t copied = 0;
+    for (const fs::path& link : links) {
+        const fs::path target = link.parent_path() / fs::read_symlink(link);
+        std::error_code error;
+        if (!fs::is_regular_file(target, error)) {
+            continue;
+        }
+        fs::path copy = link;
+        copy += ".fumarole-copy";
+        fs::copy_file(target, copy, fs::copy_options::overwrite_existing);
+        fs::permissions(copy, fs::perms::owner_read | fs::perms::owner_write |
+                                  fs::perms::group_read | fs::perms::others_read);
+        fs::rename(copy, link);
+        ++copied;
+    }
+    if (copied > 0) {
+        lucent::info("launch", "prefix {}: {} linked system files replaced by copies",
+                     root_.string(), copied);
+    }
 }
 
 cloud::WindowsFolders WinePrefix::folders(const fs::path& install) const {

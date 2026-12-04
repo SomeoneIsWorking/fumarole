@@ -58,11 +58,16 @@ installs are refused.
      `HasRunKey` registry key is missing runs its `process N`/`command N` in order (`.cmd`/`.bat`
      through `cmd.exe /c`); exit codes 0, 3010 and 1641 succeed, and the keys are created once the
      whole script succeeded. A failure stops the launch.
+   - When there are scripts, the prefix's `system32` and `syswow64` links are first replaced by
+     copies of what they point at (`WinePrefix::own_system_files`): a prefix Proton made links its
+     DLLs into the Proton build's read-only files, which no installer can replace, and a delete
+     through such a link under Wine removes the runner's file.
    - .NET Framework entries (key under `CommonRedist\.NET\<version>`) under Wine
      (`launcher/dotnet_on_wine.*`) follow winetricks' recipe. A Proton runner's `wine.inf` writes
      the `.NET` and `XNA` keys so Steam skips what wine-mono stands in for. While wine-mono is
      installed a .NET 4.0 or older entry runs anyway: it first removes wine-mono's MSI products with
-     those keys, deletes Wine's placeholder `mscoree.dll` from both system directories and sets
+     those keys (a product whose cached package is gone, an older wine-mono a Proton update left
+     registered, has its registration removed first as msizap does, `launcher/msi_registration.*`), deletes Wine's placeholder `mscoree.dll` from both system directories and sets
      `mscoree` native, and its installer runs with Windows XP reported, since it lays down
      `mscoree.dll` only on systems before Windows 7. Microsoft's .NET then replaces wine-mono for
      every game in the prefix, the user's choice for the shared prefix
