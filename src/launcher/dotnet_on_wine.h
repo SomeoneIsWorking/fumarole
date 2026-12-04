@@ -17,14 +17,15 @@ std::optional<DotnetVersion> dotnet_version(const std::wstring& hasrunkey);
 // can replace wine-mono. Later ones leave it to Windows 7 and to an installed 4.0.
 bool lays_mscoree(DotnetVersion version);
 
-// Whether wine-mono is the prefix's .NET runtime (its MSI products are installed).
-bool wine_mono_installed();
+// Whether Microsoft's .NET runtime is in place: a mscoree.dll in the system directory that is not
+// Wine's placeholder.
+bool microsoft_mscoree_installed();
 
 // Readies a Wine prefix for Microsoft's .NET Framework installer, as Windows would be: wine-mono's
-// MSI products removed (they register .NET 4, so the installer would install nothing) with the
-// `hasrunkey` keys of what it stood in for, Wine's placeholder mscoree.dll deleted and mscoree set
-// native (Wine's builtin shim loads wine-mono). Returns false with the reason reported when a step
-// fails.
+// MSI products removed (they register .NET 4, so the installer would install nothing), the
+// `hasrunkey` keys Proton wrote for what wine-mono stood in for removed, Wine's placeholder
+// mscoree.dll deleted and mscoree set native (Wine's builtin shim loads wine-mono). Returns false
+// with the reason reported when a step fails.
 bool prepare_for_dotnet();
 
 // While alive, Wine reports the Windows a .NET installer of `version` installs on as winetricks

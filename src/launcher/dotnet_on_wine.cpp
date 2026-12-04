@@ -72,7 +72,7 @@ std::vector<std::wstring> wine_mono_products() {
     return products;
 }
 
-// Without wine-mono those keys are false: the redistributables they name are not installed.
+// Without wine-mono those keys are false: what they name is not installed.
 bool forget_stand_ins() {
     for (const wchar_t* key : kStandInKeys) {
         const LSTATUS status = RegDeleteTreeW(HKEY_LOCAL_MACHINE, key);
@@ -111,7 +111,7 @@ bool remove_wine_mono() {
             return false;
         }
     }
-    return products.empty() || forget_stand_ins();
+    return true;
 }
 
 bool is_wine_placeholder(const std::wstring& path) {
@@ -164,12 +164,14 @@ bool lays_mscoree(DotnetVersion version) {
     return version.major < 4 || (version.major == 4 && version.minor == 0);
 }
 
-bool wine_mono_installed() {
-    return running_on_wine() && !wine_mono_products().empty();
+bool microsoft_mscoree_installed() {
+    const std::wstring path = windows_dir() + L"\\system32\\mscoree.dll";
+    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES &&
+           !is_wine_placeholder(path);
 }
 
 bool prepare_for_dotnet() {
-    if (!remove_wine_mono() || !delete_placeholder_mscoree()) {
+    if (!remove_wine_mono() || !forget_stand_ins() || !delete_placeholder_mscoree()) {
         return false;
     }
     if (!write_string(HKEY_CURRENT_USER, kDllOverridesKey, L"mscoree", L"native")) {

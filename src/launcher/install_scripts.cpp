@@ -144,7 +144,7 @@ bool run_entry(const kv::Node& entry, const std::wstring& install_dir) {
         const std::string number = std::to_string(step);
         const std::string_view process = entry.text("process " + number);
         if (process.empty()) {
-            return true;
+            break;
         }
         const std::wstring program = replace_all(widen(process), kInstallDirToken, install_dir);
         const std::wstring arguments =
@@ -153,9 +153,14 @@ bool run_entry(const kv::Node& entry, const std::wstring& install_dir) {
             return false;
         }
     }
+    if (dotnet && lays_mscoree(*dotnet) && !microsoft_mscoree_installed()) {
+        note(L"the .NET installer finished but Microsoft's mscoree.dll is not in place");
+        return false;
+    }
+    return true;
 }
 
-bool run_script(const std::wstring& script, const std::wstring& install_dir, bool wine_mono) {
+bool run_script(const std::wstring& script, const std::wstring& install_dir) {
     std::ifstream file(script, std::ios::binary);
     if (!file) {
         report(L"cannot read " + script);
@@ -174,8 +179,10 @@ bool run_script(const std::wstring& script, const std::wstring& install_dir, boo
         const std::wstring hasrunkey = widen(entry.text("hasrunkey"));
         std::optional<RegistryKey> key = parse_key(hasrunkey);
         const std::optional<DotnetVersion> dotnet = dotnet_version(hasrunkey);
-        const bool replaces_wine_mono = wine_mono && dotnet && lays_mscoree(*dotnet);
-        const bool done = key && key_exists(*key) && !replaces_wine_mono;
+        // Proton's wine.inf writes the .NET keys for wine-mono; Microsoft's runtime is what counts.
+        const bool runtime_missing =
+            dotnet && lays_mscoree(*dotnet) && running_on_wine() && !microsoft_mscoree_installed();
+        const bool done = key && key_exists(*key) && !runtime_missing;
         if (requirements_met(entry) && !done) {
             pending.emplace_back(&entry, std::move(key));
         }
@@ -228,12 +235,9 @@ bool run_install_scripts(const std::wstring& spec) {
         note(L"malformed install scripts list");
         return false;
     }
-    // A Proton runner's wine.inf marks .NET as run because wine-mono stands in for it; the .NET
-    // that can replace it runs all the same, the user's choice for the shared prefix.
-    const bool wine_mono = wine_mono_installed();
     const ShimDialogsOff shim_dialogs_off;
     for (size_t i = 0; i < fields.size(); i += 2) {
-        if (!run_script(fields[i], fields[i + 1], wine_mono)) {
+        if (!run_script(fields[i], fields[i + 1])) {
             return false;
         }
     }

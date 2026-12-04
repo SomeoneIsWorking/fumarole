@@ -40,3 +40,10 @@ no links. The d1e2e7a run had removed the current wine-mono `{C6477445-…}` bef
 orphan, so the prefix holds no wine-mono and no Microsoft .NET, while Proton's
 `CommonRedist\.NET\4.0` (and 3.5, 4.5.2, 4.6.2, 4.7.2, 4.8) keys say .NET was run. Every .NET game
 in that prefix is left without a runtime.
+
+Reproduced on Fedora 2026-12-04: a new GE-Proton11-16 prefix with wine-mono uninstalled and the
+DirectX key set skipped every script, as on the Mac. The launcher judged a .NET 4.0 entry by
+whether wine-mono's MSI products were installed, so with both runtimes gone Proton's key counted,
+and Proton's keys were cleared only when there was a wine-mono product to remove. Now the entry
+counts as run only while Microsoft's `mscoree.dll` is in place, readying the prefix always clears
+Proton's keys, and the entry fails when the installer leaves no Microsoft `mscoree.dll`.

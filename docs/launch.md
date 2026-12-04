@@ -64,17 +64,20 @@ installs are refused.
      through such a link under Wine removes the runner's file.
    - .NET Framework entries (key under `CommonRedist\.NET\<version>`) under Wine
      (`launcher/dotnet_on_wine.*`) follow winetricks' recipe. A Proton runner's `wine.inf` writes
-     the `.NET` and `XNA` keys so Steam skips what wine-mono stands in for. While wine-mono is
-     installed a .NET 4.0 or older entry runs anyway: it first removes wine-mono's MSI products with
-     those keys (a product whose cached package is gone, an older wine-mono a Proton update left
-     registered, has its registration removed first as msizap does, `launcher/msi_registration.*`), deletes Wine's placeholder `mscoree.dll` from both system directories and sets
-     `mscoree` native, and its installer runs with Windows XP reported, since it lays down
-     `mscoree.dll` only on systems before Windows 7. Microsoft's .NET then replaces wine-mono for
-     every game in the prefix, the user's choice for the shared prefix
-     (`docs/plans/shared-redistributables.md`). A later .NET runs only once wine-mono is gone, with
-     Windows 7 reported, as it takes Windows 10 to ship it already. The .NET shim's dialogs are off
-     for every script (`COMPlus_NoGuiFromShim`): DXSETUP's Managed DirectX asks for .NET 1.1, and
-     the shim's offer to install it would wait unseen.
+     the `.NET` and `XNA` keys so Steam skips what wine-mono stands in for, so a .NET 4.0 or older
+     entry counts as run only while Microsoft's `mscoree.dll` (not Wine's placeholder) is in place.
+     Before its installer the prefix is readied: wine-mono's MSI products removed (a product whose
+     cached package is gone, an older wine-mono a Proton update left registered, has its
+     registration removed first as msizap does, `launcher/msi_registration.*`), Proton's `.NET` and
+     `XNA` keys removed, Wine's placeholder `mscoree.dll` deleted from both system directories and
+     `mscoree` set native. The installer runs with Windows XP reported, since it lays down
+     `mscoree.dll` only on systems before Windows 7, and the entry fails when Microsoft's
+     `mscoree.dll` is not there afterwards. Microsoft's .NET then replaces wine-mono for every game
+     in the prefix, the user's choice for the shared prefix (`docs/plans/shared-redistributables.md`),
+     and a prefix a failed run left with neither runtime is completed the same way. A later .NET
+     runs once Proton's keys are gone, with Windows 7 reported, as it takes Windows 10 to ship it
+     already. The .NET shim's dialogs are off for every script (`COMPlus_NoGuiFromShim`): DXSETUP's
+     Managed DirectX asks for .NET 1.1, and the shim's offer to install it would wait unseen.
    - Working directory: the option's `workingdir` under the install, else the executable's
      directory. `fumarole-launch` starts the game in its own working directory, which Wine maps
      from the host's.
