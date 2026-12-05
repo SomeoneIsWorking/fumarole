@@ -268,6 +268,29 @@ int cloud_files(const Config& config, const CloudArguments& arguments) {
     return 0;
 }
 
+// `installed`: every build fumarole recorded, from the store alone (no network, no account).
+int installed(const Config& config, bool json) {
+    std::string out = "[";
+    for (const content::InstallRecord& record : content::InstallStore(config.data_dir()).all()) {
+        const char* state = record.complete ? "installed" : "installing";
+        if (!json) {
+            std::printf("%u\t%s\t%s\t%s\n", record.app_id, record.platform.os.c_str(), state,
+                        record.path.string().c_str());
+            continue;
+        }
+        out += (out.size() == 1 ? "" : ",");
+        out += "{\"app_id\":" + std::to_string(record.app_id) +
+               ",\"name\":" + lucent::text::json_quote(record.name) +
+               ",\"os\":" + lucent::text::json_quote(record.platform.os) +
+               ",\"path\":" + lucent::text::json_quote(record.path.string()) + ",\"state\":\"" +
+               state + "\",\"build_id\":" + lucent::text::json_quote(record.build_id) + "}";
+    }
+    if (json) {
+        std::printf("%s]\n", out.c_str());
+    }
+    return 0;
+}
+
 struct InstallArguments {
     content::InstallRequest request;
     bool json = false;
@@ -573,7 +596,7 @@ int usage(std::FILE* out = stderr) {
     std::fprintf(
         out,
         "usage: fumarole auth [--from-steam | --qr PNG | --export | --import | --status] | list "
-        "[--json] | "
+        "[--json] | installed [--json] | "
         "web-session | ticket <appid> | stats <appid>\n"
         "       fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] "
         "[--json] | --backup DIR\n"
@@ -763,6 +786,10 @@ int run(int argc, char** argv) {
     }
     if (command == "list" && (argc == 2 || (argc == 3 && std::string_view(argv[2]) == "--json"))) {
         return list(config, argc == 3);
+    }
+    if (command == "installed" &&
+        (argc == 2 || (argc == 3 && std::string_view(argv[2]) == "--json"))) {
+        return installed(config, argc == 3);
     }
     if (command == "web-session" && argc == 2) {
         return web_session(config);

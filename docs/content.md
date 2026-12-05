@@ -69,6 +69,13 @@ its folder stays. A new build's folder is `<data>/apps/<os>/<installdir>`.
 A command given no `--os` takes the app's preferred build: the host's OS if installed, else Windows,
 else the first recorded (`InstallStore::load`).
 
+## installed
+
+`fumarole installed [--json]` lists every recorded build from the store alone, with no network and
+no account (`InstallStore::all`), by appid, then OS. Text: `appid os state path`, tab-separated.
+JSON: one array of `{"app_id","name","os","path","state","build_id"}`, `state` being `installed`
+or `installing`. Front ends list installs with it rather than reading `installed/`.
+
 ## verify
 
 `fumarole verify <appid> [--os OS] [--json]` loads the build's record and its saved manifests and checks that every

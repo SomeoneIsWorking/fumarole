@@ -7,6 +7,7 @@
 #include <lucent/log.h>
 
 #include <algorithm>
+#include <iterator>
 
 #include <charconv>
 #include <fstream>
@@ -103,6 +104,23 @@ std::vector<InstallRecord> InstallStore::builds(std::uint32_t app_id) const {
         if (std::optional<InstallRecord> record = read_record(path)) {
             records.push_back(std::move(*record));
         }
+    }
+    return records;
+}
+
+std::vector<InstallRecord> InstallStore::all() const {
+    std::vector<std::uint32_t> apps;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(dir_ / "installed", error)) {
+        const std::uint32_t app_id = number_of<std::uint32_t>(entry.path().filename().string());
+        if (entry.is_directory() && app_id != 0) {
+            apps.push_back(app_id);
+        }
+    }
+    std::ranges::sort(apps);
+    std::vector<InstallRecord> records;
+    for (std::uint32_t app_id : apps) {
+        std::ranges::move(builds(app_id), std::back_inserter(records));
     }
     return records;
 }

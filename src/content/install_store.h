@@ -42,6 +42,8 @@ class InstallStore {
     std::optional<InstallRecord> load(std::uint32_t app_id, std::string_view os) const;
     // Every recorded build of the app, by OS name.
     std::vector<InstallRecord> builds(std::uint32_t app_id) const;
+    // Every recorded build of every app, by appid, then OS name.
+    std::vector<InstallRecord> all() const;
     void save(const InstallRecord& record) const;
     // Drops one build's record; its manifests stay for another install of the same build.
     void forget(std::uint32_t app_id, std::string_view os) const;

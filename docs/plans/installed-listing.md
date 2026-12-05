@@ -1,6 +1,7 @@
 # `fumarole installed`: the installed builds, for front ends
 
-Status: planned.
+Status: built 2026-12-05. On Fedora `fumarole installed --json` listed the eight builds in the
+data dir, also from inside a network namespace with no interfaces (`unshare -rn`).
 
 ## Why (2026-12-05)
 
