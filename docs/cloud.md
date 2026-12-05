@@ -52,6 +52,9 @@ For each cloud path (cloud files not synced to Windows, or forgotten, are left a
 - Changed here (SHA-1 differs from the record, a new file, or gone) and not in the cloud: uploaded,
   or deleted in the cloud. The cloud counts as changed only when its change number moved since the
   record, and then only for files whose SHA-1 differs from the record.
+- Gone here counts as a delete only in the exit sync (`--exited`, `SyncOptions::after_session`),
+  when the game has just run. Before a session nothing deleted the file (a new or rebuilt prefix,
+  a moved data dir), so a file the cloud holds is downloaded again.
 - Changed only in the cloud: downloaded (mtime set to the cloud timestamp), or removed here.
 - Changed on both sides, or different where the record says neither changed: a conflict. While any
   conflict is unsettled nothing moves either way; the sync reports each with both timestamps.

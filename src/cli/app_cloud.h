@@ -31,7 +31,8 @@ class AppCloud {
     // Other machines' pending work on the app, logged; remembers this client instance for the
     // exit sync.
     std::vector<cloud::PendingOperation> signal_launch_intent();
-    cloud::SyncReport sync(const CloudRequest& request);
+    // `after_session`: the game has just exited (`cloud::SyncOptions::after_session`).
+    cloud::SyncReport sync(const CloudRequest& request, bool after_session);
     // After the game exited: the post-exit sync is done; forgets the launch's client instance.
     void signal_exit_sync_done(const cloud::SyncReport& report);
 

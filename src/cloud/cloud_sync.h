@@ -22,6 +22,9 @@ struct SyncOptions {
     std::optional<Keep> keep;
     // The installed build, recorded with an upload batch.
     std::uint64_t build_id = 0;
+    // The game has just run. Only then is a synced file missing here a delete to mirror; before a
+    // session nothing deleted it (a new prefix), so it is downloaded again.
+    bool after_session = false;
 };
 
 struct Conflict {

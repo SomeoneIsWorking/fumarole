@@ -1,6 +1,13 @@
 # A save missing here counts as changed here
 
-Status: open.
+Status: fixed 2026-12-05. Cause: `cloud_sync.cpp` `decide` took a synced file missing here as a
+local delete in every sync. Valve's docs leave the case open, but tie local changes to the game's
+session ("matching files which change during the session will be uploaded ... immediately
+afterward"). A missing file is now a delete only in the exit sync; before a session it is
+downloaded. Fedora, a scratch data dir with the real record and no saves, upload off: main
+reported 3 "changed here, not uploaded" (deletes). The fix reported 3 downloaded, and the files
+matched the cloud. With one save then deleted, an exit sync still reported it as changed here, and
+the other two as current.
 
 Reported 2026-12-05 by dxmt-mac (Mac, fumarole bc0d68a, Dust 236090). The setup was a new data
 dir whose `userdata` linked to the real one, so it held the real sync record, but its new prefix

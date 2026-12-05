@@ -255,7 +255,7 @@ int cloud_files(const Config& config, const CloudArguments& arguments) {
     kv::Node info = account::ProductInfo(client).app(arguments.app_id);
     AppCloud cloud(config, session, arguments.app_id, info,
                    content::InstallStore(config.data_dir()).load(arguments.app_id, arguments.os));
-    cloud::SyncReport report = cloud.sync(arguments.request);
+    cloud::SyncReport report = cloud.sync(arguments.request, arguments.exited);
     if (!report.conflicts.empty()) {
         if (arguments.json) {
             std::printf("%s\n", conflicts_json(arguments.app_id, report).c_str());
@@ -518,7 +518,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         // stay as they are and the exit sync tries again.
         cloud::SyncReport report;
         try {
-            report = cloud.sync(arguments.cloud);
+            report = cloud.sync(arguments.cloud, false);
         } catch (const std::runtime_error& failure) {
             lucent::warn("launch", "app {}: cloud sync failed, launching with the files here: {}",
                          arguments.app_id, failure.what());

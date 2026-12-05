@@ -123,9 +123,12 @@ SyncedFile synced(const CloudFile& file) {
 
 // Steam's rule: the cloud changed only if its change number moved since the last sync, and then
 // only the files whose SHA-1 differs from the record.
-Action decide(const Entry& entry, bool cloud_moved) {
+Action decide(const Entry& entry, bool cloud_moved, bool after_session) {
     if (entry.local_sha == entry.cloud_sha) {
         return Action::kNone;
+    }
+    if (entry.local_sha.empty() && !after_session) {
+        return entry.cloud_sha.empty() ? Action::kNone : Action::kDownload;
     }
     bool local_changed = entry.local_sha != entry.recorded_sha;
     bool cloud_changed = cloud_moved && entry.cloud_sha != entry.recorded_sha;
@@ -199,7 +202,7 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
         if (std::filesystem::is_regular_file(entry.local)) {
             entry.local_sha = crypto::to_hex(crypto::sha1_file(entry.local));
         }
-        entry.action = decide(entry, cloud_moved);
+        entry.action = decide(entry, cloud_moved, options.after_session);
         if (entry.action == Action::kNone && !entry.cloud_sha.empty()) {
             record.files[key] = synced(*entry.cloud);
             ++report.current;

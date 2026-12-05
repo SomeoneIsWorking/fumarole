@@ -59,8 +59,8 @@ std::vector<cloud::PendingOperation> AppCloud::signal_launch_intent() {
     return pending;
 }
 
-cloud::SyncReport AppCloud::sync(const CloudRequest& request) {
-    return sync_.sync(cloud::SyncOptions{request.upload, request.keep, build_id_});
+cloud::SyncReport AppCloud::sync(const CloudRequest& request, bool after_session) {
+    return sync_.sync(cloud::SyncOptions{request.upload, request.keep, build_id_, after_session});
 }
 
 void AppCloud::signal_exit_sync_done(const cloud::SyncReport& report) {
