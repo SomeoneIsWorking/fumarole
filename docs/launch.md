@@ -64,7 +64,7 @@ installs are refused.
      DLLs into the Proton build's read-only files, which no installer can replace, and a delete
      through such a link under Wine removes the runner's file.
    - .NET Framework entries (key under `CommonRedist\.NET\<version>`) under Wine run only for a
-     game whose executable is a .NET program, one with a CLR runtime header (`launcher/pe_image.*`).
+     game whose executable is a .NET program, one with a CLR runtime header (`launch/pe_image.*`).
      Steam lists them for games that never load .NET too (a Unity game brings its own Mono), and the
      prefix's runtime stands in, as with Proton; the launcher logs `<version> skipped; the game is
      not a .NET program`. A game started through a native launcher that runs a .NET program is
@@ -94,6 +94,18 @@ installs are refused.
      runner is a Proton build: its wined3d imports vkd3d from there, and Wine's prefix update copies
      into `system32` only the DLLs on its search path, so without it every Direct3D game fails to
      load `wined3d.dll`.
+   - FNA route (`fna_overlay.*`, plan `docs/plans/fna-overlay.md`): when the Wine build carries
+     FNA (`<runner>/fna/FNA.dll`, geproton-mac's `add-fna.sh`) and the game's executable is a .NET
+     program with a top-level assembly that references `Microsoft.Xna.Framework`, the game starts
+     from `<data>/overlays/<appid>/<os>`. The overlay mirrors the install: directories are real,
+     every file a symlink into the install. `fna/relink/fna-relink <fna> <install> <out>
+     <assemblies>` (needs `dotnet` on the host) replaces the top-level .exe and .dll files, and
+     FNA's six native libraries from `fna/` sit beside the exe. Exit status 1 from `fna-relink`
+     (an XNA member FNA lacks) fails the launch. The overlay is rebuilt when the install's build
+     id or `fna/SOURCE` changes (`.fumarole-overlay` holds both). The environment adds
+     `FNA3D_FORCE_DRIVER=D3D11` and `SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0`. The install is not
+     touched, so `verify` passes. WMV videos are not converted: until the runner's FNA plays WMV,
+     a game fails at a WMV video (the user's decision, in the plan).
    - Prefix update (`prefix_update.*`): Wine updates a prefix on the first start of a Wine build it
      was not last updated for (`.update-timestamp` against the mtime of the build's `wine.inf`,
      `WinePrefix::needs_update`). That update registers `mscoree` from `rundll32`. Microsoft's

@@ -1,11 +1,11 @@
-#include "launcher/pe_image.h"
+#include "launch/pe_image.h"
 
 #include <array>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
 
-namespace fumarole::launcher {
+namespace fumarole::launch {
 
 namespace {
 
@@ -31,7 +31,7 @@ template <class Value> bool read_at(std::ifstream& file, std::streamoff offset, 
 
 } // namespace
 
-bool is_dotnet_program(const std::wstring& path) {
+bool is_dotnet_program(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     std::uint32_t pe = 0;
     std::uint32_t signature = 0;
@@ -51,4 +51,4 @@ bool is_dotnet_program(const std::wstring& path) {
            clr_address != 0;
 }
 
-} // namespace fumarole::launcher
+} // namespace fumarole::launch

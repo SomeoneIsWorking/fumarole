@@ -1,6 +1,7 @@
 # XNA games on FNA, applied at launch as an overlay
 
-Status: planned; waiting on dxmt-mac for the runner's layout and the fix table.
+Status: built on branch `fna-overlay`, waiting for the Mac proof. On Fedora, Dust on GE-Proton11-16
+(no `fna/`) still reaches its title and gets no overlay.
 
 ## What was asked
 

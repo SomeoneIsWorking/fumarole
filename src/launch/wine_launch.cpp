@@ -2,6 +2,8 @@
 
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"
+#include "launch/child_process.h"
+#include "launch/fna_overlay.h"
 #include "launch/launcher_contract.h"
 #include "launch/prefix_update.h"
 #include "launch/stop_catcher.h"
@@ -50,22 +52,16 @@ void end_wine_session(const WineCommand& command) {
                      command.app_id, command.wine.string());
         return;
     }
-    pid_t child = ::fork();
-    if (child < 0) {
+    // Stopping must not throw: the signal's exit status still has to reach the caller.
+    try {
+        const int status =
+            run_and_wait(wineserver, {"-k"}, {{"WINEPREFIX", command.prefix.string()}});
+        lucent::info("launch", "app {}: ended the prefix's Wine session (wineserver -k exited {})",
+                     command.app_id, status);
+    } catch (const std::runtime_error& failure) {
         lucent::warn("launch", "app {}: cannot run wineserver -k: {}", command.app_id,
-                     std::strerror(errno));
-        return;
+                     failure.what());
     }
-    if (child == 0) {
-        ::setenv("WINEPREFIX", command.prefix.c_str(), 1);
-        ::execl(wineserver.c_str(), wineserver.c_str(), "-k", static_cast<char*>(nullptr));
-        ::_exit(kExecFailed);
-    }
-    int status = 0;
-    while (::waitpid(child, &status, 0) < 0 && errno == EINTR) {
-    }
-    lucent::info("launch", "app {}: ended the prefix's Wine session (wineserver -k exited {})",
-                 command.app_id, WIFEXITED(status) ? WEXITSTATUS(status) : -1);
 }
 
 // The entry of `dir` named `name` ignoring ASCII case, when `name` itself is not there.
@@ -216,6 +212,13 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                               ? command.executable.parent_path()
                               : install_relative(record.path, option.working_dir);
 
+    // An XNA game on a runner with FNA starts from its overlay, the install left as shipped.
+    const std::optional<FnaRoute> fna = FnaOverlays(data_dir_).route(record, command);
+    if (fna) {
+        command.working_dir = fna->root / command.working_dir.lexically_relative(record.path);
+        command.executable = fna->root / command.executable.lexically_relative(record.path);
+    }
+
     const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
     command.prefix = prefix.root();
     stage_binaries(command.prefix);
@@ -260,6 +263,10 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     const std::filesystem::path vkd3d = command.wine.parent_path().parent_path() / "lib" / "vkd3d";
     if (std::filesystem::is_directory(vkd3d)) {
         command.environment.emplace_back("WINEDLLPATH", vkd3d.string());
+    }
+    if (fna) {
+        command.environment.insert(command.environment.end(), fna->environment.begin(),
+                                   fna->environment.end());
     }
     // With wine-mono, Wine's own update must run: registering its mscoree updates wine-mono.
     if (prefix.has_microsoft_mscoree() && prefix.needs_update(command.wine)) {

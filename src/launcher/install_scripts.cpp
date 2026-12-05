@@ -2,8 +2,8 @@
 
 #include "kv/key_values.h"
 #include "launch/launcher_contract.h"
+#include "launch/pe_image.h"
 #include "launcher/dotnet_on_wine.h"
-#include "launcher/pe_image.h"
 #include "launcher/report.h"
 #include "launcher/windows_host.h"
 
@@ -243,7 +243,7 @@ bool run_install_scripts(const std::wstring& spec, const std::wstring& game) {
         return false;
     }
     const ShimDialogsOff shim_dialogs_off;
-    const bool game_uses_dotnet = is_dotnet_program(game);
+    const bool game_uses_dotnet = launch::is_dotnet_program(game);
     for (size_t i = 0; i < fields.size(); i += 2) {
         if (!run_script(fields[i], fields[i + 1], game_uses_dotnet)) {
             return false;
