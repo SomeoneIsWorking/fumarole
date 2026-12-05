@@ -1,6 +1,9 @@
 # The FNA overlay's relink can run in a prefix with no .NET
 
-Status: open.
+Status: open; goes with the relink. The user does not want game files rewritten, and the runner
+is replacing `fna-relink` with a loader run as the game starts (`docs/plans/fna-overlay.md`). That
+loader runs after `fumarole-launch` installs the redistributables, so this order problem ends
+with the relink step.
 
 Found 2026-12-05 by reading the order in `WineLauncher::prepare`, then confirmed by dxmt-mac
 (Mac, runner GE-Proton11-12-macos-3, which carries no Wine Mono). The overlay is built in

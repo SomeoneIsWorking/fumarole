@@ -16,6 +16,17 @@ overlay deleted, the launch updated the prefix, rebuilt the overlay through Wine
 .NET yet is open: `docs/issues/fna-relink-before-dotnet.md`. Coming from the runner (dxmt-mac): its SteamWrapped fix keyed to one
 assembly goes, with FNA providing XNA's non-public `GraphicsAdapter.IsProfileSupported` instead.
 
+## Assemblies loaded at run time, not rewritten (2026-12-05)
+
+The user (Mac, relayed by dxmt-mac): "I don't like patching game files like Decky Framegen also
+does that but I'm reluctant… I was thinking we can do it at runtime instead". The runner is
+replacing `fna-relink` with `fna/fna-launch.exe`, a .NET Framework 4.0 loader. It runs the game's
+exe in an AppDomain rooted at the game's folder and answers `Microsoft.Xna.Framework*` with FNA.
+No assembly in the overlay is rewritten; it still places FNA's natives. Possibly needed from
+fumarole: skipping the XNA redistributable on this route, since a GAC copy of XNA binds before the
+loader's resolver (to be proven by dxmt-mac). fumarole's relink step is replaced once the loader's
+invocation arrives.
+
 ## What was asked
 
 The user (2026-12-05, Mac, relayed by dxmt-mac; recorded in opensu `docs/plans/dxmt.md`): "I
