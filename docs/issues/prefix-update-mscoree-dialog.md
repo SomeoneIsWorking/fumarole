@@ -6,7 +6,9 @@ its shim raises the dialog in `rundll32`. When the prefix holds Microsoft's `msc
 runner will update it, `WineLauncher::prepare` now runs the update itself with `mscoree=` and
 waits for that Wine session to end (`docs/launch.md`). On Fedora, switching the shared prefix
 from GE-Proton11-16 to system Wine 11.22 and back logged `updating for <wine> with mscoree off`
-each time, and both runs' frames showed Dust's title.
+each time, and both runs' frames showed Dust's title. Confirmed on the Mac by dxmt-mac at a95d1fe: after
+installing runner GE-Proton11-12-macos-3 (a new wine.inf), launching 236090 logged the update, no
+.NET dialog appeared, no rundll32 was left, and Dust started.
 
 Dead end: putting `mscoree=` in the launcher's `WINEDLLOVERRIDES` and having fumarole-launch set
 the game's overrides back. Wine's session services (`mscorsvw`) kept `mscoree` off, and DustAET.exe
