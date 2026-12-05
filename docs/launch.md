@@ -74,7 +74,9 @@ installs are refused.
      entry counts as run only while Microsoft's `mscoree.dll` (not Wine's placeholder) is in place.
      Before its installer the prefix is readied: wine-mono's MSI products removed (a product whose
      cached package is gone, an older wine-mono a Proton update left registered, has its
-     registration removed first as msizap does, `launcher/msi_registration.*`), Proton's `.NET` and
+     registration removed first as msizap does, `launcher/msi_registration.*`; one already gone
+     with another, as an MSI wine-mono's runtime goes with its support package, is skipped; any
+     wine-mono product left afterwards fails the install), Proton's `.NET` and
      `XNA` keys removed, Wine's placeholder `mscoree.dll` deleted from both system directories and
      `mscoree` set native. The installer runs with Windows XP reported, since it lays down
      `mscoree.dll` only on systems before Windows 7, and the entry fails when Microsoft's

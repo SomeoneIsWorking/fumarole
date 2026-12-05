@@ -101,6 +101,12 @@ bool remove_wine_mono() {
     }
     MsiSetInternalUI(INSTALLUILEVEL_NONE, nullptr);
     for (const std::wstring& product : removable) {
+        // Removing one wine-mono product can remove another (an MSI wine-mono's runtime goes with
+        // its support package).
+        if (MsiQueryProductStateW(product.c_str()) != INSTALLSTATE_DEFAULT) {
+            note(L"wine-mono product " + product + L" already removed with another");
+            continue;
+        }
         note(L"removing wine-mono product " + product);
         const UINT result =
             MsiConfigureProductExW(product.c_str(), INSTALLLEVEL_DEFAULT, INSTALLSTATE_ABSENT, L"");
@@ -109,6 +115,10 @@ bool remove_wine_mono() {
             report(L"cannot remove wine-mono product " + product);
             return false;
         }
+    }
+    if (!wine_mono_products().empty()) {
+        note(L"wine-mono is still installed after removing its products");
+        return false;
     }
     return true;
 }
