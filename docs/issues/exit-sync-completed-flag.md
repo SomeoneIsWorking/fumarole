@@ -9,5 +9,4 @@ required it stays false. `CCloud_AppExitSyncDone_Notification` (fields `uploads_
 `uploads_required`) carries no description of either field.
 
 What Valve's client sends in this case is not known. Finding out means watching Valve's client
-send `Cloud.SignalAppExitSyncDone#1` after an exit sync with nothing to upload. No effect has been
-seen: the next launch's sync reported no pending work elsewhere.
+send `Cloud.SignalAppExitSyncDone#1` after an exit sync with nothing to upload.
