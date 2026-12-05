@@ -9,7 +9,9 @@ bug would have deleted the save from the cloud with upload on. Names now pair by
 form. Fedora, a scratch data dir with `Documents/SavedGames/DustAET` and the real sync record, no
 upload: the old build listed 6 entries for 3 files (`0 current, 6 not uploaded`). The new build
 listed 3 (`2 current, 1 not uploaded`), the one being a save Dust really rewrote after the last
-download.
+download. Confirmed on the Mac by dxmt-mac at 7fd51b6 with upload on:
+`fumarole cloud 236090` reported `3 current`, and a launch's launch and exit syncs both reported
+`3 current`, with no EResult 29.
 
 Reported 2026-12-05 by dxmt-mac (Mac, fumarole bd1fe24, Dust 236090 on runner
 GE-Proton11-12-macos-3). At exit, on both of two launches, the cloud sync logged `upload batch …
