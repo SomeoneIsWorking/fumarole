@@ -1,20 +1,14 @@
-# XNA games on FNA, applied at launch as an overlay
+# XNA games on the runner's FNA
 
-Status: built 2026-12-05. On Fedora, Dust on GE-Proton11-16 (no `fna/`) still reaches its title
-and gets no overlay. On the Mac (dxmt-mac, runner GE-Proton11-12-macos-3), with Dust's install
-restored and verifying clean (871 files), the first launch built the overlay. Its relinked
-`DustAET.exe` and `SteamWrapped.dll` were byte-identical to the hand-tested copies, FNA3D started
-on Direct3D 11, and the game then stopped at its WMV splash in Theorafile, as decided. The second
-launch reused the overlay, and `verify` stayed clean. With an `.ogv` splash dropped in by hand, the
-game ran from the overlay.
+Status: built on branch `fna-launch`, waiting for the Mac proof with runner -4. fumarole starts an
+XNA game through the runner's FNA loader, `fna/fna-launch.exe` (geproton-mac f6c6806), which
+relinks its assemblies in memory; no game file is changed and no overlay is built
+(`docs/launch.md`). On Fedora, with a runner that has no loader, the prepared command for Dust is
+unchanged apart from `FUMAROLE_GAME`, and Dust reached its title screen.
 
-`fna-relink` is `fna/relink/fna-relink.exe` (geproton-mac 66f6d11), a .NET Framework 4.0
-program that fumarole runs through the runner's Wine in the game's prefix, so the host needs no
-.NET (Android, arm64). Proven on the Mac (dxmt-mac, runner -3 sha256 4401034…): with the
-overlay deleted, the launch updated the prefix, rebuilt the overlay through Wine, and the relinked
-`DustAET.exe` and `SteamWrapped.dll` were byte-identical to the host-built ones. A prefix with no
-.NET yet is open: `docs/issues/fna-relink-before-dotnet.md`. Coming from the runner (dxmt-mac): its SteamWrapped fix keyed to one
-assembly goes, with FNA providing XNA's non-public `GraphicsAdapter.IsProfileSupported` instead.
+Earlier, on 2026-12-05: an overlay folder of symlinks, relinked assemblies (`fna-relink`, first
+on the host, then through Wine) and FNA's natives. It was proven on the Mac with runners -3, then
+replaced at the user's request below.
 
 ## Assemblies loaded at run time, not rewritten (2026-12-05)
 
@@ -24,8 +18,8 @@ replacing `fna-relink` with `fna/fna-launch.exe`, a .NET Framework 4.0 loader. I
 exe in an AppDomain rooted at the game's folder and answers `Microsoft.Xna.Framework*` with FNA.
 No assembly in the overlay is rewritten; it still places FNA's natives. Possibly needed from
 fumarole: skipping the XNA redistributable on this route, since a GAC copy of XNA binds before the
-loader's resolver (to be proven by dxmt-mac). fumarole's relink step is replaced once the loader's
-invocation arrives.
+loader's resolver (to be proven by dxmt-mac). The loader's contract arrived the same day and replaced
+fumarole's relink and overlay.
 
 ## What was asked
 

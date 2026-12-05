@@ -3,7 +3,7 @@
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"
 #include "launch/child_process.h"
-#include "launch/fna_overlay.h"
+#include "launch/fna_route.h"
 #include "launch/launcher_contract.h"
 #include "launch/prefix_update.h"
 #include "launch/stop_catcher.h"
@@ -242,6 +242,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                        wine_drive_path(entry.install_dir);
         }
         command.environment.emplace_back(kInstallScriptsVariable, scripts);
+        command.environment.emplace_back(kGameVariable, wine_drive_path(command.executable));
     }
     // A Proton build keeps vkd3d, which its wined3d imports, outside Wine's own DLL directory,
     // and the prefix update installs only the DLLs on Wine's search path.
@@ -254,17 +255,14 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         update_prefix_without_mscoree(command);
     }
 
-    // An XNA game on a runner with FNA starts from its overlay, the install left as shipped. Its
-    // relink runs in the prefix, so after the update.
-    if (const std::optional<FnaRoute> fna = FnaOverlays(data_dir_).route(record, command)) {
-        command.working_dir = fna->root / command.working_dir.lexically_relative(record.path);
-        command.executable = fna->root / command.executable.lexically_relative(record.path);
+    command.arguments = {std::string(kStagedDir) + "\\" + kLauncherName};
+    // An XNA game on a runner with FNA starts through FNA's loader, its files left as shipped.
+    if (const std::optional<FnaRoute> fna = fna_route(command)) {
+        command.arguments.push_back(wine_drive_path(fna->loader));
         command.environment.insert(command.environment.end(), fna->environment.begin(),
                                    fna->environment.end());
     }
-
-    command.arguments = {std::string(kStagedDir) + "\\" + kLauncherName,
-                         wine_drive_path(command.executable)};
+    command.arguments.push_back(wine_drive_path(command.executable));
     for (std::string& argument : split_command_line(option.arguments)) {
         command.arguments.push_back(std::move(argument));
     }

@@ -73,7 +73,7 @@
 | `src/launcher/install_scripts.*` | Steam's `installscript.vdf` `Run Process` entries, run once per `hasrunkey`. See `docs/launch.md`. |
 | `src/launch/pe_image.*` | Whether a PE file is a .NET program (CLR runtime header); shared by the host and fumarole-launch. |
 | `src/launch/child_process.*` | Running a host program with extra environment and waiting for its exit status. |
-| `src/launch/fna_overlay.*` | XNA games on the runner's FNA: the overlay folder (symlinks, relinked assemblies, FNA's natives) and its environment. |
+| `src/launch/fna_route.*` | XNA games on the runner's FNA: whether a game takes the route, the loader it starts through and its environment. |
 | `src/launcher/dotnet_on_wine.*` | A Wine prefix readied for Microsoft's .NET Framework installer: wine-mono removed, native `mscoree`, Windows XP while it runs. |
 | `src/launcher/msi_registration.*` | A Windows Installer product's cached package, and removing an orphaned product's registration. |
 | `src/launcher/windows_host.*` | Whether the launcher runs under Wine and on 64-bit Windows. |

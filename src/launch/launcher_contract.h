@@ -16,5 +16,9 @@ inline constexpr const wchar_t* kSteamClient64NameW = L"fumarole-steamclient64.d
 inline constexpr const char* kInstallScriptsVariable = "FUMAROLE_INSTALL_SCRIPTS";
 inline constexpr const wchar_t* kInstallScriptsVariableW = L"FUMAROLE_INSTALL_SCRIPTS";
 inline constexpr wchar_t kInstallScriptsSeparator = L'|';
+// The game's executable, which the scripts are judged by, also when the launcher starts it
+// through another program (FNA's loader).
+inline constexpr const char* kGameVariable = "FUMAROLE_GAME";
+inline constexpr const wchar_t* kGameVariableW = L"FUMAROLE_GAME";
 
 } // namespace fumarole::launch

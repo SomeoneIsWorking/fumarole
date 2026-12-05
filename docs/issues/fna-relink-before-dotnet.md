@@ -1,9 +1,8 @@
 # The FNA overlay's relink can run in a prefix with no .NET
 
-Status: open; goes with the relink. The user does not want game files rewritten, and the runner
-is replacing `fna-relink` with a loader run as the game starts (`docs/plans/fna-overlay.md`). That
-loader runs after `fumarole-launch` installs the redistributables, so this order problem ends
-with the relink step.
+Status: fixed 2026-12-05 by removing the relink. fumarole no longer runs anything .NET before the
+game: FNA's loader runs as the game, after `fumarole-launch` has installed the redistributables,
+which are judged by the real game's executable (`FUMAROLE_GAME`), not by the loader.
 
 Found 2026-12-05 by reading the order in `WineLauncher::prepare`, then confirmed by dxmt-mac
 (Mac, runner GE-Proton11-12-macos-3, which carries no Wine Mono). The overlay is built in

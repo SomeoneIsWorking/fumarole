@@ -45,6 +45,17 @@ bool set_pid(HKEY key, DWORD pid) {
                           sizeof pid) == ERROR_SUCCESS;
 }
 
+// The variable's value; empty when it is unset.
+std::wstring environment_value(const wchar_t* name) {
+    const DWORD size = GetEnvironmentVariableW(name, nullptr, 0);
+    if (size == 0) {
+        return {};
+    }
+    std::wstring value(size, L'\0');
+    value.resize(GetEnvironmentVariableW(name, value.data(), size));
+    return value;
+}
+
 // The rest of the command line after the launcher's own name, as Windows quoted it.
 std::wstring arguments_after_launcher() {
     const wchar_t* line = GetCommandLineW();
@@ -72,12 +83,14 @@ int run() {
     LocalFree(static_cast<HLOCAL>(static_cast<void*>(argv)));
 
     // The game's redistributables first, as Steam runs them before a game starts.
-    if (DWORD size = GetEnvironmentVariableW(launch::kInstallScriptsVariableW, nullptr, 0);
-        size > 0) {
-        std::wstring scripts(size, L'\0');
-        scripts.resize(
-            GetEnvironmentVariableW(launch::kInstallScriptsVariableW, scripts.data(), size));
-        if (!run_install_scripts(scripts, game)) {
+    if (const std::wstring scripts = environment_value(launch::kInstallScriptsVariableW);
+        !scripts.empty()) {
+        const std::wstring game_executable = environment_value(launch::kGameVariableW);
+        if (game_executable.empty()) {
+            note(L"the host named no game for its install scripts");
+            return 1;
+        }
+        if (!run_install_scripts(scripts, game_executable)) {
             note(L"a redistributable did not install; not starting the game");
             return 1;
         }
@@ -103,9 +116,7 @@ int run() {
     // A Steam2 game loads steam.dll by name, which Windows looks for along PATH: this
     // directory's copy (the 32-bit steamclient, with the Steam2 exports) comes first.
     std::wstring path = here;
-    if (DWORD size = GetEnvironmentVariableW(L"PATH", nullptr, 0); size > 0) {
-        std::wstring inherited(size, L'\0');
-        inherited.resize(GetEnvironmentVariableW(L"PATH", inherited.data(), size));
+    if (const std::wstring inherited = environment_value(L"PATH"); !inherited.empty()) {
         path += L";" + inherited;
     }
     SetEnvironmentVariableW(L"PATH", path.c_str());

@@ -149,7 +149,7 @@ add_library(fumarole_core STATIC
     launch/wine_file_marker.cpp
     launch/pe_image.cpp
     launch/child_process.cpp
-    launch/fna_overlay.cpp
+    launch/fna_route.cpp
     launch/prefix_update.cpp
     launch/wine_launch.cpp
     launch/stop_catcher.cpp
