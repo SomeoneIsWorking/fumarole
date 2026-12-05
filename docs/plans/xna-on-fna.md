@@ -94,4 +94,5 @@ that plays a WMV video fails at that video until the runner's FNA plays WMV.
 Done in the runner (dxmt-mac, runner -4: geproton-mac ef2b557 and 99a2751, FNA fork 6ad3ae5):
 FNA plays `.wmv` through Media Foundation's Source Reader, with winedmo built against LGPL
 FFmpeg 8.0.1. On the Mac, through fumarole ca73ace and Dust's unmodified files, the splash played
-to the end (357 frames in 15.0 s, 1280x720 at 24 fps, stereo audio) and the game went on past it.
+to the end (357 frames in 15.0 s, 1280x720 at 24 fps, stereo audio) and the game went on past it. Published as GE-Proton11-12-macos-4 (geproton-mac cc676cc), which carries `fna/fna-launch.exe`
+and no longer ships `fna/relink` or `fna/tools`.
