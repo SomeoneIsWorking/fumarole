@@ -10,8 +10,10 @@ game ran from the overlay.
 
 `fna-relink` is `fna/relink/fna-relink.exe` (geproton-mac 66f6d11), a .NET Framework 4.0
 program that fumarole runs through the runner's Wine in the game's prefix, so the host needs no
-.NET (Android, arm64). Built on branch `fna-relink-wine`, waiting for the Mac proof with the
-runner that carries it. Coming from the runner (dxmt-mac): its SteamWrapped fix keyed to one
+.NET (Android, arm64). Proven on the Mac (dxmt-mac, runner -3 sha256 4401034…): with the
+overlay deleted, the launch updated the prefix, rebuilt the overlay through Wine, and the relinked
+`DustAET.exe` and `SteamWrapped.dll` were byte-identical to the host-built ones. A prefix with no
+.NET yet is open: `docs/issues/fna-relink-before-dotnet.md`. Coming from the runner (dxmt-mac): its SteamWrapped fix keyed to one
 assembly goes, with FNA providing XNA's non-public `GraphicsAdapter.IsProfileSupported` instead.
 
 ## What was asked
