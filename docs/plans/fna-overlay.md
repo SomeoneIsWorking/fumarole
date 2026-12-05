@@ -22,7 +22,11 @@ Contract, from Painted Wall (2026-12-05):
   passes.
 
 Also asked, if fumarole's: a 64-bit stand-in for Dust's 32-bit `SteamWrapper.dll`, so the game can
-run 64-bit without the 32-bit JIT's hitches.
+run 64-bit without the 32-bit JIT's hitches. The user (2026-12-05, Fedora session): "64 bit
+replacement is fine if it's not specific to Dust". It is: the DLL is Dust's own wrapper, its seven
+`*_WRAPPER` exports and strings name Dust's achievements (`ACH_MeetHaley`), and the other
+`SteamWrapper.dll` on this machine (Hades) is unrelated. Not built. The general form is in
+`docs/ideas.md`.
 
 ## Design (to confirm against the runner)
 
