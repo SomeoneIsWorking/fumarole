@@ -1,6 +1,10 @@
 # Keep every OS build of a game installed
 
-Status: planned.
+Status: built 2026-12-05. Fedora: in a scratch data dir, Snakebird's Windows and macOS builds sit
+side by side (`apps/{windows,macos}/Snakebird`), each verifying `0 missing, 0 wrong`, and
+`uninstall --os macos` leaves the Windows build verifying. The real data dir's eight records
+moved to `installed/<appid>/windows.vdf`, and Dust then reached its title from its recorded
+folder.
 
 ## What the user asked (2026-12-05, Mac, relayed by dxmt-mac)
 

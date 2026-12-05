@@ -40,12 +40,6 @@ std::uint64_t build_of(const std::optional<content::InstallRecord>& record) {
 } // namespace
 
 AppCloud::AppCloud(const Config& config, account::Session& session, std::uint32_t app_id,
-                   const kv::Node& app_info)
-    : AppCloud(config, session, app_id, app_info,
-               content::InstallStore(config.data_dir()).load(app_id)) {
-}
-
-AppCloud::AppCloud(const Config& config, account::Session& session, std::uint32_t app_id,
                    const kv::Node& app_info, const std::optional<content::InstallRecord>& record)
     : session_(session), app_id_(app_id), build_id_(build_of(record)),
       launch_record_(userdata::AppUserData(config.data_dir(), app_id).launch_record()),

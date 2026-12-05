@@ -224,6 +224,8 @@ int stats(const Config& config, std::uint32_t app_id) {
 
 struct CloudArguments {
     std::uint32_t app_id = 0;
+    // The build whose folder holds game-relative saves; empty is the preferred build.
+    std::string os;
     CloudRequest request;
     std::optional<std::filesystem::path> backup;
     // The game has exited: signal the exit sync as Steam does.
@@ -251,7 +253,8 @@ int cloud_files(const Config& config, const CloudArguments& arguments) {
         return 0;
     }
     kv::Node info = account::ProductInfo(client).app(arguments.app_id);
-    AppCloud cloud(config, session, arguments.app_id, info);
+    AppCloud cloud(config, session, arguments.app_id, info,
+                   content::InstallStore(config.data_dir()).load(arguments.app_id, arguments.os));
     cloud::SyncReport report = cloud.sync(arguments.request);
     if (!report.conflicts.empty()) {
         if (arguments.json) {
@@ -330,11 +333,21 @@ int install(const Config& config, const InstallArguments& arguments) {
     return 0;
 }
 
-int verify(const Config& config, std::uint32_t app_id, bool json) {
+struct BuildArguments {
+    std::uint32_t app_id = 0;
+    std::string os;
+    bool json = false;
+};
+
+int verify(const Config& config, const BuildArguments& arguments) {
+    const std::uint32_t app_id = arguments.app_id;
+    const bool json = arguments.json;
     content::InstallStore store(config.data_dir());
-    std::optional<content::InstallRecord> record = store.load(app_id);
+    std::optional<content::InstallRecord> record = store.load(app_id, arguments.os);
     if (!record) {
-        throw std::runtime_error("app " + std::to_string(app_id) + " is not installed by fumarole");
+        throw std::runtime_error("app " + std::to_string(app_id) + " has no " +
+                                 (arguments.os.empty() ? "" : arguments.os + " ") +
+                                 "build installed by fumarole");
     }
     content::VerifyReport report = content::Verifier(store).verify(*record);
     for (const std::string& path : report.missing) {
@@ -360,6 +373,8 @@ int verify(const Config& config, std::uint32_t app_id, bool json) {
 
 struct LaunchArguments {
     std::uint32_t app_id = 0;
+    // The build to launch; empty is the preferred build.
+    std::string os;
     launch::WineLaunchRequest request;
     CloudRequest cloud;
     bool json = false;
@@ -432,9 +447,13 @@ void refuse_foreign_build(const content::InstallRecord& record) {
 
 int launch_app(const Config& config, const LaunchArguments& arguments) {
     content::InstallStore store(config.data_dir());
-    std::optional<content::InstallRecord> record = store.load(arguments.app_id);
+    std::optional<content::InstallRecord> record = store.load(arguments.app_id, arguments.os);
     // A game Steam installed runs from Steam's library when fumarole has no install of its own.
     std::optional<content::SteamInstall> steam_install;
+    if (!record && !arguments.os.empty() && !store.builds(arguments.app_id).empty()) {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) + " has no " +
+                                 arguments.os + " build installed by fumarole");
+    }
     if (!record) {
         steam_install = content::find_steam_install(arguments.app_id, config.steam_roots());
         if (!steam_install) {
@@ -468,7 +487,8 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                          "{}` to fetch it",
                          arguments.app_id, depot, arguments.app_id);
         }
-        AppCloud cloud(config, session, arguments.app_id, info);
+        AppCloud cloud(config, session, arguments.app_id, info,
+                       steam_install ? std::nullopt : record);
         pending = cloud.signal_launch_intent();
         // Steam offers to play anyway when the launch sync fails: a refused upload must not stop
         // every later launch (docs/issues/refused-cloud-upload-blocks-launch.md). The files here
@@ -535,6 +555,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     }
     CloudArguments after;
     after.app_id = arguments.app_id;
+    after.os = steam_install ? std::string() : record->platform.os;
     after.request.upload = arguments.cloud.upload;
     after.exited = true;
     int synced = 0;
@@ -558,8 +579,9 @@ int usage(std::FILE* out = stderr) {
         "[--json] | --backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
         "[--json]\n"
-        "       fumarole verify <appid> [--json] | uninstall <appid>\n"
-        "       fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload] "
+        "       fumarole verify <appid> [--os OS] [--json] | uninstall <appid> [--os OS]\n"
+        "       fumarole launch <appid> [--os OS] [--wine WINE] [--log FILE] [--json] "
+        "[--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n"
         "       fumarole steam-host --steam-dir DIR -- GAME [arguments]   (macOS; run by "
         "launch)\n"
@@ -570,7 +592,10 @@ int usage(std::FILE* out = stderr) {
         "and\n"
         "stores it. Both exit non-zero with a message on stderr when there is no account.\n"
         "auth --status prints the stored account's name and exits 0, offline; with none it exits "
-        "1.\n");
+        "1.\n"
+        "Each OS's build of a game is its own install. Without --os, uninstall removes every "
+        "build;\n"
+        "the others take the host's OS build, else Windows, else the one installed.\n");
     return out == stderr ? 2 : 0;
 }
 
@@ -581,6 +606,34 @@ std::optional<std::uint32_t> parse_app_id(std::string_view text) {
         return std::nullopt;
     }
     return app_id;
+}
+
+bool is_os(std::string_view os) {
+    return os == "windows" || os == "macos" || os == "linux";
+}
+
+// `<appid> [--os OS] [--json]`, the json flag only where `json_allowed`.
+std::optional<BuildArguments> parse_build(int argc, char** argv, bool json_allowed) {
+    if (argc < 3) {
+        return std::nullopt;
+    }
+    BuildArguments arguments;
+    std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+    if (!app_id) {
+        return std::nullopt;
+    }
+    arguments.app_id = *app_id;
+    for (int i = 3; i < argc; ++i) {
+        std::string_view flag(argv[i]);
+        if (flag == "--json" && json_allowed) {
+            arguments.json = true;
+        } else if (flag == "--os" && i + 1 < argc && is_os(argv[i + 1])) {
+            arguments.os = argv[++i];
+        } else {
+            return std::nullopt;
+        }
+    }
+    return arguments;
 }
 
 std::optional<InstallArguments> parse_install(int argc, char** argv) {
@@ -597,12 +650,8 @@ std::optional<InstallArguments> parse_install(int argc, char** argv) {
         std::string_view flag(argv[i]);
         if (flag == "--json") {
             arguments.json = true;
-        } else if (flag == "--os" && i + 1 < argc) {
-            std::string_view os(argv[++i]);
-            if (os != "windows" && os != "macos" && os != "linux") {
-                return std::nullopt;
-            }
-            arguments.request.platform.os = os;
+        } else if (flag == "--os" && i + 1 < argc && is_os(argv[i + 1])) {
+            arguments.request.platform.os = argv[++i];
         } else if (flag == "--path" && i + 1 < argc) {
             arguments.request.path = std::filesystem::path(argv[++i]);
         } else {
@@ -658,6 +707,8 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
         std::string_view flag(argv[i]);
         if (flag == "--json") {
             arguments.json = true;
+        } else if (flag == "--os" && i + 1 < argc && is_os(argv[i + 1])) {
+            arguments.os = argv[++i];
         } else if (flag == "--wine" && i + 1 < argc) {
             arguments.request.wine = std::filesystem::path(argv[++i]);
         } else if (flag == "--no-cloud-upload") {
@@ -742,18 +793,18 @@ int run(int argc, char** argv) {
         return launch::run_steam_host(argv[3], std::vector<std::string>(argv + 5, argv + argc));
     }
 #endif
-    if (command == "uninstall" && argc == 3) {
-        std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
-        if (!app_id) {
+    if (command == "uninstall") {
+        std::optional<BuildArguments> arguments = parse_build(argc, argv, false);
+        if (!arguments) {
             return usage();
         }
-        content::uninstall(content::InstallStore(config.data_dir()), *app_id);
+        content::uninstall(content::InstallStore(config.data_dir()), arguments->app_id,
+                           arguments->os);
         return 0;
     }
-    if (command == "verify" &&
-        (argc == 3 || (argc == 4 && std::string_view(argv[3]) == "--json"))) {
-        std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
-        return app_id ? verify(config, *app_id, argc == 4) : usage();
+    if (command == "verify") {
+        std::optional<BuildArguments> arguments = parse_build(argc, argv, true);
+        return arguments ? verify(config, *arguments) : usage();
     }
     return usage();
 }

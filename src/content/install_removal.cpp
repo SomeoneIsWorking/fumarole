@@ -14,6 +14,8 @@
 
 namespace fumarole::content {
 
+namespace {
+
 void remove_build(const InstallStore& store, const InstallRecord& record) {
     std::vector<std::filesystem::path> directories;
     std::size_t removed = 0;
@@ -46,27 +48,42 @@ void remove_build(const InstallStore& store, const InstallRecord& record) {
             std::filesystem::remove(directory, error);
         }
     }
-    lucent::info("install", "app {}: removed the {} build's {} files from {}", record.app_id,
+    lucent::info("uninstall", "app {}: removed the {} build's {} files from {}", record.app_id,
                  record.platform.os, removed, record.path.string());
 }
 
-void uninstall(const InstallStore& store, std::uint32_t app_id) {
-    std::optional<InstallRecord> record = store.load(app_id);
-    if (!record) {
-        throw std::runtime_error("app " + std::to_string(app_id) + " is not installed by fumarole");
-    }
-    if (std::filesystem::exists(record->path)) {
-        remove_build(store, *record);
+void remove(const InstallStore& store, const InstallRecord& record) {
+    if (std::filesystem::exists(record.path)) {
+        remove_build(store, record);
         std::error_code error;
-        if (std::filesystem::is_empty(record->path, error)) {
-            std::filesystem::remove(record->path, error);
+        if (std::filesystem::is_empty(record.path, error)) {
+            std::filesystem::remove(record.path, error);
         } else {
-            lucent::info("uninstall", "app {}: {} keeps files the build did not install", app_id,
-                         record->path.string());
+            lucent::info("uninstall", "app {}: {} keeps files the build did not install",
+                         record.app_id, record.path.string());
         }
     }
-    store.forget(app_id);
-    lucent::info("uninstall", "app {}: uninstalled", app_id);
+    store.forget(record.app_id, record.platform.os);
+    lucent::info("uninstall", "app {}: {} build uninstalled", record.app_id, record.platform.os);
+}
+
+} // namespace
+
+void uninstall(const InstallStore& store, std::uint32_t app_id, std::string_view os) {
+    std::vector<InstallRecord> records;
+    if (os.empty()) {
+        records = store.builds(app_id);
+    } else if (std::optional<InstallRecord> record = store.load(app_id, os)) {
+        records.push_back(std::move(*record));
+    }
+    if (records.empty()) {
+        throw std::runtime_error("app " + std::to_string(app_id) + " has no " +
+                                 (os.empty() ? std::string() : std::string(os) + " ") +
+                                 "build installed by fumarole");
+    }
+    for (const InstallRecord& record : records) {
+        remove(store, record);
+    }
 }
 
 } // namespace fumarole::content

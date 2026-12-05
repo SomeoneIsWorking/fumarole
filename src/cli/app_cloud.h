@@ -24,8 +24,9 @@ struct CloudRequest {
 // local store and in the app's Wine prefix, the launch and exit signals, and the sync.
 class AppCloud {
   public:
+    // `record` is the build whose folder holds game-relative saves, if fumarole installed one.
     AppCloud(const Config& config, account::Session& session, std::uint32_t app_id,
-             const kv::Node& app_info);
+             const kv::Node& app_info, const std::optional<content::InstallRecord>& record);
 
     // Other machines' pending work on the app, logged; remembers this client instance for the
     // exit sync.
@@ -35,9 +36,6 @@ class AppCloud {
     void signal_exit_sync_done(const cloud::SyncReport& report);
 
   private:
-    AppCloud(const Config& config, account::Session& session, std::uint32_t app_id,
-             const kv::Node& app_info, const std::optional<content::InstallRecord>& record);
-
     account::Session& session_;
     std::uint32_t app_id_;
     std::uint64_t build_id_ = 0;

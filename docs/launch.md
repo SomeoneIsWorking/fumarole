@@ -1,6 +1,6 @@
 # Launch (`src/launch/`)
 
-`fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
+`fumarole launch <appid> [--os OS] [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
 [--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk, or that the desktop Steam client installed: a Windows
 install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`), or on macOS a
 `macos` install natively with the macOS `steamclient.dylib` (Native macOS games, below). Linux
@@ -8,8 +8,9 @@ installs are refused.
 
 ## Steps
 
-1. The install record (`docs/content.md`) must exist and be complete; with none, Steam's install
-   is used, read from its libraries and never changed (`content/steam_installs.*`: each of
+1. The build's install record (`docs/content.md`; `--os` names the build, else the preferred one)
+   must exist and be complete. A game cloud-syncs its game-folder saves against that build's
+   folder. With no fumarole build of the app at all, Steam's install is used, read from its libraries and never changed (`content/steam_installs.*`: each of
    `Config::steam_roots`' `steamapps/libraryfolders.vdf`, then `appmanifest_<appid>.acf` with
    StateFlags fully installed, the game in `steamapps/common/<installdir>`). Steam's manifest does
    not name the build's OS, so it is the `oslist` app info gives an installed depot (a Windows

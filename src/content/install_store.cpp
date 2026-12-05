@@ -4,6 +4,10 @@
 #include "fs/read_file.h"
 #include "kv/key_values.h"
 
+#include <lucent/log.h>
+
+#include <algorithm>
+
 #include <charconv>
 #include <fstream>
 #include <sstream>
@@ -29,10 +33,35 @@ kv::Node leaf(std::string key, std::string value) {
 } // namespace
 
 InstallStore::InstallStore(std::filesystem::path data_dir) : dir_(std::move(data_dir)) {
+    move_one_build_records();
 }
 
-std::filesystem::path InstallStore::record_path(std::uint32_t app_id) const {
-    return dir_ / "installed" / (std::to_string(app_id) + ".vdf");
+std::filesystem::path InstallStore::app_dir(std::uint32_t app_id) const {
+    return dir_ / "installed" / std::to_string(app_id);
+}
+
+std::filesystem::path InstallStore::record_path(std::uint32_t app_id, std::string_view os) const {
+    return app_dir(app_id) / (std::string(os) + ".vdf");
+}
+
+void InstallStore::move_one_build_records() const {
+    std::vector<std::filesystem::path> flat;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(dir_ / "installed", error)) {
+        if (entry.is_regular_file() && entry.path().extension() == ".vdf") {
+            flat.push_back(entry.path());
+        }
+    }
+    for (const std::filesystem::path& path : flat) {
+        const std::optional<InstallRecord> record = read_record(path);
+        if (!record || record->app_id == 0 || record->platform.os.empty()) {
+            throw std::runtime_error(path.string() + " is not an install record");
+        }
+        const std::filesystem::path moved = record_path(record->app_id, record->platform.os);
+        std::filesystem::create_directories(moved.parent_path());
+        std::filesystem::rename(path, moved);
+        lucent::info("install", "app {}: record moved to {}", record->app_id, moved.string());
+    }
 }
 
 std::filesystem::path InstallStore::manifest_path(std::uint32_t depot_id,
@@ -41,8 +70,44 @@ std::filesystem::path InstallStore::manifest_path(std::uint32_t depot_id,
            (std::to_string(depot_id) + "_" + std::to_string(manifest_id) + ".manifest");
 }
 
-std::optional<InstallRecord> InstallStore::load(std::uint32_t app_id) const {
-    std::filesystem::path path = record_path(app_id);
+std::optional<InstallRecord> InstallStore::load(std::uint32_t app_id, std::string_view os) const {
+    if (!os.empty()) {
+        return read_record(record_path(app_id, os));
+    }
+    std::vector<InstallRecord> all = builds(app_id);
+    for (const std::string& wanted : {host_os(), std::string("windows")}) {
+        auto found = std::ranges::find_if(all, [&](const InstallRecord& record) {
+            return record.platform.os == wanted;
+        });
+        if (found != all.end()) {
+            return std::move(*found);
+        }
+    }
+    if (all.empty()) {
+        return std::nullopt;
+    }
+    return std::move(all.front());
+}
+
+std::vector<InstallRecord> InstallStore::builds(std::uint32_t app_id) const {
+    std::vector<std::filesystem::path> paths;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(app_dir(app_id), error)) {
+        if (entry.is_regular_file() && entry.path().extension() == ".vdf") {
+            paths.push_back(entry.path());
+        }
+    }
+    std::ranges::sort(paths);
+    std::vector<InstallRecord> records;
+    for (const std::filesystem::path& path : paths) {
+        if (std::optional<InstallRecord> record = read_record(path)) {
+            records.push_back(std::move(*record));
+        }
+    }
+    return records;
+}
+
+std::optional<InstallRecord> InstallStore::read_record(const std::filesystem::path& path) {
     if (!std::filesystem::exists(path)) {
         return std::nullopt;
     }
@@ -96,13 +161,17 @@ void InstallStore::save(const InstallRecord& record) const {
     kv::Node root;
     root.children.push_back(std::move(install));
 
-    std::filesystem::path path = record_path(record.app_id);
+    std::filesystem::path path = record_path(record.app_id, record.platform.os);
     std::filesystem::create_directories(path.parent_path());
     fs::write_file_atomically(path, kv::write_text(root), fs::kSharedFile);
 }
 
-void InstallStore::forget(std::uint32_t app_id) const {
-    std::filesystem::remove(record_path(app_id));
+void InstallStore::forget(std::uint32_t app_id, std::string_view os) const {
+    std::filesystem::remove(record_path(app_id, os));
+    std::error_code error;
+    if (std::filesystem::is_empty(app_dir(app_id), error)) {
+        std::filesystem::remove(app_dir(app_id), error);
+    }
 }
 
 void InstallStore::save_manifest(const Manifest& manifest) const {

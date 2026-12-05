@@ -4,7 +4,6 @@
 #include "account/product_info.h"
 #include "content/cdn.h"
 #include "content/content_service.h"
-#include "content/install_removal.h"
 #include "fs/relative_path.h"
 
 #include <lucent/zip.h>
@@ -51,7 +50,8 @@ Installer::Installer(account::Session& session, const InstallStore& store,
 }
 
 InstallReport Installer::install(const InstallRequest& requested) {
-    const std::optional<InstallRecord> previous = store_.load(requested.app_id);
+    const std::optional<InstallRecord> previous =
+        store_.load(requested.app_id, requested.platform.os);
     InstallRequest request = requested;
     if (request.platform.os.empty()) {
         request.platform.os = previous ? previous->platform.os : host_os();
@@ -81,15 +81,10 @@ InstallReport Installer::install(const InstallRequest& requested) {
     } else if (previous) {
         record.path = previous->path;
     } else {
-        std::string_view folder = info.text("config/installdir");
-        record.path = apps_root_ / std::string(folder.empty() ? record.name : folder);
+        record.path = default_path(info, request.platform.os);
     }
     for (const DepotChoice& depot : depots) {
         record.depots.push_back({depot.depot_id, depot.manifest_id, depot.size});
-    }
-    if (previous && previous->platform.os != request.platform.os &&
-        std::filesystem::exists(previous->path)) {
-        remove_build(store_, *previous);
     }
     record.complete = false;
     std::filesystem::create_directories(record.path);
@@ -108,6 +103,12 @@ InstallReport Installer::install(const InstallRequest& requested) {
     store_.save(record);
     report.record = std::move(record);
     return report;
+}
+
+std::filesystem::path Installer::default_path(const kv::Node& app_info,
+                                              const std::string& os) const {
+    std::string_view folder = app_info.text("config/installdir");
+    return apps_root_ / os / std::string(folder.empty() ? app_info.text("common/name") : folder);
 }
 
 DownloadStats Installer::fetch(const std::vector<DepotChoice>& depots,
@@ -169,15 +170,14 @@ void Installer::install_shared(const kv::Node& app_info, const InstallRequest& r
                 wanted.push_back(depot);
             }
         }
-        std::optional<InstallRecord> previous = store_.load(source);
+        std::optional<InstallRecord> previous = store_.load(source, request.platform.os);
         InstallRecord record = previous.value_or(InstallRecord{});
         record.app_id = source;
         record.name = source_info.text("common/name");
         record.platform = request.platform;
         record.build_id = source_info.text("depots/branches/public/buildid");
         if (!previous) {
-            std::string_view folder = source_info.text("config/installdir");
-            record.path = apps_root_ / std::string(folder.empty() ? record.name : folder);
+            record.path = default_path(source_info, request.platform.os);
         }
         for (const DepotChoice& depot : wanted) {
             std::erase_if(record.depots, [&](const InstalledDepot& installed) {

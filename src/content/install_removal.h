@@ -3,15 +3,13 @@
 #include "content/install_store.h"
 
 #include <cstdint>
+#include <string_view>
 
 namespace fumarole::content {
 
-// Removes the files `record`'s manifests list, then its directories left empty; anything else in
-// the folder (saves a game wrote there) stays. Installing another OS's build does this first.
-void remove_build(const InstallStore& store, const InstallRecord& record);
-
-// `fumarole uninstall`: the app's build removed, its folder too when nothing else is left in it,
-// then its record. Throws when fumarole did not install the app.
-void uninstall(const InstallStore& store, std::uint32_t app_id);
+// `fumarole uninstall`: removes the files the build's manifests list and the directories they leave
+// empty, then its folder when nothing else is in it, then its record; files a game wrote there
+// stay. An empty OS removes every build. Throws when fumarole installed no such build.
+void uninstall(const InstallStore& store, std::uint32_t app_id, std::string_view os);
 
 } // namespace fumarole::content

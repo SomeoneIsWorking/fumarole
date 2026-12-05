@@ -38,7 +38,7 @@ Redistributables redistributables_of(const kv::Node& app_info, const Platform& p
                                      const InstallStore& store) {
     Redistributables out;
     for (const SharedDepot& shared : shared_depots(app_info, platform)) {
-        const std::optional<InstallRecord> source = store.load(shared.app_id);
+        const std::optional<InstallRecord> source = store.load(shared.app_id, platform.os);
         const std::optional<Manifest> manifest =
             source ? installed_manifest(*source, shared.depot_id, store) : std::nullopt;
         if (!source || !manifest) {

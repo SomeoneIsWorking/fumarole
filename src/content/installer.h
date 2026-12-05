@@ -26,7 +26,7 @@ struct InstallRequest {
     std::uint32_t app_id = 0;
     // An empty OS is the recorded install's, else the host's.
     Platform platform;
-    // Install directory; defaults to the recorded one, else <apps root>/<installdir>.
+    // Install directory; defaults to the recorded one, else <apps root>/<os>/<installdir>.
     std::optional<std::filesystem::path> path;
     // Called about once a second while depots download.
     std::function<void(const InstallProgress&)> progress;
@@ -39,7 +39,8 @@ struct InstallReport {
 };
 
 // `fumarole install`: picks the app's depots, fetches keys, request codes and manifests, downloads
-// each depot into the install directory and records the result for verify and update.
+// each depot into the install directory and records the result for verify and update. Each OS's
+// build is its own install; installing one leaves the others alone.
 class Installer {
   public:
     Installer(account::Session& session, const InstallStore& store,
@@ -48,6 +49,8 @@ class Installer {
     InstallReport install(const InstallRequest& requested);
 
   private:
+    // Where a build goes when it has no recorded folder; each OS has its own.
+    std::filesystem::path default_path(const kv::Node& app_info, const std::string& os) const;
     // Downloads `depots` into `dir`, reporting progress for `progress_app_id`.
     DownloadStats fetch(const std::vector<DepotChoice>& depots, const std::filesystem::path& dir,
                         const InstallRequest& request, std::uint32_t progress_app_id) const;

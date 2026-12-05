@@ -10,5 +10,9 @@ side. On the first launch in a prefix, Snakebird's `_CommonRedist\DotNet\3.5` sc
 for each language pack, before it gets to `netfx20a_x64.msi`. The real shared prefix has no
 `CommonRedist\.NET\3.5` key either, so its next Snakebird launch would run this too.
 
+A third run in that prefix, after two runs were stopped mid-install, ended after 5 minutes with
+`SETUP EXIT CODE - 1603` (`dd_dotnetfx35install.txt`), and the launcher did not start the game.
+Whether a single uninterrupted run in a fresh prefix also fails has not been checked yet.
+
 Expected: the redistributable step finishes in about the time the installer takes offline, without
 a download attempt per language.
