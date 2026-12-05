@@ -1,0 +1,45 @@
+# XNA games on FNA, applied at launch as an overlay
+
+Status: planned; waiting on dxmt-mac for the runner's layout and the fix table.
+
+## What was asked
+
+The user (2026-12-05, Mac, relayed by dxmt-mac; recorded in opensu `docs/plans/dxmt.md`): "I
+don't care about Dust running, I want fumarole + proton + DXMT and XNA working", and "I'm thinking
+about both adding FNA to mac proton and DX9 to DXMT". The FNA route works on the Mac: Dust's
+Windows build on FNA 26.12, FNA3D's Direct3D 11 through DXMT on `GE-Proton11-12-macos-2`
+(geproton-mac 7f953e4, 6fb89e5). The redirect belongs in fumarole's launch, with the runner
+supplying the pieces.
+
+Contract, from Painted Wall (2026-12-05):
+
+- FNA's files from the runner's `dist/fna` (`FNA.dll`, `FNA.NetStub.dll`, `SDL3.dll`,
+  `FNA3D.dll`, `FAudio.dll`, `libtheorafile.dll`) go beside the game's exe, not in `x86/`.
+- The game's XNA-referencing assemblies are relinked with the runner's `fna-relink`.
+- WMV videos are converted to `.ogv` beside them.
+- Launch environment: `FNA3D_FORCE_DRIVER=D3D11` and `SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0`.
+- All of it goes in an overlay folder; the install stays as Steam shipped it and `fumarole verify`
+  passes.
+
+Also asked, if fumarole's: a 64-bit stand-in for Dust's 32-bit `SteamWrapper.dll`, so the game can
+run 64-bit without the 32-bit JIT's hitches.
+
+## Design (to confirm against the runner)
+
+- The runner offers FNA when it carries `dist/fna` (path relative to its `bin/wine` to be
+  confirmed).
+- A game takes the FNA route when it is a .NET program (`launcher/pe_image.*`'s test, host side)
+  with an assembly beside it that references `Microsoft.Xna.Framework`.
+- Overlay: `<data>/overlays/<appid>/<os>/`, a tree mirroring the install where every file is a
+  symlink into the install except the ones the route replaces or adds (relinked assemblies, FNA's
+  files, `.ogv` videos). The game starts from the overlay's exe in the overlay's directory, so the
+  .NET loader finds the overlay's assemblies first. It is rebuilt when the install's build or the
+  runner's FNA changes.
+- The launch sets the two environment variables only on this route.
+
+## Open questions for dxmt-mac
+
+- The runner's layout: where `dist/fna`, `fna-relink` and the WMV converter sit, and how each is
+  run (arguments, outputs, exit codes).
+- The fix table: the in-place changes on the Mac's Dust install, path by path.
+- Whether `fna-relink` also needs the original XNA assemblies or other references beside it.
