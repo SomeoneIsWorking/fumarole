@@ -2,7 +2,7 @@
 
 Status: open.
 
-Found 2026-12-05 on Fedora (GE-Proton11-16) while checking two Snakebird (357300) builds side by
+Found 2026-12-05 on Fedora (system Wine 11.22 Staging) while checking two Snakebird (357300) builds side by
 side. On the first launch in a prefix, Snakebird's `_CommonRedist\DotNet\3.5` script runs
 `dotnetfx35.exe /q /norestart`. The game shows nothing for more than 6 minutes. The installer's
 `%TEMP%\dd_dotnetfx35error.txt` logs one failed BITS download about every 30 s
