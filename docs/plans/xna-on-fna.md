@@ -1,10 +1,15 @@
 # XNA games on the runner's FNA
 
-Status: built on branch `fna-launch`, waiting for the Mac proof with runner -4. fumarole starts an
+Status: built 2026-12-05. fumarole starts an
 XNA game through the runner's FNA loader, `fna/fna-launch.exe` (geproton-mac f6c6806), which
 relinks its assemblies in memory; no game file is changed and no overlay is built
 (`docs/launch.md`). On Fedora, with a runner that has no loader, the prepared command for Dust is
-unchanged apart from `FUMAROLE_GAME`, and Dust reached its title screen.
+unchanged apart from `FUMAROLE_GAME`, and Dust reached its title screen. On the Mac (dxmt-mac,
+runner -4 = geproton-mac 84c68e1, FNA fork 76281d6): the launch logged the route, `236090-fna.log`
+began with `FNA3D Driver: D3D11 / D3D11 Adapter: Apple M2`, the game then stopped at its WMV
+splash as decided, and `verify` stayed clean (871 files). In a new prefix the .NET 4.0 entry ran
+instead of being skipped; that launch then failed in the wine-mono removal
+(`docs/issues/wine-mono-removal-1605.md`).
 
 Earlier, on 2026-12-05: an overlay folder of symlinks, relinked assemblies (`fna-relink`, first
 on the host, then through Wine) and FNA's natives. It was proven on the Mac with runners -3, then
