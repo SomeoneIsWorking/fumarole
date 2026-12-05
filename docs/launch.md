@@ -63,8 +63,13 @@ installs are refused.
      copies of what they point at (`WinePrefix::own_system_files`): a prefix Proton made links its
      DLLs into the Proton build's read-only files, which no installer can replace, and a delete
      through such a link under Wine removes the runner's file.
-   - .NET Framework entries (key under `CommonRedist\.NET\<version>`) under Wine
-     (`launcher/dotnet_on_wine.*`) follow winetricks' recipe. A Proton runner's `wine.inf` writes
+   - .NET Framework entries (key under `CommonRedist\.NET\<version>`) under Wine run only for a
+     game whose executable is a .NET program, one with a CLR runtime header (`launcher/pe_image.*`).
+     Steam lists them for games that never load .NET too (a Unity game brings its own Mono), and the
+     prefix's runtime stands in, as with Proton; the launcher logs `<version> skipped; the game is
+     not a .NET program`. A game started through a native launcher that runs a .NET program is
+     judged by the launcher. The entries that run (`launcher/dotnet_on_wine.*`) follow winetricks'
+     recipe. A Proton runner's `wine.inf` writes
      the `.NET` and `XNA` keys so Steam skips what wine-mono stands in for, so a .NET 4.0 or older
      entry counts as run only while Microsoft's `mscoree.dll` (not Wine's placeholder) is in place.
      Before its installer the prefix is readied: wine-mono's MSI products removed (a product whose

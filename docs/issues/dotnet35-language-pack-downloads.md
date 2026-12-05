@@ -1,6 +1,11 @@
 # The .NET 3.5 SP1 redistributable spends minutes retrying language pack downloads
 
-Status: open.
+Status: fixed 2026-12-05 for games that do not use .NET. A game whose executable has no CLR
+runtime header skips its .NET scripts (`docs/launch.md`). On Fedora (GE-Proton11-16) Snakebird
+from a new prefix logged `3.5 SP1 skipped; the game is not a .NET program` and its frame showed
+the title menu. Dust from a new prefix still ran its .NET 4.0 entry (that run was stopped for low
+memory during the installer). The installer's own slowness and the 1603 remain for a real .NET
+3.5 game, if one turns up.
 
 Found 2026-12-05 on Fedora (system Wine 11.22 Staging) while checking two Snakebird (357300) builds side by
 side. On the first launch in a prefix, Snakebird's `_CommonRedist\DotNet\3.5` script runs

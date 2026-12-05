@@ -77,7 +77,7 @@ int run() {
         std::wstring scripts(size, L'\0');
         scripts.resize(
             GetEnvironmentVariableW(launch::kInstallScriptsVariableW, scripts.data(), size));
-        if (!run_install_scripts(scripts)) {
+        if (!run_install_scripts(scripts, game)) {
             note(L"a redistributable did not install; not starting the game");
             return 1;
         }

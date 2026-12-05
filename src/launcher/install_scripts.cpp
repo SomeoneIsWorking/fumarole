@@ -3,6 +3,7 @@
 #include "kv/key_values.h"
 #include "launch/launcher_contract.h"
 #include "launcher/dotnet_on_wine.h"
+#include "launcher/pe_image.h"
 #include "launcher/report.h"
 #include "launcher/windows_host.h"
 
@@ -160,7 +161,8 @@ bool run_entry(const kv::Node& entry, const std::wstring& install_dir) {
     return true;
 }
 
-bool run_script(const std::wstring& script, const std::wstring& install_dir) {
+bool run_script(const std::wstring& script, const std::wstring& install_dir,
+                bool game_uses_dotnet) {
     std::ifstream file(script, std::ios::binary);
     if (!file) {
         report(L"cannot read " + script);
@@ -183,6 +185,11 @@ bool run_script(const std::wstring& script, const std::wstring& install_dir) {
         const bool runtime_missing =
             dotnet && lays_mscoree(*dotnet) && running_on_wine() && !microsoft_mscoree_installed();
         const bool done = key && key_exists(*key) && !runtime_missing;
+        if (dotnet && running_on_wine() && !game_uses_dotnet) {
+            note(L"install script " + script + L": " + widen(entry.key) +
+                 L" skipped; the game is not a .NET program");
+            continue;
+        }
         if (requirements_met(entry) && !done) {
             pending.emplace_back(&entry, std::move(key));
         }
@@ -221,7 +228,7 @@ class ShimDialogsOff {
 
 } // namespace
 
-bool run_install_scripts(const std::wstring& spec) {
+bool run_install_scripts(const std::wstring& spec, const std::wstring& game) {
     std::vector<std::wstring> fields;
     for (size_t start = 0;;) {
         const size_t end = spec.find(launch::kInstallScriptsSeparator, start);
@@ -236,8 +243,9 @@ bool run_install_scripts(const std::wstring& spec) {
         return false;
     }
     const ShimDialogsOff shim_dialogs_off;
+    const bool game_uses_dotnet = is_dotnet_program(game);
     for (size_t i = 0; i < fields.size(); i += 2) {
-        if (!run_script(fields[i], fields[i + 1])) {
+        if (!run_script(fields[i], fields[i + 1], game_uses_dotnet)) {
             return false;
         }
     }
