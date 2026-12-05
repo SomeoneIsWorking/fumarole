@@ -1,7 +1,17 @@
 # XNA games on FNA, applied at launch as an overlay
 
-Status: built on branch `fna-overlay`, waiting for the Mac proof. On Fedora, Dust on GE-Proton11-16
-(no `fna/`) still reaches its title and gets no overlay.
+Status: built 2026-12-05. On Fedora, Dust on GE-Proton11-16 (no `fna/`) still reaches its title
+and gets no overlay. On the Mac (dxmt-mac, runner GE-Proton11-12-macos-3), with Dust's install
+restored and verifying clean (871 files), the first launch built the overlay. Its relinked
+`DustAET.exe` and `SteamWrapped.dll` were byte-identical to the hand-tested copies, FNA3D started
+on Direct3D 11, and the game then stopped at its WMV splash in Theorafile, as decided. The second
+launch reused the overlay, and `verify` stayed clean. With an `.ogv` splash dropped in by hand, the
+game ran from the overlay.
+
+Coming from the runner (dxmt-mac): `fna-relink` becomes `fna/relink/fna-relink.exe`, a .NET
+Framework 4.0 program run through the runner's Wine, so no host .NET (Android, arm64). Its
+SteamWrapped fix keyed to one assembly goes, with FNA providing XNA's non-public
+`GraphicsAdapter.IsProfileSupported` instead.
 
 ## What was asked
 
