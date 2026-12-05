@@ -89,6 +89,16 @@ installs are refused.
      runner is a Proton build: its wined3d imports vkd3d from there, and Wine's prefix update copies
      into `system32` only the DLLs on its search path, so without it every Direct3D game fails to
      load `wined3d.dll`.
+   - Prefix update (`prefix_update.*`): Wine updates a prefix on the first start of a Wine build it
+     was not last updated for (`.update-timestamp` against the mtime of the build's `wine.inf`,
+     `WinePrefix::needs_update`). That update registers `mscoree` from `rundll32`. Microsoft's
+     shows a .NET dialog there, and the update, and so the game, waits on it. So when the prefix
+     holds Microsoft's `mscoree` (`WinePrefix::has_microsoft_mscoree`) and needs an update, the host
+     runs `wine wineboot -u` itself with the command's environment and `mscoree=` added to
+     `WINEDLLOVERRIDES`. It then waits for that Wine session to end (`wineserver -w`), so no
+     service keeps `mscoree` off. This happens in `prepare`, so a `--json` caller gets an updated
+     prefix too. With wine-mono, Wine's own update runs, since registering its `mscoree` updates
+     wine-mono.
 4. Without `--json` Wine runs as a child in that directory with that environment and the host waits
    for it; then it signs in again as the launch's client instance, syncs the cloud (no uploads or
    deletes with `--no-cloud-upload`) and signals the exit sync, also after a crash. `launch` exits

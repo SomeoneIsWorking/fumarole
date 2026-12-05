@@ -1,5 +1,7 @@
 #include "launcher/dotnet_on_wine.h"
 
+#include "launch/wine_file_marker.h"
+
 #include "launcher/msi_registration.h"
 #include "launcher/report.h"
 #include "launcher/windows_host.h"
@@ -29,9 +31,6 @@ constexpr std::array<const wchar_t*, 2> kStandInKeys = {
     L"Software\\Valve\\Steam\\Apps\\CommonRedist\\.NET",
     L"Software\\Valve\\Steam\\Apps\\CommonRedist\\XNA",
 };
-// Wine marks its builtin and placeholder PE files with this text at offset 0x40.
-constexpr std::streamoff kWineMarkerOffset = 0x40;
-constexpr std::string_view kWineMarker = "Wine ";
 
 std::wstring windows_dir() {
     std::array<wchar_t, MAX_PATH> buffer{};
@@ -114,14 +113,6 @@ bool remove_wine_mono() {
     return true;
 }
 
-bool is_wine_placeholder(const std::wstring& path) {
-    std::ifstream file(path, std::ios::binary);
-    std::array<char, 16> marker{};
-    file.seekg(kWineMarkerOffset);
-    file.read(marker.data(), static_cast<std::streamsize>(marker.size()));
-    return file && std::string_view(marker.data(), marker.size()).starts_with(kWineMarker);
-}
-
 // Wine's mscoree.dll in both system directories; `Sysnative` reaches the 64-bit one from this
 // 32-bit process.
 bool delete_placeholder_mscoree() {
@@ -132,7 +123,7 @@ bool delete_placeholder_mscoree() {
     }
     for (const std::wstring& path : paths) {
         if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES ||
-            !is_wine_placeholder(path)) {
+            !launch::is_wine_file(path)) {
             continue;
         }
         note(L"deleting Wine's placeholder " + path);
@@ -167,7 +158,7 @@ bool lays_mscoree(DotnetVersion version) {
 bool microsoft_mscoree_installed() {
     const std::wstring path = windows_dir() + L"\\system32\\mscoree.dll";
     return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES &&
-           !is_wine_placeholder(path);
+           !launch::is_wine_file(path);
 }
 
 bool prepare_for_dotnet() {

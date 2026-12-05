@@ -95,6 +95,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
             launcher/install_scripts.cpp
             launcher/dotnet_on_wine.cpp
             launcher/msi_registration.cpp
+            launch/wine_file_marker.cpp
             kv/key_values.cpp)
         set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME fumarole-launch)
         target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 msi)
@@ -144,6 +145,8 @@ add_library(fumarole_core STATIC
     content/verifier.cpp
     launch/launch_option.cpp
     launch/wine_prefix.cpp
+    launch/wine_file_marker.cpp
+    launch/prefix_update.cpp
     launch/wine_launch.cpp
     launch/stop_catcher.cpp
 )

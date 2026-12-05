@@ -3,6 +3,7 @@
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"
 #include "launch/launcher_contract.h"
+#include "launch/prefix_update.h"
 #include "launch/stop_catcher.h"
 #include "launch/wine_prefix.h"
 
@@ -259,6 +260,10 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     const std::filesystem::path vkd3d = command.wine.parent_path().parent_path() / "lib" / "vkd3d";
     if (std::filesystem::is_directory(vkd3d)) {
         command.environment.emplace_back("WINEDLLPATH", vkd3d.string());
+    }
+    // With wine-mono, Wine's own update must run: registering its mscoree updates wine-mono.
+    if (prefix.has_microsoft_mscoree() && prefix.needs_update(command.wine)) {
+        update_prefix_without_mscoree(command);
     }
     return command;
 }

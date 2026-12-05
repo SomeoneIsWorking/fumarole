@@ -26,6 +26,11 @@ class WinePrefix {
     // links the prefix's DLLs into its read-only files) becomes a copy of what it points at, so an
     // installer can replace it and nothing run in the prefix reaches the runner's files.
     void own_system_files() const;
+    // Whether `system32\mscoree.dll` is Microsoft's (the .NET Framework installer's), not Wine's.
+    bool has_microsoft_mscoree() const;
+    // Whether `wine`'s first start here will update the prefix: wineboot's rule,
+    // `.update-timestamp` against the mtime of the build's wine.inf.
+    bool needs_update(const std::filesystem::path& wine) const;
 
   private:
     WinePrefix(std::filesystem::path root, std::string user_name);

@@ -1,5 +1,7 @@
 #include "launch/wine_prefix.h"
 
+#include "launch/wine_file_marker.h"
+
 #include <lucent/log.h>
 
 #include <algorithm>
@@ -10,6 +12,8 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+
+#include <sys/stat.h>
 #include <vector>
 
 namespace fumarole::launch {
@@ -212,6 +216,25 @@ WinePrefix WinePrefix::shared(const fs::path& data_dir, std::string user_name) {
     WinePrefix prefix(data_dir / "prefix", std::move(user_name));
     adopt_app_prefixes(data_dir / "prefixes", prefix.root_, prefix.user_name_);
     return prefix;
+}
+
+bool WinePrefix::has_microsoft_mscoree() const {
+    const std::filesystem::path mscoree =
+        root_ / "drive_c" / "windows" / "system32" / "mscoree.dll";
+    return std::filesystem::is_regular_file(mscoree) && !is_wine_file(mscoree);
+}
+
+bool WinePrefix::needs_update(const std::filesystem::path& wine) const {
+    const std::filesystem::path inf =
+        wine.parent_path().parent_path() / "share" / "wine" / "wine.inf";
+    struct stat info{};
+    if (::stat(inf.c_str(), &info) != 0) {
+        return false;
+    }
+    std::ifstream stamp(root_ / ".update-timestamp");
+    std::string recorded;
+    stamp >> recorded;
+    return !recorded.starts_with("disable") && recorded != std::to_string(info.st_mtime);
 }
 
 void WinePrefix::own_system_files() const {

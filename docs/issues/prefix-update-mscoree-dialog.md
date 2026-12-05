@@ -1,6 +1,16 @@
 # A Wine prefix update stops behind a .NET dialog once Microsoft's .NET is installed
 
-Status: open.
+Status: fixed 2026-12-05. Cause: Wine's update runs `wine.inf`'s `11,,mscoree.dll,1`, which
+calls `DllRegisterServer` in the prefix's `mscoree.dll`; with Microsoft's there (`mscoree=native`)
+its shim raises the dialog in `rundll32`. When the prefix holds Microsoft's `mscoree` and the
+runner will update it, `WineLauncher::prepare` now runs the update itself with `mscoree=` and
+waits for that Wine session to end (`docs/launch.md`). On Fedora, switching the shared prefix
+from GE-Proton11-16 to system Wine 11.22 and back logged `updating for <wine> with mscoree off`
+each time, and both runs' frames showed Dust's title.
+
+Dead end: putting `mscoree=` in the launcher's `WINEDLLOVERRIDES` and having fumarole-launch set
+the game's overrides back. Wine's session services (`mscorsvw`) kept `mscoree` off, and DustAET.exe
+still failed with `mscoree.dll not found`.
 
 Reported 2026-12-05 by dxmt-mac (Mac, fumarole 82e5edc, runner GE-Proton11-12-macos-2, a new Wine
 build), `fumarole launch 2985610 --wine <runner>/bin/wine` from Painted Wall: the first launch
