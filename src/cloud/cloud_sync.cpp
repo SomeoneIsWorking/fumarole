@@ -8,6 +8,7 @@
 #include "kv/key_values.h"
 
 #include <lucent/log.h>
+#include <lucent/text.h>
 
 #include <charconv>
 #include <fstream>
@@ -52,6 +53,12 @@ struct Entry {
     Action action = Action::kNone;
 };
 
+// Steam Cloud names a file case-insensitively and lists it lowercased; a game may create its save
+// folder in any case. Entries, the record and the read-back all match by this key.
+std::string cloud_key(std::string_view path) {
+    return lucent::text::ascii_lower(path);
+}
+
 template <class Number> Number number_of(std::string_view text) {
     Number value = 0;
     std::from_chars(text.data(), text.data() + text.size(), value);
@@ -81,9 +88,9 @@ Record load_record(const std::filesystem::path& path) {
     record.change_number = number_of<std::uint64_t>(cloud->text("change_number"));
     if (const kv::Node* files = cloud->find("files")) {
         for (const kv::Node& file : files->children) {
-            record.files[file.key] = SyncedFile{std::string(file.text("sha")),
-                                                number_of<std::uint64_t>(file.text("timestamp")),
-                                                number_of<std::uint32_t>(file.text("size"))};
+            record.files[cloud_key(file.key)] = SyncedFile{
+                std::string(file.text("sha")), number_of<std::uint64_t>(file.text("timestamp")),
+                number_of<std::uint32_t>(file.text("size"))};
         }
     }
     return record;
@@ -158,24 +165,31 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
             ++report.skipped;
             continue;
         }
-        Entry& entry = entries[file.path];
+        Entry& entry = entries[cloud_key(file.path)];
+        entry.path = file.path;
         entry.cloud = &file;
         entry.cloud_sha = file.persist_state == kPersisted ? crypto::to_hex(file.sha) : "";
     }
     for (auto& [path, local] : paths_.local_files()) {
-        Entry& entry = entries[path];
+        Entry& entry = entries[cloud_key(path)];
+        if (entry.path.empty()) {
+            entry.path = path;
+        }
         entry.local = local.path;
         entry.local_platforms = local.platforms;
     }
-    for (const auto& [path, file] : record.files) {
-        entries[path].recorded_sha = file.sha_hex;
+    for (const auto& [key, file] : record.files) {
+        Entry& entry = entries[key];
+        if (entry.path.empty()) {
+            entry.path = key;
+        }
+        entry.recorded_sha = file.sha_hex;
     }
 
     std::vector<Entry*> conflicts;
-    for (auto& [path, entry] : entries) {
-        entry.path = path;
+    for (auto& [key, entry] : entries) {
         if (entry.local.empty()) {
-            std::optional<std::filesystem::path> local = paths_.local_path(path);
+            std::optional<std::filesystem::path> local = paths_.local_path(entry.path);
             if (!local) {
                 ++report.skipped;
                 continue;
@@ -187,10 +201,10 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
         }
         entry.action = decide(entry, cloud_moved);
         if (entry.action == Action::kNone && !entry.cloud_sha.empty()) {
-            record.files[path] = synced(*entry.cloud);
+            record.files[key] = synced(*entry.cloud);
             ++report.current;
         } else if (entry.action == Action::kNone) {
-            record.files.erase(path);
+            record.files.erase(key);
         } else if (entry.action == Action::kConflict) {
             conflicts.push_back(&entry);
         }
@@ -226,7 +240,8 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
     CloudBackup backup(storage_.backups_dir(), app_id_, listing);
     std::vector<Upload> uploads;
     std::vector<std::string> deletes;
-    for (auto& [path, entry] : entries) {
+    for (auto& [key, entry] : entries) {
+        const std::string& path = entry.path;
         bool local_unsynced = !entry.local_sha.empty() && entry.local_sha != entry.recorded_sha;
         switch (entry.action) {
         case Action::kDownload:
@@ -235,7 +250,7 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
             }
             write_cloud_file(entry.local, service_.download(app_id_, *entry.cloud),
                              entry.cloud->timestamp);
-            record.files[path] = synced(*entry.cloud);
+            record.files[key] = synced(*entry.cloud);
             ++report.downloaded;
             lucent::info("cloud", "{}: downloaded, {} bytes", path, entry.cloud->size);
             break;
@@ -244,7 +259,7 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
                 backup.keep_local(path, entry.local);
             }
             std::filesystem::remove(entry.local);
-            record.files.erase(path);
+            record.files.erase(key);
             ++report.removed_here;
             lucent::info("cloud", "{}: deleted in the cloud, removed here", path);
             break;
@@ -272,7 +287,7 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
     }
 
     if (!uploads.empty() || !deletes.empty()) {
-        for (auto& [path, entry] : entries) {
+        for (auto& [key, entry] : entries) {
             bool replaced =
                 entry.action == Action::kUpload || entry.action == Action::kDeleteInCloud;
             if (replaced && !entry.cloud_sha.empty()) {
@@ -283,27 +298,27 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
         CloudListing after = service_.list(app_id_);
         std::map<std::string, const CloudFile*> now;
         for (const CloudFile& file : after.files) {
-            now[file.path] = &file;
+            now[cloud_key(file.path)] = &file;
         }
         for (const Upload& upload : uploads) {
-            auto found = now.find(upload.path);
+            auto found = now.find(cloud_key(upload.path));
             if (found == now.end() || found->second->persist_state != kPersisted ||
                 found->second->sha != crypto::sha1(upload.contents)) {
                 throw std::runtime_error("cloud file " + upload.path +
                                          " does not read back as uploaded");
             }
-            record.files[upload.path] = synced(*found->second);
+            record.files[cloud_key(upload.path)] = synced(*found->second);
             ++report.uploaded;
             lucent::info("cloud", "{}: read back from the cloud, SHA-1 {} matches", upload.path,
                          crypto::to_hex(found->second->sha));
         }
         for (const std::string& path : deletes) {
-            auto found = now.find(path);
+            auto found = now.find(cloud_key(path));
             if (found != now.end() && found->second->persist_state == kPersisted) {
                 throw std::runtime_error("cloud file " + path +
                                          " is still listed after its delete");
             }
-            record.files.erase(path);
+            record.files.erase(cloud_key(path));
             ++report.deleted_in_cloud;
         }
         report.change_number = after.change_number;

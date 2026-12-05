@@ -77,6 +77,12 @@ must be gone, and the record takes the new change number.
   "local_time","cloud_time"}]}` with status 3. The caller runs the game, then
   `fumarole cloud <appid> --exited`, which continues the launch's client instance the same way.
 - `fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] [--json]`: one sync.
+  With `--json` it prints the conflicts as `launch --json` does (status 3), and nothing when the
+  sync completes.
+- Cloud file names match case-insensitively (`cloud_sync.cpp` `cloud_key`): Steam lists them
+  lowercased, while a game creates its save folder in any case (`SavedGames/DustAET`). The
+  listing, the files here and the sync record pair by the lowercased name; a file keeps the
+  cloud's spelling when the cloud has it.
 - `fumarole cloud <appid> --backup DIR`: every persisted cloud file and the listing into
   `DIR/<UTC time>-change<n>/`; read-only on the cloud.
 
