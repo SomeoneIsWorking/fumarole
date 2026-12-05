@@ -16,7 +16,7 @@ Contract, from Painted Wall (2026-12-05):
 - FNA's files from the runner's `dist/fna` (`FNA.dll`, `FNA.NetStub.dll`, `SDL3.dll`,
   `FNA3D.dll`, `FAudio.dll`, `libtheorafile.dll`) go beside the game's exe, not in `x86/`.
 - The game's XNA-referencing assemblies are relinked with the runner's `fna-relink`.
-- WMV videos are converted to `.ogv` beside them.
+- WMV videos are converted to `.ogv` beside them. Dropped: see Video conversion cost below.
 - Launch environment: `FNA3D_FORCE_DRIVER=D3D11` and `SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0`.
 - All of it goes in an overlay folder; the install stays as Steam shipped it and `fumarole verify`
   passes.
@@ -57,5 +57,8 @@ game either.
 
 The way out whose cost does not depend on the game is for the runner's FNA to play WMV itself
 (Windows Media Video and Audio decoded where FNA reads video), which removes the conversion step.
-That is the runner's (dxmt-mac). Until it exists, fumarole would convert once per install build,
-all videos in parallel, cached in the overlay.
+That is the runner's (dxmt-mac).
+
+The user decided (2026-12-05, Fedora session), on whether fumarole converts until then: "We don't
+need any fallbacks, it can stay broken until then". fumarole does not convert videos; an XNA game
+that plays a WMV video fails at that video until the runner's FNA plays WMV.
