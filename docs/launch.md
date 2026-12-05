@@ -98,8 +98,10 @@ installs are refused.
      FNA (`<runner>/fna/FNA.dll`, geproton-mac's `add-fna.sh`) and the game's executable is a .NET
      program with a top-level assembly that references `Microsoft.Xna.Framework`, the game starts
      from `<data>/overlays/<appid>/<os>`. The overlay mirrors the install: directories are real,
-     every file a symlink into the install. `fna/relink/fna-relink <fna> <install> <out>
-     <assemblies>` (needs `dotnet` on the host) replaces the top-level .exe and .dll files, and
+     every file a symlink into the install. `wine fna/relink/fna-relink.exe <fna> <install> <out>
+     <assemblies>`, a .NET Framework 4.0 program run in the game's prefix with the game's
+     environment after the prefix update (directories as `Z:` paths; no .NET on the host), replaces
+     the top-level .exe and .dll files, and
      FNA's six native libraries from `fna/` sit beside the exe. Exit status 1 from `fna-relink`
      (an XNA member FNA lacks) fails the launch. The overlay is rebuilt when the install's build
      id or `fna/SOURCE` changes (`.fumarole-overlay` holds both). The environment adds

@@ -8,10 +8,11 @@ on Direct3D 11, and the game then stopped at its WMV splash in Theorafile, as de
 launch reused the overlay, and `verify` stayed clean. With an `.ogv` splash dropped in by hand, the
 game ran from the overlay.
 
-Coming from the runner (dxmt-mac): `fna-relink` becomes `fna/relink/fna-relink.exe`, a .NET
-Framework 4.0 program run through the runner's Wine, so no host .NET (Android, arm64). Its
-SteamWrapped fix keyed to one assembly goes, with FNA providing XNA's non-public
-`GraphicsAdapter.IsProfileSupported` instead.
+`fna-relink` is `fna/relink/fna-relink.exe` (geproton-mac 66f6d11), a .NET Framework 4.0
+program that fumarole runs through the runner's Wine in the game's prefix, so the host needs no
+.NET (Android, arm64). Built on branch `fna-relink-wine`, waiting for the Mac proof with the
+runner that carries it. Coming from the runner (dxmt-mac): its SteamWrapped fix keyed to one
+assembly goes, with FNA providing XNA's non-public `GraphicsAdapter.IsProfileSupported` instead.
 
 ## What was asked
 

@@ -66,15 +66,20 @@ void replace(const std::filesystem::path& file, const std::filesystem::path& wit
     std::filesystem::rename(file, with);
 }
 
-void build(const content::InstallRecord& record, const std::filesystem::path& fna,
-           const std::filesystem::path& root, const std::vector<std::string>& assemblies) {
+void build(const content::InstallRecord& record, const WineCommand& command,
+           const std::filesystem::path& fna, const std::filesystem::path& root,
+           const std::vector<std::string>& assemblies) {
     std::filesystem::remove_all(root);
     mirror(record.path, root);
     const std::filesystem::path relinked = root / ".fna-relink";
     std::filesystem::create_directory(relinked);
-    std::vector<std::string> arguments{fna.string(), record.path.string(), relinked.string()};
+    // A .NET Framework program run in the game's prefix; Wine opens a directory given as a unix
+    // path in Explorer, so every directory goes as a Z: path.
+    std::vector<std::string> arguments{wine_drive_path(fna / "relink" / "fna-relink.exe"),
+                                       wine_drive_path(fna), wine_drive_path(record.path),
+                                       wine_drive_path(relinked)};
     arguments.insert(arguments.end(), assemblies.begin(), assemblies.end());
-    const int status = run_and_wait(fna / "relink" / "fna-relink", arguments, {});
+    const int status = run_and_wait(command.wine, arguments, command.environment);
     if (status != 0) {
         throw std::runtime_error("fna-relink refused app " + std::to_string(record.app_id) +
                                  " (exit " + std::to_string(status) + ")");
@@ -115,7 +120,7 @@ std::optional<FnaRoute> FnaOverlays::route(const content::InstallRecord& record,
         }
         lucent::info("launch", "app {}: building its FNA overlay in {}", record.app_id,
                      root.string());
-        build(record, fna, root, assemblies);
+        build(record, command, fna, root, assemblies);
         fs::write_file_atomically(root / kStampName, stamp, fs::kSharedFile);
     }
     return FnaRoute{.root = root,

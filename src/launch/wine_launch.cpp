@@ -212,13 +212,6 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                               ? command.executable.parent_path()
                               : install_relative(record.path, option.working_dir);
 
-    // An XNA game on a runner with FNA starts from its overlay, the install left as shipped.
-    const std::optional<FnaRoute> fna = FnaOverlays(data_dir_).route(record, command);
-    if (fna) {
-        command.working_dir = fna->root / command.working_dir.lexically_relative(record.path);
-        command.executable = fna->root / command.executable.lexically_relative(record.path);
-    }
-
     const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
     command.prefix = prefix.root();
     stage_binaries(command.prefix);
@@ -230,14 +223,6 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     command.log = std::filesystem::absolute(
         request.log.value_or(data_dir_ / "logs" / (std::to_string(record.app_id) + ".log")));
     std::filesystem::create_directories(command.log.parent_path());
-
-    command.arguments = {std::string(kStagedDir) + "\\" + kLauncherName,
-                         wine_drive_path(command.executable)};
-    for (std::string& argument : split_command_line(option.arguments)) {
-        command.arguments.push_back(std::move(argument));
-    }
-    command.arguments.insert(command.arguments.end(), request.extra_arguments.begin(),
-                             request.extra_arguments.end());
 
     command.environment = {
         {"WINEPREFIX", command.prefix.string()},
@@ -264,14 +249,27 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     if (std::filesystem::is_directory(vkd3d)) {
         command.environment.emplace_back("WINEDLLPATH", vkd3d.string());
     }
-    if (fna) {
-        command.environment.insert(command.environment.end(), fna->environment.begin(),
-                                   fna->environment.end());
-    }
     // With wine-mono, Wine's own update must run: registering its mscoree updates wine-mono.
     if (prefix.has_microsoft_mscoree() && prefix.needs_update(command.wine)) {
         update_prefix_without_mscoree(command);
     }
+
+    // An XNA game on a runner with FNA starts from its overlay, the install left as shipped. Its
+    // relink runs in the prefix, so after the update.
+    if (const std::optional<FnaRoute> fna = FnaOverlays(data_dir_).route(record, command)) {
+        command.working_dir = fna->root / command.working_dir.lexically_relative(record.path);
+        command.executable = fna->root / command.executable.lexically_relative(record.path);
+        command.environment.insert(command.environment.end(), fna->environment.begin(),
+                                   fna->environment.end());
+    }
+
+    command.arguments = {std::string(kStagedDir) + "\\" + kLauncherName,
+                         wine_drive_path(command.executable)};
+    for (std::string& argument : split_command_line(option.arguments)) {
+        command.arguments.push_back(std::move(argument));
+    }
+    command.arguments.insert(command.arguments.end(), request.extra_arguments.begin(),
+                             request.extra_arguments.end());
     return command;
 }
 
