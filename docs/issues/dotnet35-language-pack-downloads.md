@@ -16,3 +16,16 @@ Whether a single uninterrupted run in a fresh prefix also fails has not been che
 
 Expected: the redistributable step finishes in about the time the installer takes offline, without
 a download attempt per language.
+
+## What the user said (2026-12-05, Fedora session)
+
+"Can't we substitute .NET?", then "We replaced Mono with .NET so XNA will work but now we replaced
+XNA with FNA so who knows", then on whether to build it: "I'm not sure, figure it out please".
+
+Snakebird does not use .NET: it is a Unity game with its own Mono (`Snakebird_Data/Mono`), and
+`Snakebird.exe` is a native PE that imports no `mscoree`. Steam lists the .NET 3.5 installer for it
+anyway. Dust still needs Microsoft's runtime whichever library serves XNA: its `SteamWrapped.dll`
+patches JIT-compiled code, which only works on Microsoft's CLR (`dust-needs-xna-redist.md`).
+
+Fix to build: a game whose executable is not a .NET program skips its .NET scripts, and wine-mono
+or whatever runtime the prefix holds stands in, as with Proton. A .NET game keeps running them.
