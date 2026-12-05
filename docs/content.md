@@ -74,7 +74,8 @@ else the first recorded (`InstallStore::load`).
 `fumarole installed [--json]` lists every recorded build from the store alone, with no network and
 no account (`InstallStore::all`), by appid, then OS. Text: `appid os state path`, tab-separated.
 JSON: one array of `{"app_id","name","os","path","state","build_id"}`, `state` being `installed`
-or `installing`. Front ends list installs with it rather than reading `installed/`.
+or `installing`. Front ends list installs with it rather than reading `installed/`. Painted Wall (5bccd42e) reads only this output; the JSON fields are a contract with it, so
+any change goes to its agent before it lands.
 
 ## verify
 
