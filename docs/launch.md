@@ -105,8 +105,8 @@ installs are refused.
      directory stays the game's. The environment adds `FNA3D_FORCE_DRIVER=D3D11`,
      `SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0` and `FNA_LAUNCH_LOG` (`<log dir>/<appid>-fna.log`, the
      loader's and the game's console output). The prefix needs .NET Framework 4, which the game's
-     redistributables install. WMV videos are not converted: until the runner's FNA plays WMV, a
-     game fails at a WMV video (the user's decision, in the plan).
+     redistributables install. The runner's FNA plays XNA's `.wmv` videos itself (Media
+     Foundation through winedmo); fumarole converts nothing.
    - Prefix update (`prefix_update.*`): Wine updates a prefix on the first start of a Wine build it
      was not last updated for (`.update-timestamp` against the mtime of the build's `wine.inf`,
      `WinePrefix::needs_update`). That update registers `mscoree` from `rundll32`. Microsoft's

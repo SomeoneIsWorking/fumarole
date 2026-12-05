@@ -90,3 +90,8 @@ That is the runner's (dxmt-mac).
 The user decided (2026-12-05, Fedora session), on whether fumarole converts until then: "We don't
 need any fallbacks, it can stay broken until then". fumarole does not convert videos; an XNA game
 that plays a WMV video fails at that video until the runner's FNA plays WMV.
+
+Done in the runner (dxmt-mac, runner -4: geproton-mac ef2b557 and 99a2751, FNA fork 6ad3ae5):
+FNA plays `.wmv` through Media Foundation's Source Reader, with winedmo built against LGPL
+FFmpeg 8.0.1. On the Mac, through fumarole ca73ace and Dust's unmodified files, the splash played
+to the end (357 frames in 15.0 s, 1280x720 at 24 fps, stereo audio) and the game went on past it.
