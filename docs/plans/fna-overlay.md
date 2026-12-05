@@ -43,3 +43,19 @@ run 64-bit without the 32-bit JIT's hitches.
   run (arguments, outputs, exit codes).
 - The fix table: the in-place changes on the Mac's Dust install, path by path.
 - Whether `fna-relink` also needs the original XNA assemblies or other references beside it.
+
+## Video conversion cost (2026-12-05, Fedora session)
+
+The user, on converting WMV videos to `.ogv`: "hmm this might be costly", then: "It would be a
+mistake to take Dust as measurement, we aren't making a Dust emulator".
+
+Converting re-encodes every second of a game's video before it can start. Its cost and disk use
+grow with how much video a game ships, and some XNA games ship much more than Dust. FNA's
+`VideoPlayer` decodes only Theora, and with a `.wmv` and no `.ogv` it crashes in Theorafile
+(dxmt-mac), so the videos cannot be skipped. Conversion cannot be done lazily from outside the
+game either.
+
+The way out whose cost does not depend on the game is for the runner's FNA to play WMV itself
+(Windows Media Video and Audio decoded where FNA reads video), which removes the conversion step.
+That is the runner's (dxmt-mac). Until it exists, fumarole would convert once per install build,
+all videos in parallel, cached in the overlay.
