@@ -18,6 +18,11 @@ Success means:
 - Fewer intrusions from Valve's client on every OS: no client window, update prompt, overlay or
   focus steal around an openSU launch (user, 2026-10-28: "so we get less intrusions from Steam
   Client").
+- General, never per title (user, 2026-12-05): "Look I'm trying to make macOS + Android, x64 +
+  arm64 Steam + Proton etc etc etc so no work should be specific to Dust, I only downloaded it on
+  macOS to test fumarole + proton". Targets: macOS and Android hosts, x64 and arm64, Steam games
+  through Proton-style Wine runners. A test game (Dust) proves a mechanism; it never shapes one,
+  and no code, rule or fix is keyed to one title.
 
 Non-goals:
 - Emulation. Never answer "owned" or make up a ticket. No Goldberg code or design.
