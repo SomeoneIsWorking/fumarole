@@ -203,6 +203,12 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     WineCommand command;
     command.app_id = record.app_id;
     command.wine = find_wine(request.wine);
+    if (request.wrapper) {
+        if (!std::filesystem::is_regular_file(*request.wrapper)) {
+            throw std::runtime_error("no wrapper at " + request.wrapper->string());
+        }
+        command.wrapper = std::filesystem::absolute(*request.wrapper);
+    }
     command.executable = install_relative(record.path, option.executable);
     if (!std::filesystem::is_regular_file(command.executable)) {
         throw std::runtime_error("launch option " + option.key + " names " + option.executable +
@@ -272,7 +278,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
 }
 
 int WineLauncher::run(const WineCommand& command) {
-    std::string wine = command.wine.string();
+    std::string wine = command.wrapper.value_or(command.wine).string();
     std::vector<std::string> arguments = command.arguments;
     std::vector<char*> argv;
     argv.push_back(wine.data());

@@ -569,8 +569,9 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
             *record, *option, arguments.request, redistributables);
         if (arguments.json) {
             print_launch_json({command.app_id, record->platform.os, command.executable,
-                               command.working_dir, command.prefix, command.log, command.wine,
-                               command.arguments, command.environment},
+                               command.working_dir, command.prefix, command.log,
+                               command.wrapper.value_or(command.wine), command.arguments,
+                               command.environment},
                               pending);
             return 0;
         }
@@ -603,7 +604,8 @@ int usage(std::FILE* out = stderr) {
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
         "[--json]\n"
         "       fumarole verify <appid> [--os OS] [--json] | uninstall <appid> [--os OS]\n"
-        "       fumarole launch <appid> [--os OS] [--wine WINE] [--log FILE] [--json] "
+        "       fumarole launch <appid> [--os OS] [--wine WINE] [--wrapper PROGRAM] [--log FILE] "
+        "[--json] "
         "[--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n"
         "       fumarole steam-host --steam-dir DIR -- GAME [arguments]   (macOS; run by "
@@ -734,6 +736,8 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
             arguments.os = argv[++i];
         } else if (flag == "--wine" && i + 1 < argc) {
             arguments.request.wine = std::filesystem::path(argv[++i]);
+        } else if (flag == "--wrapper" && i + 1 < argc) {
+            arguments.request.wrapper = std::filesystem::path(argv[++i]);
         } else if (flag == "--no-cloud-upload") {
             arguments.cloud.upload = false;
         } else if (flag == "--keep" && i + 1 < argc) {

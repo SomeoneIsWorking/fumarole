@@ -27,7 +27,13 @@ installs are refused.
    starts.
 3. `wine_launch.*`:
    - Wine: `--wine` (a path, or a name looked up on PATH), else `wine` on PATH. Which Wine build
-     to use (system, a bundled runner) is the caller's choice; openSU passes it later.
+     to use (system, a bundled runner) is the caller's choice. `--wrapper PROGRAM` runs the Wine
+     command's arguments through PROGRAM instead of `wine`, with the same environment: Painted Wall
+     passes umu-run under a Proton build, so Proton's own launcher sets up the prefix (DXVK,
+     VKD3D-Proton, protonfixes; it only adds files the prefix lacks) and starts
+     `fumarole-launch.exe` as it is. `--wine` still names the build's `wine` for the prefix checks
+     below. With a bare Proton `wine` the game gets Wine's own wined3d
+     (`docs/issues/proton-runner-without-dxvk.md`).
    - Prefix: `<data>/prefix`, one for every game (`wine_prefix.*`, which also maps the Windows
      user's folders for Auto-Cloud files: `steamuser` when Proton's Wine named the user that, else
      the login name). The first use folds in the per-app prefixes `<data>/prefixes/<appid>` that

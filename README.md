@@ -43,7 +43,7 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
                                 # --json prints a progress line a second, then the installed record
     fumarole verify <appid> [--json]  # check an install's sizes and SHA-1 against its manifests
     fumarole uninstall <appid>        # remove an install fumarole made; files the game wrote stay
-    fumarole launch <appid> [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
+    fumarole launch <appid> [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json] [--no-cloud-upload]
                     [--keep local|cloud] [-- ARGS]
                                 # sync the app's cloud, run a Windows install under Wine (or on
                                 # macOS a macOS install natively) with fumarole's steamclient,

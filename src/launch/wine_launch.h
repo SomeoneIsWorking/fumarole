@@ -19,6 +19,8 @@ namespace fumarole::launch {
 struct WineCommand {
     std::uint32_t app_id = 0;
     std::filesystem::path wine;
+    // What runs `arguments` in place of `wine`, if anything (`WineLaunchRequest::wrapper`).
+    std::optional<std::filesystem::path> wrapper;
     std::vector<std::string> arguments;
     std::vector<std::pair<std::string, std::string>> environment;
     std::filesystem::path working_dir;
@@ -30,6 +32,9 @@ struct WineCommand {
 struct WineLaunchRequest {
     // A path, or a name looked up on PATH; default `wine`.
     std::optional<std::filesystem::path> wine;
+    // A program given Wine's arguments in its place: umu-run, which starts a Proton build's own
+    // launcher (DXVK, VKD3D-Proton, its fixes). `wine` still names the build's Wine.
+    std::optional<std::filesystem::path> wrapper;
     // The steamclient's log; default `<data>/logs/<appid>.log`.
     std::optional<std::filesystem::path> log;
     // Appended after the launch option's arguments.
