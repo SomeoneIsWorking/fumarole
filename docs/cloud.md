@@ -41,7 +41,9 @@ case-insensitive), subfolders when `recursive`. Steam's `steam_autocloud.vdf` ma
   uncommitted file later); deletes `Cloud.ClientDeleteFile#1` (`is_explicit_delete`); then
   `Cloud.CompleteAppUploadBatchBlocking#1` with the batch's EResult.
 - Signals: `Cloud.SignalAppLaunchIntent#1` before the game starts (its pending operations of other
-  machines are logged and passed on), `Cloud.SignalAppExitSyncDone#1` after the post-exit sync,
+  machines are logged and passed on; when Steam holds the launch for them with EResult 108
+  TooManyPending, the intent is sent again with `ignore_pending_operations`, Steam's "Play
+  anyway"), `Cloud.SignalAppExitSyncDone#1` after the post-exit sync,
   `Cloud.ClientConflictResolution#1` when the player settled a conflict.
 
 ## Sync rule (`cloud_sync.*`)
@@ -68,7 +70,8 @@ must be gone, and the record takes the new change number.
 
 ## Flow
 
-- `fumarole launch <appid>`: sign in, `SignalAppLaunchIntent`, sync; conflicts stop the launch (exit
+- `fumarole launch <appid>`: sign in, `SignalAppLaunchIntent` (sent again past another machine's
+  pending work, as above), sync; conflicts stop the launch (exit
   status 3). Any other sync failure (a refused upload, a lost connection) is a warning and the game
   starts with the files already here, as Steam's "play anyway"; a failed exit sync is a warning too,
   and the launch exits with the game's status. The launch's client instance id is kept in `userdata/<appid>/launch.vdf`. Then Wine

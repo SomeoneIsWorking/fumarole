@@ -48,15 +48,21 @@ AppCloud::AppCloud(const Config& config, account::Session& session, std::uint32_
 }
 
 std::vector<cloud::PendingOperation> AppCloud::signal_launch_intent() {
-    std::vector<cloud::PendingOperation> pending = service_.signal_launch_intent(app_id_);
+    const cloud::LaunchIntent intent = service_.signal_launch_intent(app_id_, false);
+    for (const cloud::PendingOperation& operation : intent.pending) {
+        lucent::warn("cloud", "app {}: machine {} has an {} (updated {})", app_id_,
+                     operation.machine_name, cloud::pending_operation_name(operation.operation),
+                     operation.updated);
+    }
+    if (intent.held) {
+        // Steam's "Play anyway": the sync's conflict check still guards the files.
+        lucent::warn("cloud", "app {}: Steam held the launch for those; launching anyway", app_id_);
+        service_.signal_launch_intent(app_id_, true);
+    }
     launch_record_.save(session_.client_instance_id());
     lucent::info("cloud", "app {}: launch intent sent, {} pending operations elsewhere", app_id_,
-                 pending.size());
-    for (const cloud::PendingOperation& operation : pending) {
-        lucent::warn("cloud", "app {}: machine {} has pending operation {} (updated {})", app_id_,
-                     operation.machine_name, operation.operation, operation.updated);
-    }
-    return pending;
+                 intent.pending.size());
+    return intent.pending;
 }
 
 cloud::SyncReport AppCloud::sync(const CloudRequest& request, bool after_session) {

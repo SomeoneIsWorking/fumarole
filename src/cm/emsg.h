@@ -52,5 +52,6 @@ inline constexpr int kResultFail = 2;
 inline constexpr int kResultFileNotFound = 9;
 inline constexpr int kResultAccessDenied = 15;
 inline constexpr int kResultExpired = 27;
+inline constexpr int kResultTooManyPending = 108;
 
 } // namespace fumarole::cm

@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <stdexcept>
+#include <utility>
 
 namespace fumarole::cloud {
 
@@ -24,13 +25,17 @@ constexpr long kHttpLastSuccess = 299;
 constexpr std::array<const char*, 8> kHttpMethods = {"",    "GET",    "HEAD",    "POST",
                                                      "PUT", "DELETE", "OPTIONS", "PATCH"};
 
+std::runtime_error refused(const char* method, const std::string& subject, int eresult) {
+    return std::runtime_error(std::string(method) + " for " + subject + " refused with EResult " +
+                              std::to_string(eresult));
+}
+
 template <class Response>
 Response call(cm::Client& client, const char* method, const google::protobuf::MessageLite& request,
               const std::string& subject) {
     cm::Packet packet = client.call_service(method, request, true, kCallTimeout);
     if (packet.eresult() != cm::kResultOk) {
-        throw std::runtime_error(std::string(method) + " for " + subject +
-                                 " refused with EResult " + std::to_string(packet.eresult()));
+        throw refused(method, subject, packet.eresult());
     }
     return packet.parse<Response>();
 }
@@ -228,23 +233,36 @@ void CloudService::write(std::uint32_t app_id, std::uint64_t build_id,
     }
 }
 
-std::vector<PendingOperation> CloudService::signal_launch_intent(std::uint32_t app_id) {
+const char* pending_operation_name(int operation) {
+    static_assert(k_ECloudPendingRemoteOperationAppSessionSuspended == 4);
+    constexpr std::array<const char*, 5> kNames = {"none", "app session active",
+                                                   "upload in progress", "upload pending",
+                                                   "app session suspended"};
+    return operation >= 0 && std::cmp_less(operation, kNames.size()) ? kNames.at(operation)
+                                                                     : "unknown";
+}
+
+LaunchIntent CloudService::signal_launch_intent(std::uint32_t app_id, bool ignore_pending) {
+    constexpr const char* kMethod = "Cloud.SignalAppLaunchIntent#1";
     CCloud_AppLaunchIntent_Request request;
     request.set_appid(app_id);
     request.set_client_id(session_.client_instance_id());
     request.set_machine_name(account::kMachineName);
-    request.set_ignore_pending_operations(false);
+    request.set_ignore_pending_operations(ignore_pending);
     request.set_os_type(account::kOsTypeLinuxUnknown);
-    auto response =
-        call<CCloud_AppLaunchIntent_Response>(session_.client(), "Cloud.SignalAppLaunchIntent#1",
-                                              request, "app " + std::to_string(app_id));
-    std::vector<PendingOperation> pending;
-    for (const auto& operation : response.pending_remote_operations()) {
-        pending.push_back(PendingOperation{static_cast<int>(operation.operation()),
-                                           operation.machine_name(),
-                                           operation.time_last_updated()});
+    cm::Packet packet = session_.client().call_service(kMethod, request, true, kCallTimeout);
+    LaunchIntent intent;
+    intent.held = !ignore_pending && packet.eresult() == cm::kResultTooManyPending;
+    if (packet.eresult() != cm::kResultOk && !intent.held) {
+        throw refused(kMethod, "app " + std::to_string(app_id), packet.eresult());
     }
-    return pending;
+    auto response = packet.parse<CCloud_AppLaunchIntent_Response>();
+    for (const auto& operation : response.pending_remote_operations()) {
+        intent.pending.push_back(PendingOperation{static_cast<int>(operation.operation()),
+                                                  operation.machine_name(),
+                                                  operation.time_last_updated()});
+    }
+    return intent;
 }
 
 void CloudService::signal_exit_sync_done(std::uint32_t app_id, bool uploads_completed,

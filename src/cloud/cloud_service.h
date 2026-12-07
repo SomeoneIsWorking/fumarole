@@ -39,6 +39,16 @@ struct PendingOperation {
     std::uint32_t updated = 0;
 };
 
+// The ECloudPendingRemoteOperation name of `operation`.
+const char* pending_operation_name(int operation);
+
+// Steam's answer to a launch intent. `held`: Steam refused the launch for the pending operations
+// (EResult TooManyPending), which only a launch intent that ignores them goes past.
+struct LaunchIntent {
+    bool held = false;
+    std::vector<PendingOperation> pending;
+};
+
 // One file to upload: its cloud path, contents and last write time (Unix seconds).
 struct Upload {
     std::string path;
@@ -65,7 +75,7 @@ class CloudService {
     void write(std::uint32_t app_id, std::uint64_t build_id, const std::vector<Upload>& uploads,
                const std::vector<std::string>& deletes);
 
-    std::vector<PendingOperation> signal_launch_intent(std::uint32_t app_id);
+    LaunchIntent signal_launch_intent(std::uint32_t app_id, bool ignore_pending);
     void signal_exit_sync_done(std::uint32_t app_id, bool uploads_completed, bool uploads_required);
     void report_conflict_resolution(std::uint32_t app_id, bool chose_local_files);
 
