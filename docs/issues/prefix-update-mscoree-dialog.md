@@ -15,7 +15,10 @@ Wine's own stamp), not on every launch.
 
 Fix: `update_prefix_without_mscoree` also disables `mscorsvw.exe` for the update's session
 (`mscorsvw.exe=d`), so the services do not start there; the game's own session runs them with
-`mscoree` on as before. To be seen on the Mac.
+`mscoree` on as before. Shown on the Mac 2026-12-08 by mac-rc (fumarole 8c5aff5, the runner's
+`wine.inf` touched, Dust run in a Wine virtual desktop off the player's screen): the update logged,
+the two `clr_optimization` services refused quietly (`failed to start: 126`), no box and no
+`mscorsvw.exe` import error, Dust on FNA 14 s after the update began.
 
 Status (first fix): fixed 2026-12-05. Cause: Wine's update runs `wine.inf`'s `11,,mscoree.dll,1`, which
 calls `DllRegisterServer` in the prefix's `mscoree.dll`; with Microsoft's there (`mscoree=native`)
