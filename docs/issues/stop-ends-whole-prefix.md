@@ -13,5 +13,5 @@ in the prefix.
 
 Not yet fixed. Painted Wall runs one game at a time, so a player meets this only with a second
 fumarole game started outside it (as runner-mac's test was). The fix needs a way to tell one game's
-Wine processes from another's on macOS (the processes' Windows parent chain through `winedbg`-free
-`wine tasklist`-style enumeration, or a wineserver per game through separate prefixes).
+Wine processes from another's on macOS: the Windows process tree under the game's own process, or
+a prefix (and so a wineserver) per game.
