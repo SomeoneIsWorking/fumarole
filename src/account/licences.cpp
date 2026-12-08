@@ -4,8 +4,11 @@
 
 #include <lucent/log.h>
 
+#include <array>
+#include <cctype>
 #include <charconv>
 #include <stdexcept>
+#include <string_view>
 
 namespace fumarole::account {
 
@@ -53,6 +56,34 @@ Licences::Licences(Session& session) : session_(session), product_info_(session.
                  active_packages_, owned_apps_.size(), owned_depots_.size());
 }
 
+std::string app_oslist(const kv::Node& app) {
+    if (const std::string_view own = app.text("common/oslist"); !own.empty()) {
+        return std::string(own);
+    }
+    constexpr std::array<std::string_view, 3> systems{"windows", "macos", "linux"};
+    std::array<bool, systems.size()> found{};
+    if (const kv::Node* depots = app.find("depots")) {
+        for (const kv::Node& depot : depots->children) {
+            if (depot.key.empty() || !std::isdigit(static_cast<unsigned char>(depot.key.front()))) {
+                continue;
+            }
+            const std::string_view oslist = depot.text("config/oslist");
+            for (std::size_t i = 0; i < systems.size(); ++i) {
+                found[i] = found[i] || oslist.find(systems[i]) != std::string_view::npos;
+            }
+        }
+    }
+    std::string out;
+    for (std::size_t i = 0; i < systems.size(); ++i) {
+        if (found[i]) {
+            out += out.empty() ? "" : ",";
+            out += systems[i];
+        }
+    }
+    // Steam takes an app that names no system anywhere as a Windows app.
+    return out.empty() ? std::string("windows") : out;
+}
+
 std::vector<AppInfo> Licences::describe(std::span<const std::uint32_t> app_ids) {
     std::vector<AppInfo> out;
     for (const auto& [app_id, app] : product_info_.apps(app_ids)) {
@@ -60,7 +91,7 @@ std::vector<AppInfo> Licences::describe(std::span<const std::uint32_t> app_ids) 
         info.app_id = app_id;
         info.name = app.text("common/name");
         info.type = app.text("common/type");
-        info.oslist = app.text("common/oslist");
+        info.oslist = app_oslist(app);
         out.push_back(std::move(info));
     }
     return out;

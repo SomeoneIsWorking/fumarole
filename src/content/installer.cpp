@@ -42,6 +42,27 @@ Manifest fetch_manifest(ContentService& service, ServerPool& servers, const Depo
     return manifest;
 }
 
+// The host's build where the app ships one, else Windows, else the first system it names.
+std::string default_os(const kv::Node& info) {
+    const std::string systems = account::app_oslist(info);
+    const auto names = [&systems](std::string_view os) {
+        for (std::size_t start = 0; start <= systems.size();) {
+            const std::size_t end = std::min(systems.find(',', start), systems.size());
+            if (std::string_view(systems).substr(start, end - start) == os) {
+                return true;
+            }
+            start = end + 1;
+        }
+        return false;
+    };
+    for (const std::string& os : {host_os(), std::string("windows")}) {
+        if (names(os)) {
+            return os;
+        }
+    }
+    return systems.substr(0, systems.find(','));
+}
+
 } // namespace
 
 Installer::Installer(account::Session& session, const InstallStore& store,
@@ -53,9 +74,6 @@ InstallReport Installer::install(const InstallRequest& requested) {
     const std::optional<InstallRecord> previous =
         store_.load(requested.app_id, requested.platform.os);
     InstallRequest request = requested;
-    if (request.platform.os.empty()) {
-        request.platform.os = previous ? previous->platform.os : host_os();
-    }
     account::Licences licences(session_);
     if (!licences.owns(request.app_id)) {
         throw std::runtime_error("app " + std::to_string(request.app_id) +
@@ -63,6 +81,9 @@ InstallReport Installer::install(const InstallRequest& requested) {
     }
     account::ProductInfo product_info(session_.client());
     const kv::Node info = product_info.app(request.app_id);
+    if (request.platform.os.empty()) {
+        request.platform.os = previous ? previous->platform.os : default_os(info);
+    }
 
     std::vector<DepotChoice> depots = select_depots(info, request.platform, licences);
     if (depots.empty()) {

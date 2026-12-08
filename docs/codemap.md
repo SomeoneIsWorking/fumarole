@@ -18,7 +18,7 @@
 | `src/account/session.*` | Refresh-token logon, licence list and game connect tokens. |
 | `src/account/web_login.*` | The account's Steam web login (`steamLoginSecure`) from its refresh token, for `fumarole web-session`. See `docs/account.md`. |
 | `src/account/product_info.*` | PICS product info: app and package KeyValues, app access tokens. |
-| `src/account/licences.*` | Licences to owned app and depot ids (package info); app names. |
+| `src/account/licences.*` | Licences to owned app and depot ids (package info); app names; the systems an app ships for (`app_oslist`: its `common/oslist`, else its depots', else Windows). |
 | `src/account/tickets.*` | App ownership and encrypted app ticket requests, the ownership ticket layout and validity checks. |
 | `src/account/auth_tickets.*` | Auth session tickets: game connect token + session header + ownership ticket, registered by `ClientAuthList`. |
 | `src/fs/relative_path.*` | A Steam-given file name (`\` or `/` separated) as a safe relative path: manifest entries, cloud files. |
@@ -46,7 +46,7 @@
 | `src/fs/read_file.*` | A whole file's bytes. |
 | `src/content/install_removal.*` | `uninstall`: one build's files and record, or every build's. |
 | `src/content/steam_installs.*` | A game the desktop Steam client installed, read from its libraries, as the record `launch` takes. |
-| `src/content/installer.*` | `install`: licences, app info, depots, keys, manifests, downloads, record; the app's shared depots into their own app's folder. |
+| `src/content/installer.*` | `install`: licences, app info, the build when no `--os` is given (the recorded one, else the host's where the app ships it, else Windows), depots, keys, manifests, downloads, record; the app's shared depots into their own app's folder. |
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
 | `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine. See `docs/steamclient.md`. |
 | `src/steamclient/exports.cpp` | DLL boundary: `CreateInterface`, `Steam_BGetCallback`, `Steam_FreeLastCallback`, `Steam_GetAPICallResult`; Steam2's `SteamStartup`, `SteamSetUser`, `SteamIsAppSubscribed`, `SteamBlockingCall`, `SteamCleanup` for the copy staged as `steam.dll`. |

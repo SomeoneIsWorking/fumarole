@@ -16,9 +16,13 @@ struct AppInfo {
     std::uint32_t app_id = 0;
     std::string name;
     std::string type;
-    // Steam's common/oslist: the systems it ships for, "windows,macos,linux" or a part of it.
+    // The systems it ships for (`app_oslist`).
     std::string oslist;
 };
+
+// The systems an app ships for in Steam's oslist spelling ("windows,macos,linux" or a part):
+// its common/oslist, else the systems its depots name, else Windows, as Steam takes such an app.
+std::string app_oslist(const kv::Node& app);
 
 // What the account owns: its active licences resolved to app ids through PICS package info.
 class Licences {
