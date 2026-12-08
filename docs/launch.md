@@ -32,7 +32,9 @@ installs are refused.
      passes umu-run under a Proton build, so Proton's own launcher sets up the prefix (DXVK,
      VKD3D-Proton, protonfixes; it only adds files the prefix lacks) and starts
      `fumarole-launch.exe` as it is. `--wine` still names the build's `wine` for the prefix checks
-     below. With a bare Proton `wine` the game gets Wine's own wined3d
+     below. With Microsoft's `mscoree` in the prefix, `PROTON_USE_XALIA=0`: Proton's
+     Xalia is a .NET 4.8 program and would ask to download it
+     (`docs/issues/xalia-asks-for-dotnet-48.md`). With a bare Proton `wine` the game gets Wine's own wined3d
      (`docs/issues/proton-runner-without-dxvk.md`).
    - Prefix: `<data>/prefix`, one for every game (`wine_prefix.*`, which also maps the Windows
      user's folders for Auto-Cloud files: `steamuser` when Proton's Wine named the user that, else

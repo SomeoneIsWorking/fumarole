@@ -256,6 +256,10 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     if (std::filesystem::is_directory(vkd3d)) {
         command.environment.emplace_back("WINEDLLPATH", vkd3d.string());
     }
+    // Proton's Xalia is a .NET 4.8 program, which Microsoft's .NET 4.0 here cannot run.
+    if (prefix.has_microsoft_mscoree()) {
+        command.environment.emplace_back("PROTON_USE_XALIA", "0");
+    }
     // With wine-mono, Wine's own update must run: registering its mscoree updates wine-mono.
     if (prefix.has_microsoft_mscoree() && prefix.needs_update(command.wine)) {
         update_prefix_without_mscoree(command);
