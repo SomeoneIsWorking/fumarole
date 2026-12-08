@@ -1,6 +1,23 @@
 # A Wine prefix update stops behind a .NET dialog once Microsoft's .NET is installed
 
-Status: fixed 2026-12-05. Cause: Wine's update runs `wine.inf`'s `11,,mscoree.dll,1`, which
+Reopened 2026-12-08. The player, on the Mac, with a screenshot of Wine's "Unable to find a version of
+the runtime to run this application" box: "dust showed this, I dismissed it a few times then the
+game started, it also takes a while to start, should be looked into". Dust's log (Painted Wall
+18:49Z, runner GE-Proton11-12-macos-x86_64 after runner-mac renewed its `wine.inf`): `updating for
+<wine> with mscoree off` at 18:49:28, then `mscoree.dll (which is needed by
+...\Framework64\v4.0.30319\mscorsvw.exe) not found` and `service clr_optimization_v4.0.30319_64
+failed to start`, the same for the 32-bit one; the game started at 18:49:49.
+
+Cause: the update's Wine session starts the services Microsoft's .NET registered, its native image
+services (`mscorsvw.exe`), and with `mscoree` off each fails to load and raises the box. The 21 s is
+`wineboot -u` itself, once after a runner's `wine.inf` changes (`WinePrefix::needs_update` follows
+Wine's own stamp), not on every launch.
+
+Fix: `update_prefix_without_mscoree` also disables `mscorsvw.exe` for the update's session
+(`mscorsvw.exe=d`), so the services do not start there; the game's own session runs them with
+`mscoree` on as before. To be seen on the Mac.
+
+Status (first fix): fixed 2026-12-05. Cause: Wine's update runs `wine.inf`'s `11,,mscoree.dll,1`, which
 calls `DllRegisterServer` in the prefix's `mscoree.dll`; with Microsoft's there (`mscoree=native`)
 its shim raises the dialog in `rundll32`. When the prefix holds Microsoft's `mscoree` and the
 runner will update it, `WineLauncher::prepare` now runs the update itself with `mscoree=` and

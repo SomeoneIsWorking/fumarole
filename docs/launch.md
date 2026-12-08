@@ -127,7 +127,8 @@ installs are refused.
      shows a .NET dialog there, and the update, and so the game, waits on it. So when the prefix
      holds Microsoft's `mscoree` (`WinePrefix::has_microsoft_mscoree`) and needs an update, the host
      runs `wine wineboot -u` itself with the command's environment and `mscoree=` added to
-     `WINEDLLOVERRIDES`. It then waits for that Wine session to end (`wineserver -w`), so no
+     `WINEDLLOVERRIDES`, and `mscorsvw.exe=d` so .NET's native image services, which the session
+     starts and which cannot load without `mscoree`, raise no runtime box. It then waits for that Wine session to end (`wineserver -w`), so no
      service keeps `mscoree` off. This happens in `prepare`, so a `--json` caller gets an updated
      prefix too. With wine-mono, Wine's own update runs, since registering its `mscoree` updates
      wine-mono.
