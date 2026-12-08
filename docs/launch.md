@@ -115,6 +115,12 @@ installs are refused.
      loader's and the game's console output). The prefix needs .NET Framework 4, which the game's
      redistributables install. The runner's FNA plays XNA's `.wmv` videos itself (Media
      Foundation through winedmo); fumarole converts nothing.
+   - PopCap's Steam wrapper (`popcap_wrapper.*`): a game whose `properties/partner.xml` sets
+     `VistaCompliant` gets `-changedir` after its arguments. On Windows 6 and later the wrapper
+     otherwise relaunches the game with `-changedir="<folder>\"`, whose trailing backslash escapes
+     the closing quote, and the game stops at "Invalid command line parameter: -changedir" (Zuma's
+     Revenge, 3620; Plants vs. Zombies has the same wrapper). Given `-changedir`, the wrapper passes
+     it first and the game starts. The same defect shows on Windows.
    - Prefix update (`prefix_update.*`): Wine updates a prefix on the first start of a Wine build it
      was not last updated for (`.update-timestamp` against the mtime of the build's `wine.inf`,
      `WinePrefix::needs_update`). That update registers `mscoree` from `rundll32`. Microsoft's

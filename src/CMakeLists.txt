@@ -150,6 +150,7 @@ add_library(fumarole_core STATIC
     launch/pe_image.cpp
     launch/child_process.cpp
     launch/fna_route.cpp
+    launch/popcap_wrapper.cpp
     launch/prefix_update.cpp
     launch/wine_launch.cpp
     launch/stop_catcher.cpp

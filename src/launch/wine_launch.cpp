@@ -5,6 +5,7 @@
 #include "launch/child_process.h"
 #include "launch/fna_route.h"
 #include "launch/launcher_contract.h"
+#include "launch/popcap_wrapper.h"
 #include "launch/prefix_update.h"
 #include "launch/stop_catcher.h"
 #include "launch/wine_prefix.h"
@@ -15,6 +16,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <csignal>
@@ -278,6 +280,12 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     }
     command.arguments.insert(command.arguments.end(), request.extra_arguments.begin(),
                              request.extra_arguments.end());
+    if (popcap_wrapper_needs_changedir(record.path) &&
+        std::ranges::find(command.arguments, kChangedirArgument) == command.arguments.end()) {
+        lucent::info("launch", "app {}: PopCap's wrapper, given {}", command.app_id,
+                     kChangedirArgument);
+        command.arguments.emplace_back(kChangedirArgument);
+    }
     return command;
 }
 
