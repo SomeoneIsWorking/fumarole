@@ -475,9 +475,21 @@ int verify(const Config& config, const BuildArguments& arguments) {
     content::InstallStore store(config.data_dir());
     std::optional<content::InstallRecord> record = store.load(app_id, arguments.os);
     if (!record) {
-        throw std::runtime_error("app " + std::to_string(app_id) + " has no " +
-                                 (arguments.os.empty() ? "" : arguments.os + " ") +
-                                 "build installed by fumarole");
+        // The Steam client's install, checked against the manifests of the depots it records.
+        std::optional<content::SteamInstall> steam =
+            content::find_steam_install(app_id, config.steam_roots());
+        if (!steam) {
+            throw std::runtime_error("app " + std::to_string(app_id) + " has no " +
+                                     (arguments.os.empty() ? "" : arguments.os + " ") +
+                                     "build installed by fumarole or Steam");
+        }
+        account::TokenStore tokens(config.config_dir());
+        cm::Client client;
+        account::Session session(client, stored_or_throw(tokens));
+        const kv::Node info = account::ProductInfo(session.client()).app(app_id);
+        record = content::record_of(*steam, info);
+        content::Installer(session, store, config.data_dir() / "apps")
+            .store_manifests(*record, info);
     }
     content::VerifyReport report = content::Verifier(store).verify(*record);
     for (const std::string& path : report.missing) {

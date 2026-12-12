@@ -47,6 +47,10 @@ class Installer {
               std::filesystem::path apps_root);
 
     InstallReport install(const InstallRequest& requested);
+    // Fetches and stores each manifest of `record`'s depots the store lacks, as an install would,
+    // so a build fumarole did not install (the Steam client's) can be verified. `app_info` is the
+    // app's "appinfo" node.
+    void store_manifests(const InstallRecord& record, const kv::Node& app_info) const;
 
   private:
     // Where a build goes when it has no recorded folder; each OS has its own.

@@ -11,7 +11,9 @@
 #include <lucent/log.h>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
+#include <optional>
 #include <stdexcept>
 
 namespace fumarole::content {
@@ -130,6 +132,33 @@ std::filesystem::path Installer::default_path(const kv::Node& app_info,
                                               const std::string& os) const {
     std::string_view folder = app_info.text("config/installdir");
     return apps_root_ / os / std::string(folder.empty() ? app_info.text("common/name") : folder);
+}
+
+void Installer::store_manifests(const InstallRecord& record, const kv::Node& app_info) const {
+    std::optional<ContentService> service;
+    std::optional<ServerPool> servers;
+    for (const InstalledDepot& installed : record.depots) {
+        if (store_.load_manifest(installed.depot_id, installed.manifest_id)) {
+            continue;
+        }
+        if (!service) {
+            service.emplace(session_.client());
+            servers.emplace(service->servers(session_.cell_id()), record.app_id);
+        }
+        DepotChoice depot{.depot_id = installed.depot_id,
+                          .key_app_id = record.app_id,
+                          .manifest_id = installed.manifest_id,
+                          .size = installed.size};
+        const std::string_view from =
+            app_info.text("depots/" + std::to_string(installed.depot_id) + "/depotfromapp");
+        if (std::uint32_t source = 0;
+            !from.empty() &&
+            std::from_chars(from.data(), from.data() + from.size(), source).ec == std::errc{}) {
+            depot.key_app_id = source;
+        }
+        DepotKey key = service->depot_key(depot.key_app_id, depot.depot_id);
+        store_.save_manifest(fetch_manifest(*service, *servers, depot, key));
+    }
 }
 
 DownloadStats Installer::fetch(const std::vector<DepotChoice>& depots,
