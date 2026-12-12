@@ -41,6 +41,10 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
     fumarole install <appid> [--os windows|macos|linux] [--path DIR] [--json]
                                 # download the app's depots for that OS (default: this one); rerun to resume;
                                 # --json prints a progress line a second, then the installed record
+    fumarole updates [--json]   # each install, fumarole's and the Steam client's, against Steam's public
+                                # branch: build, latest build and whether it needs an update
+    fumarole update <appid> [--os OS] [--json]
+                                # bring an install up to date where it is, fetching only what changed
     fumarole verify <appid> [--json]  # check an install's sizes and SHA-1 against its manifests
     fumarole uninstall <appid>        # remove an install fumarole made; files the game wrote stay
     fumarole launch <appid> [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json] [--no-cloud-upload]

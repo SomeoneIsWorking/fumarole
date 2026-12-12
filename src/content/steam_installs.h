@@ -27,6 +27,9 @@ struct SteamInstall {
 std::optional<SteamInstall>
 find_steam_install(std::uint32_t app_id, const std::vector<std::filesystem::path>& steam_roots);
 
+// Every app fully installed in the libraries of `steam_roots`, each once.
+std::vector<SteamInstall> steam_installs(const std::vector<std::filesystem::path>& steam_roots);
+
 // The record a launch takes for `install`. Steam's manifest does not name the build's OS, so it
 // comes from `app_info` (an "appinfo" node): the oslist of an installed depot that has one, as a
 // Windows build Steam installed for Proton has; else the app's own oslist when it names one OS;

@@ -143,6 +143,7 @@ add_library(fumarole_core STATIC
     content/installer.cpp
     content/redistributables.cpp
     content/steam_installs.cpp
+    content/updates.cpp
     content/verifier.cpp
     launch/launch_option.cpp
     launch/wine_prefix.cpp

@@ -62,6 +62,30 @@ std::vector<std::filesystem::path> libraries(const std::vector<std::filesystem::
     return found;
 }
 
+// The install `manifest` (an appmanifest in `library`) records, when Steam fully installed it.
+std::optional<SteamInstall> read_install(const std::filesystem::path& manifest,
+                                         const std::filesystem::path& library) {
+    kv::Node root = kv::parse_text(fs::read_file(manifest));
+    const kv::Node* state = root.find("AppState");
+    if (state == nullptr ||
+        (number_of<unsigned>(state->text("StateFlags")) & kFullyInstalled) == 0) {
+        return std::nullopt;
+    }
+    SteamInstall install;
+    install.app_id = number_of<std::uint32_t>(state->text("appid"));
+    install.name = std::string(state->text("name"));
+    install.path = library / "steamapps" / "common" / std::string(state->text("installdir"));
+    install.build_id = std::string(state->text("buildid"));
+    if (const kv::Node* depots = state->find("InstalledDepots")) {
+        for (const kv::Node& depot : depots->children) {
+            install.depots.push_back({number_of<std::uint32_t>(depot.key),
+                                      number_of<std::uint64_t>(depot.text("manifest")),
+                                      number_of<std::uint64_t>(depot.text("size"))});
+        }
+    }
+    return install;
+}
+
 } // namespace
 
 std::optional<SteamInstall>
@@ -72,27 +96,34 @@ find_steam_install(std::uint32_t app_id, const std::vector<std::filesystem::path
         if (!std::filesystem::is_regular_file(manifest)) {
             continue;
         }
-        kv::Node root = kv::parse_text(fs::read_file(manifest));
-        const kv::Node* state = root.find("AppState");
-        if (state == nullptr ||
-            (number_of<unsigned>(state->text("StateFlags")) & kFullyInstalled) == 0) {
-            continue;
+        if (std::optional<SteamInstall> install = read_install(manifest, library)) {
+            install->app_id = app_id;
+            return install;
         }
-        SteamInstall install;
-        install.app_id = app_id;
-        install.name = std::string(state->text("name"));
-        install.path = library / "steamapps" / "common" / std::string(state->text("installdir"));
-        install.build_id = std::string(state->text("buildid"));
-        if (const kv::Node* depots = state->find("InstalledDepots")) {
-            for (const kv::Node& depot : depots->children) {
-                install.depots.push_back({number_of<std::uint32_t>(depot.key),
-                                          number_of<std::uint64_t>(depot.text("manifest")),
-                                          number_of<std::uint64_t>(depot.text("size"))});
-            }
-        }
-        return install;
     }
     return std::nullopt;
+}
+
+std::vector<SteamInstall> steam_installs(const std::vector<std::filesystem::path>& steam_roots) {
+    std::vector<SteamInstall> found;
+    for (const std::filesystem::path& library : libraries(steam_roots)) {
+        std::error_code error;
+        for (const auto& entry :
+             std::filesystem::directory_iterator(library / "steamapps", error)) {
+            const std::string name = entry.path().filename().string();
+            if (!name.starts_with("appmanifest_") || !name.ends_with(".acf")) {
+                continue;
+            }
+            std::optional<SteamInstall> install = read_install(entry.path(), library);
+            if (install && install->app_id != 0 &&
+                std::ranges::none_of(found, [&install](const SteamInstall& known) {
+                    return known.app_id == install->app_id;
+                })) {
+                found.push_back(std::move(*install));
+            }
+        }
+    }
+    return found;
 }
 
 InstallRecord record_of(const SteamInstall& install, const kv::Node& app_info) {

@@ -14,6 +14,7 @@
 #include "content/installer.h"
 #include "content/redistributables.h"
 #include "content/steam_installs.h"
+#include "content/updates.h"
 #include "content/verifier.h"
 #include "launch/launch_option.h"
 #include "launch/wine_launch.h"
@@ -25,13 +26,16 @@
 #include <lucent/log.h>
 #include <lucent/text.h>
 
+#include <algorithm>
 #include <charconv>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -362,6 +366,109 @@ struct BuildArguments {
     bool json = false;
 };
 
+// Whether two install folders are the same, however each is spelt.
+bool same_folder(const std::filesystem::path& a, const std::filesystem::path& b) {
+    std::error_code error;
+    return std::filesystem::weakly_canonical(a, error) ==
+           std::filesystem::weakly_canonical(b, error);
+}
+
+// `updates`: each install, fumarole's and the desktop Steam client's, checked against the public
+// branch on Steam's servers. A Steam install fumarole has updated is fumarole's record.
+int updates(const Config& config, bool json) {
+    struct Checked {
+        content::InstallRecord record;
+        const char* source;
+    };
+    std::vector<Checked> checked;
+    for (content::InstallRecord& record : content::InstallStore(config.data_dir()).all()) {
+        if (record.complete) {
+            checked.push_back({std::move(record), "fumarole"});
+        }
+    }
+    std::vector<content::SteamInstall> steam = content::steam_installs(config.steam_roots());
+    std::erase_if(steam, [&checked](const content::SteamInstall& install) {
+        return std::ranges::any_of(checked, [&install](const Checked& known) {
+            return known.record.app_id == install.app_id &&
+                   same_folder(known.record.path, install.path);
+        });
+    });
+    std::vector<std::uint32_t> ids;
+    for (const Checked& known : checked) {
+        ids.push_back(known.record.app_id);
+    }
+    for (const content::SteamInstall& install : steam) {
+        ids.push_back(install.app_id);
+    }
+    std::ranges::sort(ids);
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    account::TokenStore tokens(config.config_dir());
+    cm::Client client;
+    account::Session session(client, stored_or_throw(tokens));
+    const std::map<std::uint32_t, kv::Node> infos =
+        account::ProductInfo(session.client()).apps(ids);
+    for (const content::SteamInstall& install : steam) {
+        const auto info = infos.find(install.app_id);
+        if (info != infos.end()) {
+            checked.push_back({content::record_of(install, info->second), "steam"});
+        }
+    }
+    std::string out = "[";
+    for (const Checked& known : checked) {
+        const content::InstallRecord& record = known.record;
+        const auto info = infos.find(record.app_id);
+        if (info == infos.end()) {
+            continue;
+        }
+        const std::string latest = content::latest_build(info->second);
+        const bool behind = content::behind(record.depots, info->second);
+        if (!json) {
+            std::printf("%u\t%s\t%s\t%s\t%s\t%s\n", record.app_id, record.platform.os.c_str(),
+                        known.source, behind ? "update" : "current", latest.c_str(),
+                        record.path.string().c_str());
+            continue;
+        }
+        out += (out.size() == 1 ? "" : ",");
+        out += "{\"app_id\":" + std::to_string(record.app_id) +
+               ",\"name\":" + lucent::text::json_quote(record.name) +
+               ",\"os\":" + lucent::text::json_quote(record.platform.os) +
+               ",\"path\":" + lucent::text::json_quote(record.path.string()) + ",\"source\":\"" +
+               known.source + "\",\"build_id\":" + lucent::text::json_quote(record.build_id) +
+               ",\"latest_build_id\":" + lucent::text::json_quote(latest) +
+               ",\"update\":" + (behind ? "true" : "false") + "}";
+    }
+    if (json) {
+        std::printf("%s]\n", out.c_str());
+    }
+    return 0;
+}
+
+// `update`: brings an installed build up to the public branch where it is, fumarole's install of it
+// (the `--os` build, else the preferred one) or else the desktop Steam client's, fetching only what
+// changed. A Steam client's install is fumarole's record from then on.
+int update(const Config& config, const BuildArguments& arguments) {
+    InstallArguments install_arguments;
+    install_arguments.json = arguments.json;
+    content::InstallRequest& request = install_arguments.request;
+    request.app_id = arguments.app_id;
+    if (std::optional<content::InstallRecord> record =
+            content::InstallStore(config.data_dir()).load(arguments.app_id, arguments.os)) {
+        request.platform.os = record->platform.os;
+        request.path = record->path;
+    } else if (std::optional<content::SteamInstall> steam =
+                   content::find_steam_install(arguments.app_id, config.steam_roots())) {
+        account::TokenStore tokens(config.config_dir());
+        cm::Client client;
+        account::Session session(client, stored_or_throw(tokens));
+        const kv::Node info = account::ProductInfo(session.client()).app(arguments.app_id);
+        request.platform.os = content::record_of(*steam, info).platform.os;
+        request.path = steam->path;
+    } else {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) + " is not installed");
+    }
+    return install(config, install_arguments);
+}
+
 int verify(const Config& config, const BuildArguments& arguments) {
     const std::uint32_t app_id = arguments.app_id;
     const bool json = arguments.json;
@@ -603,6 +710,7 @@ int usage(std::FILE* out = stderr) {
         "[--json] | --backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
         "[--json]\n"
+        "       fumarole updates [--json] | update <appid> [--os OS] [--json]\n"
         "       fumarole verify <appid> [--os OS] [--json] | uninstall <appid> [--os OS]\n"
         "       fumarole launch <appid> [--os OS] [--wine WINE] [--wrapper PROGRAM] [--log FILE] "
         "[--json] "
@@ -832,6 +940,14 @@ int run(int argc, char** argv) {
         content::uninstall(content::InstallStore(config.data_dir()), arguments->app_id,
                            arguments->os);
         return 0;
+    }
+    if (command == "updates" &&
+        (argc == 2 || (argc == 3 && std::string_view(argv[2]) == "--json"))) {
+        return updates(config, argc == 3);
+    }
+    if (command == "update") {
+        std::optional<BuildArguments> arguments = parse_build(argc, argv, true);
+        return arguments ? update(config, *arguments) : usage();
     }
     if (command == "verify") {
         std::optional<BuildArguments> arguments = parse_build(argc, argv, true);
