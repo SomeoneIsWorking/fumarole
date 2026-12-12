@@ -47,6 +47,7 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
                                 # bring an install up to date where it is, fetching only what changed
     fumarole verify <appid> [--json]  # check an install's sizes and SHA-1 against its manifests,
                                       # fumarole's own or the Steam client's
+    fumarole repair <appid> [--json]  # fetch whatever verify finds missing or wrong, then verify
     fumarole uninstall <appid>        # remove an install fumarole made; files the game wrote stay
     fumarole launch <appid> [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json] [--no-cloud-upload]
                     [--keep local|cloud] [-- ARGS]

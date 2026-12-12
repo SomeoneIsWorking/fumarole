@@ -513,6 +513,16 @@ int verify(const Config& config, const BuildArguments& arguments) {
     return report.ok() && record->complete ? 0 : 1;
 }
 
+// Brings an install's files back to its manifests: the in-place install re-reads every chunk and
+// fetches only those missing or wrong (bringing a build that is behind to the current one, as
+// Steam's own repair does), then the files are verified.
+int repair(const Config& config, const BuildArguments& arguments) {
+    BuildArguments quiet = arguments;
+    quiet.json = false;
+    update(config, quiet);
+    return verify(config, arguments);
+}
+
 struct LaunchArguments {
     std::uint32_t app_id = 0;
     // The build to launch; empty is the preferred build.
@@ -723,7 +733,8 @@ int usage(std::FILE* out = stderr) {
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
         "[--json]\n"
         "       fumarole updates [--json] | update <appid> [--os OS] [--json]\n"
-        "       fumarole verify <appid> [--os OS] [--json] | uninstall <appid> [--os OS]\n"
+        "       fumarole verify <appid> [--os OS] [--json] | repair <appid> [--os OS] [--json]\n"
+        "       fumarole uninstall <appid> [--os OS]\n"
         "       fumarole launch <appid> [--os OS] [--wine WINE] [--wrapper PROGRAM] [--log FILE] "
         "[--json] "
         "[--no-cloud-upload] "
@@ -964,6 +975,10 @@ int run(int argc, char** argv) {
     if (command == "verify") {
         std::optional<BuildArguments> arguments = parse_build(argc, argv, true);
         return arguments ? verify(config, *arguments) : usage();
+    }
+    if (command == "repair") {
+        std::optional<BuildArguments> arguments = parse_build(argc, argv, true);
+        return arguments ? repair(config, *arguments) : usage();
     }
     return usage();
 }
