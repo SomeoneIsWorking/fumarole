@@ -1,6 +1,6 @@
 # SteamClient015 and older are not served
 
-Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` (Guacamelee!, Devil May Cry 5), `SteamClient009`
+Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` is served (2026-12-16); `SteamClient009`
 (Lara Croft and the Guardian of Light) and `SteamUser017` (Escape Goat) are open.
 
 `steamclient.dll` served `SteamClient017` and newer. Games built on older SDKs stop at
@@ -24,6 +24,16 @@ Devil May Cry 5 (601150, Windows build, Fedora 2026-12-16, reported by the `fedo
 the user, who wants it launched through fumarole): the steamclient serves `SteamClient017`, then
 logs `unknown interface version SteamClient014`, and the game exits a few seconds after start
 (`wine_run 601150` under wine-staging 11.23). Expected: it reaches its title screen.
+
+`SteamClient014` is asked for by SteamStub, the DRM wrapped around `DevilMayCry5.exe` (`.bind`
+section, entry point in it): its loader decrypts a payload that loads the steamclient named in
+`ActiveProcess` and asks for `SteamClient017`, then `SteamClient014`. No owned `steam_api.dll` names
+014. Its spec (`legacy_sdk_specs.h`) takes slots 0-24 from `SteamClient012`, which `SteamClient017`
+repeats, and 25-29 from Guacamelee's `SteamClient015` `steam_api.dll`, whose Ghidra decompile
+fetches Controller, UGC, AppList, Music and MusicRemote at 017's slots. Fedora 2026-12-16, wine-staging
+11.23, `wine_run 601150 --no-cloud-upload --keep local`: the log now reads `interface
+SteamClient014`, then `signed in` and the user stats from Steam. The DRM then refuses the launch:
+[steamstub-load-error-3](steamstub-load-error-3.md).
 
 These `steam_api.dll`s predate the flat API, so their slot order has to come from decompiling the
 dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` exports.

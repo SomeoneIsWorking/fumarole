@@ -238,6 +238,50 @@ inline constexpr SlotSpec kSteamClient012Slots[] = {
 inline constexpr InterfaceSpec kSteamClient012{"ISteamClient", "SteamClient012",
                                                kSteamClient012Slots};
 
+// SteamClient014, which SteamStub-wrapped games' DRM asks for (Devil May Cry 5, Guacamelee!). No
+// owned steam_api.dll names it; ISteamClient only grew at the end between 012 and 017. Slots 0-24
+// are SteamClient012's, which SteamClient017 repeats; 25-29 match the slots Guacamelee's
+// SteamClient015 steam_api.dll calls in a Ghidra decompile (Controller, UGC, AppList, Music,
+// MusicRemote); 30-33 follow SteamClient017's order.
+inline constexpr SlotSpec kSteamClient014Slots[] = {
+    {"CreateSteamPipe", 0, false},
+    {"BReleaseSteamPipe", 1, false},
+    {"ConnectToGlobalUser", 1, false},
+    {"CreateLocalUser", 2, false},
+    {"ReleaseUser", 2, false},
+    {"GetISteamUser", 3, false},
+    {"GetISteamGameServer", 3, false},
+    {"SetLocalIPBinding", 2, false},
+    {"GetISteamFriends", 3, false},
+    {"GetISteamUtils", 2, false},
+    {"GetISteamMatchmaking", 3, false},
+    {"GetISteamMatchmakingServers", 3, false},
+    {"GetISteamGenericInterface", 3, false},
+    {"GetISteamUserStats", 3, false},
+    {"GetISteamGameServerStats", 3, false},
+    {"GetISteamApps", 3, false},
+    {"GetISteamNetworking", 3, false},
+    {"GetISteamRemoteStorage", 3, false},
+    {"GetISteamScreenshots", 3, false},
+    {"RunFrame", 0, false},
+    {"GetIPCCallCount", 0, false},
+    {"SetWarningMessageHook", 1, false},
+    {"BShutdownIfAllPipesClosed", 0, false},
+    {"GetISteamHTTP", 3, false},
+    {"GetISteamUnifiedMessages", 3, false},
+    {"GetISteamController", 3, false},
+    {"GetISteamUGC", 3, false},
+    {"GetISteamAppList", 3, false},
+    {"GetISteamMusic", 3, false},
+    {"GetISteamMusicRemote", 3, false},
+    {"GetISteamHTMLSurface", 3, false},
+    {"Set_SteamAPI_CPostAPIResultInProcess", 1, false},
+    {"Remove_SteamAPI_CPostAPIResultInProcess", 1, false},
+    {"Set_SteamAPI_CCheckCallbackRegisteredInProcess", 1, false},
+};
+inline constexpr InterfaceSpec kSteamClient014{"ISteamClient", "SteamClient014",
+                                               kSteamClient014Slots};
+
 // SteamUser016: slots 0-21, from ISteamUser016.h.
 inline constexpr SlotSpec kSteamUser016Slots[] = {
     {"GetHSteamUser", 0, false},
@@ -511,8 +555,8 @@ inline constexpr InterfaceSpec kSteamContentServer002{
     "ISteamContentServer", "SteamContentServer002", kSteamContentServer002Slots};
 
 inline constexpr const InterfaceSpec* kLegacy[] = {
-    &kSteamUtils009,         &kSteamRemoteStorage014, &kSteamUGC010,          &kSteamClient012,
-    &kSteamUser016,          &kSteamFriends013,       &kSteamUtils005,        &kSteamApps005,
-    &kSteamRemoteStorage010, &kSteamGameServer011,    &kSteamContentServer002};
+    &kSteamUtils009,  &kSteamRemoteStorage014, &kSteamUGC010,        &kSteamClient012,
+    &kSteamClient014, &kSteamUser016,          &kSteamFriends013,    &kSteamUtils005,
+    &kSteamApps005,   &kSteamRemoteStorage010, &kSteamGameServer011, &kSteamContentServer002};
 
 } // namespace fumarole::steamclient::specs

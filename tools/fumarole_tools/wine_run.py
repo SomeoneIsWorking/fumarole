@@ -8,7 +8,8 @@ faults seen meanwhile. With `--host` Gamescope runs plain `fumarole launch` inst
 Wine and syncs after the game ends. Valve's Steam client is not involved.
 
 Usage: wine_run.py <appid> [--seconds S] [--wine WINE] [--unity-log] [--no-cloud-upload]
-                   [--keep local|cloud] [--host] [--quit-keys ...] [--args ...]
+                   [--keep local|cloud] [--host] [--quit-keys ...] [--dll-overrides O]
+                   [--args ...]
 """
 
 from __future__ import annotations
@@ -178,6 +179,8 @@ def main() -> int:
     parser.add_argument("--host", action="store_true")
     # Keys typed into the game after the frame (e.g. a menu path to Quit), then wait for its exit.
     parser.add_argument("--quit-keys", nargs="*", default=[])
+    # Added to fumarole's WINEDLLOVERRIDES, e.g. dinput8=b to run without a proxy-DLL mod loader.
+    parser.add_argument("--dll-overrides")
     parser.add_argument("--args", nargs=argparse.REMAINDER, default=[])
     options = parser.parse_args()
 
@@ -209,6 +212,8 @@ def main() -> int:
                                 cloud_flags(options))
         prefix = Path(launch["prefix"])
         env.update(launch["env"])
+        if options.dll_overrides:
+            env["WINEDLLOVERRIDES"] = f'{env["WINEDLLOVERRIDES"]};{options.dll_overrides}'
         command = [*gamescope_command, *launch["command"]]
         cwd = launch["working_dir"]
     since = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

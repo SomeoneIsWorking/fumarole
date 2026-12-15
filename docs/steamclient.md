@@ -70,7 +70,9 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   used. `app_ticket_spec.h` adds `STEAMAPPTICKET_INTERFACE_VERSION001` (no flat exports), and
   `legacy_sdk_specs.h` the versions a game asks for that no decompile showed: Celeste's 32-bit
   dll's `SteamUtils009`, `STEAMREMOTESTORAGE_INTERFACE_VERSION014` and `STEAMUGC_INTERFACE_VERSION010`,
-  their slots and words read from its own thunks with `llvm-objdump`. Give a game a
+  their slots and words read from its own thunks with `llvm-objdump`, and `SteamClient014`, which
+  SteamStub's DRM asks for (slots 0-29 proven by `SteamClient012` and Guacamelee's `SteamClient015`
+  agreeing with `SteamClient017`, 30-33 in 017's order). Give a game a
   Ghidra decompile and add it to `flat_api.py`'s inputs when one is made; the generated table then
   carries the version and its entry there goes.
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,
@@ -169,6 +171,7 @@ check: the log lists its 13 interfaces, `signed in`, the auth ticket and its sta
 `gamescope --backend headless` (child `WAYLAND_DISPLAY` empty), saves a frame from Gamescope's
 PipeWire stream and reports amdgpu kernel lines. `--quit-keys` types keys only into the X display
 of Gamescope's own child and refuses one equal to the desktop's `DISPLAY` or `WAYLAND_DISPLAY`;
-`--unity-log` adds Unity's `-logFile`. `scratch/wine/runs/<time>/fumarole.log` shows
+`--unity-log` adds Unity's `-logFile`; `--dll-overrides` adds to fumarole's `WINEDLLOVERRIDES`
+(`dinput8=b` runs a game without a proxy-DLL mod loader in its folder). `scratch/wine/runs/<time>/fumarole.log` shows
 `signed in: N active licences from Steam`, the ownership and ticket answers, `not served:` gaps
 and `signed out` at the game's shutdown.
