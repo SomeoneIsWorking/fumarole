@@ -4,6 +4,7 @@
 
 #include <lucent/log.h>
 
+#include <random>
 #include <stdexcept>
 
 namespace fumarole::account {
@@ -11,9 +12,19 @@ namespace fumarole::account {
 namespace {
 
 constexpr std::uint32_t kPrivateIpMask = 0xBAADF00DU;
-constexpr std::uint32_t kLoopbackV4 = 0x7F000001U;
 constexpr std::uint64_t kDesktopInstanceSteamId = 0x0110000100000000ULL;
 constexpr auto kLogonTimeout = std::chrono::seconds(30);
+
+// Steam keys a session by its obfuscated private IP (the logon ID) and ends the one a new logon of
+// the same account and ID replaces, so each logon takes its own.
+std::uint32_t logon_id() {
+    std::random_device entropy;
+    std::uint32_t id = 0;
+    while (id == 0) {
+        id = entropy();
+    }
+    return id;
+}
 
 } // namespace
 
@@ -53,8 +64,9 @@ Session::Session(cm::Client& client, const StoredAccount& account, std::uint64_t
     logon.set_should_remember_password(true);
     logon.set_machine_name(kMachineName);
     logon.set_chat_mode(2);
-    logon.mutable_obfuscated_private_ip()->set_v4(kLoopbackV4 ^ kPrivateIpMask);
-    logon.set_deprecated_obfustucated_private_ip(kLoopbackV4 ^ kPrivateIpMask);
+    const std::uint32_t id = logon_id();
+    logon.mutable_obfuscated_private_ip()->set_v4(id ^ kPrivateIpMask);
+    logon.set_deprecated_obfustucated_private_ip(id ^ kPrivateIpMask);
     logon.set_account_name(account.account_name);
     logon.set_access_token(account.refresh_token);
     if (client_instance_id != 0) {

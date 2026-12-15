@@ -39,7 +39,9 @@
   signs in to steamcommunity.com (and its OpenID sign-in for other sites). Printed as JSON on
   stdout for the caller; never logged.
 - Logon: `ClientLogon` with the refresh token in `access_token`, desktop instance steam id in the
-  header. The response's steam id and session id stamp every later header.
+  header. The response's steam id and session id stamp every later header. Each logon sends a
+  logon ID of its own (a random obfuscated private IP), since Steam ends a session of the account
+  whose logon ID a new logon repeats; so a game's session, `list` and `updates` run side by side.
 - Licences: Steam sends `ClientLicenseList` after logon. Licences flagged pending, expired,
   cancelled or not activated are dropped; the rest are resolved to app ids from the `appids` of
   their PICS package info (binary KeyValues after a 4-byte prefix), using each licence's access
