@@ -1,6 +1,6 @@
 # SteamClient015 and older are not served
 
-Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` (Guacamelee!), `SteamClient009`
+Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` (Guacamelee!, Devil May Cry 5), `SteamClient009`
 (Lara Croft and the Guardian of Light) and `SteamUser017` (Escape Goat) are open.
 
 `steamclient.dll` served `SteamClient017` and newer. Games built on older SDKs stop at
@@ -19,6 +19,11 @@ Borderlands 2 and Gatling Gears (`SteamClient012`), Lara Croft and the Guardian 
 Escape Goat (251370, Windows build, Fedora 2026-12-04) gets `SteamClient012` and then logs
 `unknown interface version SteamUser017`. Celeste (504230) logs
 `unknown interface version STEAMHTMLSURFACE_INTERFACE_VERSION_003` and runs on without it.
+
+Devil May Cry 5 (601150, Windows build, Fedora 2026-12-16, reported by the `fedora` session for
+the user, who wants it launched through fumarole): the steamclient serves `SteamClient017`, then
+logs `unknown interface version SteamClient014`, and the game exits a few seconds after start
+(`wine_run 601150` under wine-staging 11.23). Expected: it reaches its title screen.
 
 These `steam_api.dll`s predate the flat API, so their slot order has to come from decompiling the
 dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` exports.
