@@ -1,5 +1,6 @@
 build/
 scratch/
+env-assets/
 .venv/
 __pycache__/
 .ruff_cache/

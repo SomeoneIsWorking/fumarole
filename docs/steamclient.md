@@ -74,7 +74,11 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   dll's `SteamUtils009`, `STEAMREMOTESTORAGE_INTERFACE_VERSION014` and `STEAMUGC_INTERFACE_VERSION010`,
   their slots and words read from its own thunks with `llvm-objdump`, and `SteamClient014`, which
   SteamStub's DRM asks for (slots 0-29 proven by `SteamClient012` and Guacamelee's `SteamClient015`
-  agreeing with `SteamClient017`, 30-33 in 017's order). Give a game a
+  agreeing with `SteamClient017`, 30-33 in 017's order). Serving `SteamClient014` is necessary but
+  not sufficient for a SteamStub strong-mode game: its DRM also verifies that the loaded
+  `steamclient64.dll` is Valve's own signed binary (a `"VLV"` marker and signature at file offset
+  `0x40`) before creating a pipe, which fumarole's substitute cannot carry
+  (`docs/issues/steamstub-load-error-3.md`). Give a game a
   Ghidra decompile and add it to `flat_api.py`'s inputs when one is made; the generated table then
   carries the version and its entry there goes.
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,
