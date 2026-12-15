@@ -51,11 +51,15 @@ fumarole's unsigned file.
    committed. Copy it from the host's own Steam install when present, else fetch it from Valve's
    client-content service, into the prefix (or `env-assets`), and point
    `ActiveProcess\SteamClientDll64` at it. The 32-bit `steamclient.dll` the same way for x86 games.
-2. **Inject fumarole's hook before the DRM runs.** fumarole's launcher starts the game and gets a
-   fumarole module into the process that, when the real `steamclient64.dll` loads, inline-detours
-   its `CreateInterface` (and `CreateInterfaceInternal` if present) to fumarole's dispatch. The DRM
-   runs at the exe entry point, so the hook must be armed before that — hook `LdrLoadDll`/the loader
-   from a module mapped at process create, game folder untouched.
+2. **Get fumarole's hook into the process before the DRM runs, via `AppInit_DLLs`.** The launcher
+   is 32-bit and the game may be 64-bit, so runtime injection would cross WOW64. Instead set the
+   prefix's `AppInit_DLLs`/`LoadAppInit_DLLs` (per bitness: HKLM `Software` and `Wow6432Node`), which
+   Wine honours: `user32`'s init loads fumarole's hook DLL during process start, before the exe entry
+   point where SteamStub runs. The hook arms a loader-notify (or hooks `LdrLoadDll`) and, when the
+   genuine `steamclient64.dll` maps, inline-detours its `CreateInterface` (and
+   `CreateInterfaceInternal` if present) to fumarole's dispatch. One hooked `CreateInterface` then
+   serves both the DRM's self-check call and the game's `steam_api`, all backed by fumarole. The game
+   folder is untouched.
 3. **Keep the real engine inert.** Confirm the real DLL's `DllMain`/early load under Wine does no
    work that needs a master (no hang, no required IPC). If it does, neutralise only what runs before
    `CreateInterface`. This is the first risk to prove.
@@ -63,11 +67,12 @@ fumarole's unsigned file.
 ## Phases
 
 - **P1 — de-risk the load.** Prove that a genuine signed `steamclient64.dll` loads in a Wine process
-  far enough to reach `CreateInterface`, with no master, without hanging; and that an inline detour
-  on `CreateInterface` leaves the DRM self-check passing (`FUN_180004040` returns true). One headless
-  check, not the game yet.
-- **P2 — injection.** Arm the `CreateInterface` detour from fumarole's launcher before the exe entry
-  runs, without touching the game folder.
+  far enough to reach `CreateInterface`, with no master, without hanging, and without spawning
+  steam.exe/steamwebhelper; and that an inline detour on `CreateInterface` leaves the DRM self-check
+  passing (`FUN_180004040` returns true). One headless check, not the game yet.
+- **P2 — injection via `AppInit_DLLs`.** The prefix's `AppInit_DLLs` loads fumarole's hook DLL into
+  the game process before the exe entry runs; it inline-detours the genuine DLL's `CreateInterface`.
+  Confirm Wine honours it per bitness, without touching the game folder.
 - **P3 — sourcing.** Provision the genuine signed DLL (host Steam install, else Valve CDN) and set
   the registry path; 64- and 32-bit.
 - **P4 — prove it.** Devil May Cry 5 reaches its title screen under
