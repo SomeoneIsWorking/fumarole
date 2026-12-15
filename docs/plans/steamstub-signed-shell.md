@@ -47,10 +47,16 @@ fumarole's unsigned file.
 
 ### Pieces
 
-1. **Source the genuine signed `steamclient64.dll` at runtime.** It is Valve's binary, never
-   committed. Copy it from the host's own Steam install when present, else fetch it from Valve's
-   client-content service, into the prefix (or `env-assets`), and point
-   `ActiveProcess\SteamClientDll64` at it. The 32-bit `steamclient.dll` the same way for x86 games.
+1. **Source the genuine signed `steamclient64.dll` and its runtime at launch.** It is Valve's
+   binary, never committed, and it does not load alone: it imports `tier0_s64.dll` and
+   `vstdlib_s64.dll` (proven by its import table; LoadLibrary fails with error 126 without them).
+   These three are Steam's Windows *client* runtime, not any game depot, and are not present on a
+   Linux/Proton host. So fumarole must fetch Steam's Windows client package
+   (`steam_client_win32`/`win64`) from Valve's client-update service over the CM (hosts from
+   `ClientGetClientUpdateHosts`, LZMA-compressed payloads), place the trio in the prefix, and point
+   `ActiveProcess\SteamClientDll64`/`SteamClientDll` at it. The genuine DLL carries the `"VLV"`
+   marker and signature the DRM needs; `tier0`/`vstdlib` only need to be found on the load path.
+   Where the host already has a Windows Steam client, copy from it instead of fetching.
 2. **Get fumarole's hook into the process before the DRM runs, via `AppInit_DLLs`.** The launcher
    is 32-bit and the game may be 64-bit, so runtime injection would cross WOW64. Instead set the
    prefix's `AppInit_DLLs`/`LoadAppInit_DLLs` (per bitness: HKLM `Software` and `Wow6432Node`), which
@@ -73,8 +79,11 @@ fumarole's unsigned file.
 - **P2 — injection via `AppInit_DLLs`.** The prefix's `AppInit_DLLs` loads fumarole's hook DLL into
   the game process before the exe entry runs; it inline-detours the genuine DLL's `CreateInterface`.
   Confirm Wine honours it per bitness, without touching the game folder.
-- **P3 — sourcing.** Provision the genuine signed DLL (host Steam install, else Valve CDN) and set
-  the registry path; 64- and 32-bit.
+- **P3 — sourcing (gates P1's load proof).** Fetch Steam's Windows client runtime trio
+  (`steamclient64.dll` + `tier0_s64.dll` + `vstdlib_s64.dll`, and the 32-bit set) from Valve's
+  client-update service over the CM, or copy from a host Windows Steam client when present; place
+  them in the prefix and set the registry path. Until the trio is on disk the genuine DLL cannot
+  even map, so this precedes finishing P1.
 - **P4 — prove it.** Devil May Cry 5 reaches its title screen under
   `wine_run 601150 --no-cloud-upload --keep local`, backed entirely by fumarole, no steamwebhelper.
   Then a non-stub game (e.g. Vampire Survivors) still boots, to show the shell path is general and
