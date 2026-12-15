@@ -68,6 +68,11 @@ find_package(protobuf CONFIG REQUIRED)
 # Lucent is the project logger, config reader and ZIP reader. Shared, not vendored.
 set(LUCENT_ROOT "$ENV{HOME}/repo/lucent" CACHE PATH "Shared Lucent checkout")
 set(LUCENT_BUILD_ZIP ${UNIX})
+# fumarole's own names: its steamclient shares the game's process with other Lucent users (mod
+# loaders), which keep reading LUCENT_LOG_FILE and LUCENT_DEBUG.
+set(LUCENT_CHANNEL_ENV "FUMAROLE_DEBUG")
+set(LUCENT_LOG_FILE_ENV "FUMAROLE_LOG_FILE")
+add_compile_definitions(FUMAROLE_LOG_FILE_VARIABLE="${LUCENT_LOG_FILE_ENV}")
 add_subdirectory("${LUCENT_ROOT}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
 
 include(cmake/SteamProtobufs.cmake)

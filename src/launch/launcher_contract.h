@@ -5,6 +5,8 @@
 namespace fumarole::launch {
 
 inline constexpr const char* kLauncherName = "fumarole-launch.exe";
+// Where fumarole's steamclient in the game's process logs (CMake's LUCENT_LOG_FILE_ENV).
+inline constexpr const char* kLogFileVariable = FUMAROLE_LOG_FILE_VARIABLE;
 // Not steamclient(64).dll: a Proton runner's loader answers that name with its own lsteamclient.
 inline constexpr const char* kSteamClientName = "fumarole-steamclient.dll";
 inline constexpr const char* kSteamClient64Name = "fumarole-steamclient64.dll";

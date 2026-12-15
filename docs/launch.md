@@ -99,7 +99,7 @@ installs are refused.
      from the host's.
    - Environment over the caller's: `WINEPREFIX`, `WINEDLLOVERRIDES`, `FUMAROLE_CONFIG_DIR` (the
      host config dir with the stored account), `FUMAROLE_DATA_DIR` (the host data dir with the
-     app's user data and cloud store), `SteamAppId`, `LUCENT_LOG_FILE` (the steamclient's log as a
+     app's user data and cloud store), `SteamAppId`, `FUMAROLE_LOG_FILE` (the steamclient's log as a
      `Z:` path; default `<data>/logs/<appid>.log`), and `WINEDLLPATH=<runner>/lib/vkd3d` when the
      runner is a Proton build: its wined3d imports vkd3d from there, and Wine's prefix update copies
      into `system32` only the DLLs on its search path, so without it every Direct3D game fails to
@@ -141,7 +141,7 @@ installs are refused.
        {"app_id":357300,"executable":"...","working_dir":"...","prefix":"...","log":"...",
         "command":["/usr/bin/wine","C:\\fumarole\\fumarole-launch.exe","Z:\\...\\Snakebird.exe"],
         "env":{"WINEPREFIX":"...","WINEDLLOVERRIDES":"mshtml=","FUMAROLE_CONFIG_DIR":"...",
-               "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","LUCENT_LOG_FILE":"Z:\\..."},
+               "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","FUMAROLE_LOG_FILE":"Z:\\..."},
         "pending_remote_operations":[]}
 
 ## Native macOS games (`native_launch.*`)
@@ -169,7 +169,7 @@ Steam answers. `fumarole steam-host --steam-dir DIR -- GAME [args]` stands in fo
 executable is the launch option's file, or for a `.app` bundle its `CFBundleExecutable`. The
 working directory is the option's `workingdir`, else the directory holding what the option names.
 The environment is `FUMAROLE_CONFIG_DIR`, `FUMAROLE_DATA_DIR`, `SteamAppId`, `SteamGameId`,
-`LUCENT_LOG_FILE` (a host path) and `DYLD_LIBRARY_PATH=<macos/>`, which an older libsteam_api with
+`FUMAROLE_LOG_FILE` (a host path) and `DYLD_LIBRARY_PATH=<macos/>`, which an older libsteam_api with
 no Steam to ask uses to `dlopen("steamclient.dylib")`. The cloud sync before and after is the same
 as for Wine. `--json` prints the same shape with `"os":"macos"` and an empty `prefix`:
 

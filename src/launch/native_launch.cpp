@@ -1,5 +1,6 @@
 #include "launch/native_launch.h"
 
+#include "launch/launcher_contract.h"
 #include "launch/stop_catcher.h"
 #include "launch/wine_launch.h"
 
@@ -283,7 +284,7 @@ NativeCommand NativeLauncher::prepare(const content::InstallRecord& record,
         {"FUMAROLE_DATA_DIR", std::filesystem::absolute(data_dir_).string()},
         {"SteamAppId", app},
         {"SteamGameId", app},
-        {"LUCENT_LOG_FILE", command.log.string()},
+        {kLogFileVariable, command.log.string()},
         // An older libsteam_api with no Steam to ask loads steamclient.dylib by its bare name.
         {"DYLD_LIBRARY_PATH", macos_binaries_dir_.string()},
     };

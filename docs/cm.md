@@ -21,4 +21,4 @@ Owns the connection to a Steam connection manager (CM).
   `send_last` (the `ClientLogOff`), after which the server's close is expected (debug line only).
 
 Check it: `fumarole auth` logs `[cm] connected to <server>` and writes the QR within a second.
-Debug channel `cm` (`LUCENT_DEBUG=cm`) logs unhandled EMsgs.
+Debug channel `cm` (`FUMAROLE_DEBUG=cm`) logs unhandled EMsgs.

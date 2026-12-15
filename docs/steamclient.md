@@ -44,7 +44,9 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
 - `FUMAROLE_DATA_DIR`: the host's fumarole data dir, mapped the same way; it holds the app's user
   data folder and local cloud store (`docs/cloud.md`). Without it: Lucent's data directory in the
   prefix.
-- `LUCENT_LOG_FILE`: where the DLL logs (a Windows path, e.g. `Z:\...`).
+- `FUMAROLE_LOG_FILE`: where the DLL logs (a Windows path, e.g. `Z:\...`). fumarole's Lucent reads
+  its own names (`FUMAROLE_LOG_FILE`, `FUMAROLE_DEBUG`), so another Lucent user in the game's
+  process, such as a mod loader, keeps its own `LUCENT_LOG_FILE`.
 
 ## Interfaces
 
