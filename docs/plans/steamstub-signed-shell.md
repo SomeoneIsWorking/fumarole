@@ -1,7 +1,7 @@
 ---
 id: 2
 title: Pass SteamStub's steamclient signature check with a hooked genuine DLL shell
-status: planned
+status: in-progress
 created: 2026-12-16
 ---
 
@@ -50,13 +50,11 @@ fumarole's unsigned file.
 1. **Source the genuine signed `steamclient64.dll` and its runtime at launch.** It is Valve's
    binary, never committed, and it does not load alone: it imports `tier0_s64.dll` and
    `vstdlib_s64.dll` (proven by its import table; LoadLibrary fails with error 126 without them).
-   These three are Steam's Windows *client* runtime, not any game depot, and are not present on a
-   Linux/Proton host. So fumarole must fetch Steam's Windows client package
-   (`steam_client_win32`/`win64`) from Valve's client-update service over the CM (hosts from
-   `ClientGetClientUpdateHosts`, LZMA-compressed payloads), place the trio in the prefix, and point
-   `ActiveProcess\SteamClientDll64`/`SteamClientDll` at it. The genuine DLL carries the `"VLV"`
-   marker and signature the DRM needs; `tier0`/`vstdlib` only need to be found on the load path.
-   Where the host already has a Windows Steam client, copy from it instead of fetching.
+   The Steamworks Redist app (**appid 1007**) ships the complete, version-matched trio
+   (`steamclient64.dll` + `tier0_s64.dll` + `vstdlib_s64.dll`, and the 32-bit set), and its
+   `steamclient64.dll` carries the `"VLV"` marker the DRM needs. So sourcing is `fumarole install
+   1007` through the existing depot downloader — no Steam client-update protocol. `launch` provisions
+   it on demand and points `ActiveProcess\SteamClientDll64`/`SteamClientDll` at the installed trio.
 2. **Get fumarole's hook into the process before the DRM runs, via `AppInit_DLLs`.** The launcher
    is 32-bit and the game may be 64-bit, so runtime injection would cross WOW64. Instead set the
    prefix's `AppInit_DLLs`/`LoadAppInit_DLLs` (per bitness: HKLM `Software` and `Wow6432Node`), which
@@ -72,18 +70,16 @@ fumarole's unsigned file.
 
 ## Phases
 
-- **P1 — de-risk the load.** Prove that a genuine signed `steamclient64.dll` loads in a Wine process
-  far enough to reach `CreateInterface`, with no master, without hanging, and without spawning
-  steam.exe/steamwebhelper; and that an inline detour on `CreateInterface` leaves the DRM self-check
-  passing (`FUN_180004040` returns true). One headless check, not the game yet.
+- **P1 — de-risk the load. Done 2026-12-16.** A clang-cl probe under Wine LoadLibrary'd appid
+  1007's genuine `steamclient64.dll` with its `tier0_s64`/`vstdlib_s64` beside it: it mapped, exposed
+  `CreateInterface`, and spawned no `steam.exe`/steamwebhelper and did not hang. That the inline
+  `CreateInterface` detour leaves the DRM self-check passing (the check reads the on-disk signature
+  and loaded headers, never `.text`) is proven end to end in P4.
 - **P2 — injection via `AppInit_DLLs`.** The prefix's `AppInit_DLLs` loads fumarole's hook DLL into
   the game process before the exe entry runs; it inline-detours the genuine DLL's `CreateInterface`.
   Confirm Wine honours it per bitness, without touching the game folder.
-- **P3 — sourcing (gates P1's load proof).** Fetch Steam's Windows client runtime trio
-  (`steamclient64.dll` + `tier0_s64.dll` + `vstdlib_s64.dll`, and the 32-bit set) from Valve's
-  client-update service over the CM, or copy from a host Windows Steam client when present; place
-  them in the prefix and set the registry path. Until the trio is on disk the genuine DLL cannot
-  even map, so this precedes finishing P1.
+- **P3 — sourcing.** `launch` installs appid 1007 on demand (existing depot downloader) and points
+  the `ActiveProcess` registry at its trio, 64- and 32-bit.
 - **P4 — prove it.** Devil May Cry 5 reaches its title screen under
   `wine_run 601150 --no-cloud-upload --keep local`, backed entirely by fumarole, no steamwebhelper.
   Then a non-stub game (e.g. Vampire Survivors) still boots, to show the shell path is general and
