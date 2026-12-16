@@ -10,8 +10,8 @@ runs plain `fumarole launch` instead, which waits for Wine and syncs after the g
 ends it with SIGTERM. Valve's Steam client is not involved.
 
 Usage: wine_run.py <appid> [--alongside APPID ...] [--stagger S] [--stop-first-at S] [--seconds S] [--wine WINE] [--unity-log] [--no-cloud-upload]
-                   [--keep local|cloud] [--host] [--quit-keys ...] [--press-keys ...]
-                   [--press-at S] [--dll-overrides O] [--args ...]
+                   [--keep local|cloud] [--host] [--quit-keys ...] [--keys STEP ...]
+                   [--dll-overrides O] [--args ...]
 """
 
 from __future__ import annotations
@@ -129,10 +129,47 @@ def gamescope_display(gamescope_pid: int) -> str:
     raise SystemExit("no Gamescope display found; refusing to type into the desktop")
 
 
+# How long a key is held: a game polling input once per frame sees a press this long.
+KEY_HOLD = 0.1
+
+
+def press_key(display: str, key: str) -> None:
+    env = {**os.environ, "DISPLAY": display}
+    subprocess.run(["xdotool", "keydown", key], env=env, check=True)
+    time.sleep(KEY_HOLD)
+    subprocess.run(["xdotool", "keyup", key], env=env, check=True)
+
+
 def send_keys(display: str, keys: list[str]) -> None:
     for key in keys:
-        subprocess.run(["xdotool", "key", key], env={**os.environ, "DISPLAY": display}, check=True)
+        press_key(display, key)
         time.sleep(0.5)
+
+
+def is_wait(step: str) -> bool:
+    try:
+        float(step)
+    except ValueError:
+        return False
+    return True
+
+
+def run_key_steps(steps: list[str], gamescope: subprocess.Popen, run_dir: Path) -> None:
+    """Walks `--keys`: a number waits that many seconds, `frame` saves frame_key_<n>.png, any other
+    word is an xdotool key name pressed into the game on this run's Gamescope display."""
+    frames = 0
+    for step in steps:
+        if gamescope.poll() is not None:
+            print(f"gamescope exited before key step {step!r}")
+            return
+        if is_wait(step):
+            time.sleep(float(step))
+        elif step == "frame":
+            frames += 1
+            frame_now(gamescope.pid, run_dir / f"frame_key_{frames}.png")
+        else:
+            press_key(gamescope_display(gamescope.pid), step)
+            print(f"key {step}", flush=True)
 
 
 def sync_after_exit(app_id: int, run_dir: Path, cloud: list[str]) -> None:
@@ -244,7 +281,7 @@ def run_together(options: argparse.Namespace, run_dir: Path, env: dict, game_arg
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("app_id", type=int)
     parser.add_argument("--seconds", type=float, default=40.0)
     parser.add_argument("--wine")
@@ -257,10 +294,12 @@ def main() -> int:
     parser.add_argument("--host", action="store_true")
     # Keys typed into the game after the frame (e.g. a menu path to Quit), then wait for its exit.
     parser.add_argument("--quit-keys", nargs="*", default=[])
-    # Keys typed into the game at --press-at seconds, before the frame (e.g. to dismiss a boot
-    # dialog so the frame shows what follows it).
-    parser.add_argument("--press-keys", nargs="*", default=[])
-    parser.add_argument("--press-at", type=float, default=0.0)
+    parser.add_argument(
+        "--keys", nargs="+", default=[], metavar="STEP",
+        help="steps walked in order from the game's start, before the final frame: a number "
+             "waits that many seconds, 'frame' saves frame_key_<n>.png, any other word is an "
+             "xdotool key name pressed (held 0.1 s) into the game, e.g. "
+             "--keys 80 Return 3 Down 1 Down 1 Return 3 frame")
     # Added to fumarole's WINEDLLOVERRIDES, e.g. dinput8=b to run without a proxy-DLL mod loader.
     parser.add_argument("--dll-overrides")
     # Games run beside app_id in the same prefix and Gamescope; app_id is stopped at
@@ -314,16 +353,7 @@ def main() -> int:
     print(f"run {run_dir}, gamescope pid {gamescope.pid}", flush=True)
     try:
         deadline = time.monotonic() + options.seconds
-        if options.press_keys:
-            press_deadline = time.monotonic() + min(options.press_at, options.seconds)
-            while time.monotonic() < press_deadline and gamescope.poll() is None:
-                time.sleep(1)
-            if gamescope.poll() is None:
-                before = gamescope_node(gamescope.pid)
-                if before is not None:
-                    capture_frame(before, run_dir / "frame_before_press.png")
-                    print(f"frame {run_dir / 'frame_before_press.png'} (before press)")
-                send_keys(gamescope_display(gamescope.pid), options.press_keys)
+        run_key_steps(options.keys, gamescope, run_dir)
         while time.monotonic() < deadline and gamescope.poll() is None:
             time.sleep(1)
         node = gamescope_node(gamescope.pid)

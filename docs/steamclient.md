@@ -222,6 +222,10 @@ check: the log lists its 13 interfaces, `signed in`, the auth ticket and its sta
 `gamescope --backend headless` (child `WAYLAND_DISPLAY` empty), saves a frame from Gamescope's
 PipeWire stream and reports amdgpu kernel lines. `--quit-keys` types keys only into the X display
 of Gamescope's own child and refuses one equal to the desktop's `DISPLAY` or `WAYLAND_DISPLAY`;
+`--keys` walks timed steps from the game's start before the final frame: a number waits that
+many seconds, `frame` saves `frame_key_<n>.png`, any other word is an xdotool key name held 0.1 s
+on the same display (`--keys 80 Return 3 Down 1 Down 1 Return 3 Return 3 frame` opens DMC5's
+Options > Game Options from its title);
 `--unity-log` adds Unity's `-logFile`; `--dll-overrides` adds to fumarole's `WINEDLLOVERRIDES`
 (`dinput8=b` runs a game without a proxy-DLL mod loader in its folder). `scratch/wine/runs/<time>/fumarole.log` shows
 `signed in: N active licences from Steam`, the ownership and ticket answers, `not served:` gaps,
