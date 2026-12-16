@@ -17,3 +17,8 @@ Build the friend list in the steamclient from the Steam connection it already ho
 
 Proof: a small test program calling the flat API shows the account's real friend count and names,
 and one game shows friends, in a scratch prefix on Fedora.
+
+Next: a game seen showing friends. Devil May Cry 5 calls `GetFriendCount`. Its next run, the
+dmc5-turbo issue 0011 spec in the shared prefix, should log `GetFriendCount(...) -> 13` in
+fumarole.log. Risk of Rain 2 stops before its menu ([issue](../issues/ror2-steamworks-startup-failure.md)).
+A fresh prefix cannot start DMC5 yet ([issue](../issues/fresh-prefix-dxsetup-ends-run.md)).
