@@ -4,6 +4,7 @@
 #include "launcher/report.h"
 
 #include <cstdlib>
+#include <vector>
 
 namespace fumarole::launcher {
 
@@ -11,6 +12,9 @@ namespace {
 
 // How long `--stop` waits for the launcher to go after it signalled the stop.
 constexpr DWORD kStopWaitMilliseconds = 30000;
+// How many times end() lists and ends the job's other processes, and how many one list holds.
+constexpr int kTerminatePasses = 16;
+constexpr DWORD kListedProcesses = 256;
 
 std::wstring stop_event_name(const std::wstring& token) {
     return L"fumarole-stop-" + token;
@@ -18,6 +22,39 @@ std::wstring stop_event_name(const std::wstring& token) {
 
 std::wstring alive_mutex_name(const std::wstring& token) {
     return L"fumarole-launch-" + token;
+}
+
+// Ends every process in `job` but this one, until none is left: a process may start another while
+// the list is read.
+void terminate_others(HANDLE job, int exit_code) {
+    const DWORD self = GetCurrentProcessId();
+    for (int pass = 0; pass < kTerminatePasses; ++pass) {
+        std::vector<ULONG_PTR> buffer(kListedProcesses + 2);
+        auto* list = reinterpret_cast<JOBOBJECT_BASIC_PROCESS_ID_LIST*>(buffer.data());
+        list->NumberOfAssignedProcesses = kListedProcesses;
+        if (QueryInformationJobObject(job, JobObjectBasicProcessIdList, list,
+                                      static_cast<DWORD>(buffer.size() * sizeof(ULONG_PTR)),
+                                      nullptr) == 0 &&
+            GetLastError() != ERROR_MORE_DATA) {
+            report(L"cannot list the launch's processes");
+            return;
+        }
+        bool others = false;
+        for (DWORD index = 0; index < list->NumberOfProcessIdsInList; ++index) {
+            const auto pid = static_cast<DWORD>(list->ProcessIdList[index]);
+            if (pid == self) {
+                continue;
+            }
+            others = true;
+            const OwnedHandle process(OpenProcess(PROCESS_TERMINATE, FALSE, pid));
+            if (process.valid()) {
+                TerminateProcess(process.get(), static_cast<UINT>(exit_code));
+            }
+        }
+        if (!others) {
+            return;
+        }
+    }
 }
 
 } // namespace
@@ -55,8 +92,10 @@ std::optional<LaunchJob> LaunchJob::enter(const std::wstring& token) {
 }
 
 void LaunchJob::end(int exit_code) {
-    TerminateJobObject(job_.get(), static_cast<UINT>(exit_code));
-    // Not reached: the launcher is in the job.
+    // Wine's TerminateJobObject kills the calling process from the server, which loses its exit
+    // code for a 64-bit launcher: the others go first, then this one ends itself.
+    terminate_others(job_.get(), exit_code);
+    TerminateProcess(GetCurrentProcess(), static_cast<UINT>(exit_code));
     std::_Exit(exit_code);
 }
 

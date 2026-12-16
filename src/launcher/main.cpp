@@ -12,6 +12,7 @@
 #include "launcher/launch_job.h"
 #include "launcher/process_inject.h"
 #include "launcher/report.h"
+#include "launcher/session_display.h"
 
 #include <windows.h>
 
@@ -81,6 +82,9 @@ std::vector<std::wstring> command_arguments() {
 // the session alive until its owner ends it with `wineserver -k`. A session already held is
 // reported ready and left to its holder.
 int hold_prefix() {
+    if (!join_session_display()) {
+        return launch::kOtherDisplayExitCode;
+    }
     const OwnedHandle held(CreateMutexW(nullptr, FALSE, L"fumarole-prefix-held"));
     const bool already_held = GetLastError() == ERROR_ALREADY_EXISTS;
     GetDesktopWindow();
@@ -95,6 +99,9 @@ int hold_prefix() {
 }
 
 int run_game(const std::wstring& game) {
+    if (!join_session_display()) {
+        return launch::kOtherDisplayExitCode;
+    }
     std::optional<LaunchJob> job =
         LaunchJob::enter(environment_value(launch::kLaunchTokenVariableW));
     if (!job) {

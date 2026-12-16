@@ -23,5 +23,6 @@ Cause: one prefix is one Wine session with one desktop window, owned by the sess
 act on window ids that do not exist there. Wine's design, not fumarole's.
 
 Not fixed in fumarole: every game in a prefix and the prefix's holder run on one display. openSU
-does that (told 2026-12-16). `wine_run --alongside` puts its games on one Gamescope; separate
-`wine_run` runs in the prefix at once still break each other, so they stay one at a time.
+does that (told 2026-12-16). `wine_run --alongside` puts its games on one Gamescope. Since issue 9,
+a launcher or holder on another display than the session's is refused (exit 4) instead of starting
+a game that would crash (`launcher/session_display.*`).

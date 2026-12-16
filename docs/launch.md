@@ -196,8 +196,9 @@ Plan: `docs/plans/concurrent-games-one-prefix.md`.
 - Stop one game: with `FUMAROLE_LAUNCH_TOKEN` set (the host makes one per launch), the launcher
   owns `fumarole-launch-<token>` (a mutex) and `fumarole-stop-<token>` (an event).
   `fumarole-launch.exe --stop <token>` sets the event and waits up to 30 s for the mutex to be
-  abandoned; the launcher then hands ActiveProcess on and `TerminateJobObject`s its job (status
-  143). `--stop` exits 0 when the launch ended, 3 when no launch has that token, 1 on a timeout. A
+  abandoned; the launcher then hands ActiveProcess on, ends the job's other processes and then
+  itself (status 143 from both launchers; Wine's `TerminateJobObject` from inside the job loses a
+  64-bit launcher's code). `--stop` exits 0 when the launch ended, 3 when no launch has that token, 1 on a timeout. A
   stop while install scripts run is not seen until they end; the host's fallback below covers it.
 - `fumarole launch` on SIGTERM, SIGINT or SIGHUP runs that `--stop`, and if it does not exit 0,
   SIGKILLs its Wine child, whose job then ends the game. It never runs `wineserver -k` and never
@@ -220,7 +221,10 @@ Plan: `docs/plans/concurrent-games-one-prefix.md`.
   `wineserver -w` and returns once the server is gone. Every Windows game shares the one prefix, so
   the app id is only checked. The log is `<data>/logs/prefix.log`.
 - One Wine session spans one X display: every game in the prefix and the holder must run on the
-  same display (`docs/issues/one-display-per-prefix.md`).
+  same display (`docs/issues/one-display-per-prefix.md`). The first launcher or holder of a session
+  records its `DISPLAY` in the volatile `HKCU\Software\fumarole\Session` (`launcher/
+  session_display.*`); one started on another display while the session lives reports "this
+  prefix's Wine session runs on display X" and exits 4 before it touches the desktop.
 - With `--wrapper`, every command gets `PROTON_VERB=run`: Proton's default verb waits for the
   prefix's wineserver to exit first, which never happens while another game or the holder runs.
 
@@ -230,9 +234,9 @@ Plan: `docs/plans/concurrent-games-one-prefix.md`.
 `fumarole launch <appid> --json`, starts the command in a headless Gamescope, ends it through its
 `stop_command` and runs the post-exit cloud sync; with `--host` Gamescope runs plain `fumarole
 launch`, and the run ends it with SIGTERM so the host's stop and post-exit sync show in `wine.log`
-(`docs/steamclient.md`, Check it). Neither touches other runs' processes, but separate runs each
-have their own Gamescope display, so two at once in the prefix still break each other (one display
-per session). `--alongside APPID ...` runs games side by side on one display: the Gamescope's
+(`docs/steamclient.md`, Check it). Neither touches other runs' processes. Separate runs each have
+their own Gamescope display, so a run started while another holds the prefix is refused (exit 4,
+one display per session). `--alongside APPID ...` runs games side by side on one display: the Gamescope's
 primary child holds the session (`--hold-prefix`), the games start `--stagger` seconds apart, the
 first is stopped `--stop-first-at` seconds after the last started, and the others must still run at
 `--seconds`; `frame_<n>_<appid>.png` after each start and `frame.png` at the end. The game reaches its menu in a prefix that did not exist before, and the log names the launch

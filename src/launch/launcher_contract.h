@@ -47,6 +47,9 @@ inline constexpr const wchar_t* kActiveProcessKeyW = L"Software\\Valve\\Steam\\A
 // ActiveProcess key naming the genuine steamclient, and the injected steamclient points the game's
 // HKEY_CURRENT_USER at it (RegOverridePredefKey). Volatile, removed when the game ends.
 inline constexpr const wchar_t* kSteamStubViewKeyW = L"Software\\fumarole\\SteamStubView";
+// The display the prefix's Wine session runs on (`Display`), recorded by its first launcher or
+// holder. Volatile: it goes with the session.
+inline constexpr const wchar_t* kSessionKeyW = L"Software\\fumarole\\Session";
 
 // One launch's name among the launches in the prefix, set by the host. `fumarole-launch.exe --stop
 // <token>` ends that launch's game and everything it started, and nothing else.
@@ -59,9 +62,11 @@ inline constexpr const wchar_t* kStopArgumentW = L"--stop";
 inline constexpr const char* kHoldPrefixArgument = "--hold-prefix";
 inline constexpr const wchar_t* kHoldPrefixArgumentW = L"--hold-prefix";
 inline constexpr const char* kPrefixReadyLine = "fumarole prefix ready";
-// Exit status of a launch ended by --stop (128 + SIGTERM, as a stopped host reports), and of
-// --stop when no such launch runs.
+// Exit status of a launch ended by --stop (128 + SIGTERM, as a stopped host reports), of --stop
+// when no such launch runs, and of a launch or holder refused because the session runs on another
+// display.
 inline constexpr int kStoppedExitCode = 143;
 inline constexpr int kNoSuchLaunchExitCode = 3;
+inline constexpr int kOtherDisplayExitCode = 4;
 
 } // namespace fumarole::launch

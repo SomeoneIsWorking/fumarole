@@ -74,6 +74,7 @@
 | `src/launch/wine_file_marker.*` | Whether a PE file is Wine's own (builtin or placeholder); shared by the host and fumarole-launch. |
 | `src/launcher/main.cpp` | `fumarole-launch.exe`: runs the install scripts, writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits for it or its stop; `--stop <token>`; `--hold-prefix`. |
 | `src/launcher/launch_job.*` | One launch's job object (`KILL_ON_JOB_CLOSE`), its stop event and lifetime mutex by token, `--stop`. |
+| `src/launcher/session_display.*` | The display the prefix's Wine session runs on; refuses a launcher or holder on another display. |
 | `src/launcher/active_process.*` | The prefix's `ActiveProcess` key: fumarole's paths, the live `pid` handed between launchers, a SteamStub game's per-pid view. |
 | `src/launcher/process_inject.*` | Loading a DLL into the suspended game (`CreateRemoteThread(LoadLibraryW)`), for the SteamStub shell. |
 | `src/launcher/owned_handle.h` | A Windows kernel handle closed when it goes. |

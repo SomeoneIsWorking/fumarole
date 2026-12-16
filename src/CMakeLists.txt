@@ -105,6 +105,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
         launcher/process_inject.cpp
         launcher/launch_job.cpp
         launcher/active_process.cpp
+        launcher/session_display.cpp
         launch/pe_image.cpp
         launch/wine_file_marker.cpp
         kv/key_values.cpp)

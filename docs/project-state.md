@@ -38,6 +38,6 @@ macOS Wine.
 | Beta branches, encrypted branch manifests | missing |
 | update | missing |
 | uninstall | verified: `fumarole uninstall` on a copied install |
-| Games side by side in the shared prefix (job per launch, `--stop`, ActiveProcess per game, `prefix start\|stop`) | partial: on Fedora, wine-staging 11.23, two games side by side and one stopped without the other (run `20261216-120739`), a SteamStub game beside a direct one (`20261216-121052`); under umu-run with GE-Proton11-19 a second game joins the first container's wineserver (openSU's run); games must share one display ([issue](issues/one-display-per-prefix.md)) |
+| Games side by side in the shared prefix (job per launch, `--stop`, ActiveProcess per game, `prefix start\|stop`) | verified on Fedora, wine-staging 11.23: two games side by side and one stopped without the other (run `20261216-120739`), a SteamStub game beside a direct one (`20261216-121052`), both launchers exit 143 after `--stop`; under umu-run with GE-Proton11-19 a second game joins the first container's wineserver (openSU's run); one display per session, a launch on another display is refused ([issue](issues/one-display-per-prefix.md)) |
 
 Baseline: Valve's Steam client on the same account.

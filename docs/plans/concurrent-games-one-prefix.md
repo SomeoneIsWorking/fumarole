@@ -1,7 +1,7 @@
 ---
 id: 6
 title: Games run side by side in the one shared prefix
-status: in-progress
+status: done
 created: 2026-12-16
 ---
 
@@ -84,5 +84,9 @@ Contract and checks: `docs/launch.md`, Games side by side in the shared prefix.
   report): a second game started through umu-run with GE-Proton11-19 joined the first container's
   wineserver; the second game's scope had no wineserver of its own. Games and the holder get
   `PROTON_VERB=run`.
-- Open: [one display per prefix](../issues/one-display-per-prefix.md) and
-  [an unexplained `--stop` miss](../issues/stop-missed-launch.md).
+- [One display per prefix](../issues/one-display-per-prefix.md) is Wine's design; a launcher on
+  another display is refused since [the `--stop` miss](../issues/stop-missed-launch.md), which it
+  caused. Both launchers report 143 after `--stop`.
+- Holder check (openSU's question, 2026-12-16): after `--hold-prefix`, a 45 s idle gap and a launch
+  in its own systemd scope, wineserver, services and explorer kept their PIDs and the scope held
+  only `start.exe`, the launcher and the game (scratch prefix, `notepad.exe`).
