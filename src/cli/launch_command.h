@@ -1,0 +1,33 @@
+#pragma once
+
+#include "cli/app_cloud.h"
+#include "config/config.h"
+#include "launch/wine_launch.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+// `launch`: a game started with fumarole's steamclient, its cloud synced around it.
+namespace fumarole::cli {
+
+struct LaunchArguments {
+    std::uint32_t app_id = 0;
+    // The build to launch; empty is the preferred build.
+    std::string os;
+    launch::WineLaunchRequest request;
+    CloudRequest cloud;
+    bool json = false;
+};
+
+// `<appid> [--os OS] [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json] [--no-cloud-upload]
+// [--keep local|cloud] [-- game arguments]`.
+std::optional<LaunchArguments> parse_launch(int argc, char** argv);
+
+// Signs in, signals the launch and syncs the cloud, then runs the game (a Windows install under
+// Wine, a macOS install natively under steam-host) and syncs again after it exits. With `--json` it
+// prints the command instead of running it; the caller runs
+// `fumarole cloud <appid> --exited` after the game exits.
+int launch_app(const Config& config, const LaunchArguments& arguments);
+
+} // namespace fumarole::cli

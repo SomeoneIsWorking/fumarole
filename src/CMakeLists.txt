@@ -178,6 +178,8 @@ target_link_libraries(fumarole_core
 target_compile_options(fumarole_session PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 
-add_executable(fumarole cli/main.cpp cli/app_cloud.cpp)
+add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp cli/signed_in_account.cpp
+    cli/account_commands.cpp cli/cloud_command.cpp cli/install_commands.cpp cli/launch_command.cpp
+    cli/prefix_command.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)
 target_compile_options(fumarole PRIVATE -Wall -Wextra)

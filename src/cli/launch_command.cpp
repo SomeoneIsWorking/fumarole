@@ -1,0 +1,299 @@
+#include "cli/launch_command.h"
+
+#include "account/licences.h"
+#include "account/product_info.h"
+#include "account/session.h"
+#include "account/token_store.h"
+#include "cli/arguments.h"
+#include "cli/cloud_command.h"
+#include "cli/signed_in_account.h"
+#include "cm/client.h"
+#include "content/installer.h"
+#include "content/redistributables.h"
+#include "content/steam_installs.h"
+#include "launch/launch_option.h"
+#include "launch/steamstub_shell.h"
+#ifdef __APPLE__
+#include "launch/native_launch.h"
+#endif
+
+#include <lucent/log.h>
+#include <lucent/text.h>
+
+#include <cstdio>
+#include <filesystem>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
+namespace fumarole::cli {
+
+namespace {
+
+// What `launch --json` prints: the command to run and how; `prefix` is empty for a native game.
+struct LaunchJson {
+    std::uint32_t app_id = 0;
+    std::string os;
+    std::filesystem::path executable;
+    std::filesystem::path working_dir;
+    std::filesystem::path prefix;
+    std::filesystem::path log;
+    std::filesystem::path program;
+    std::vector<std::string> arguments;
+    std::vector<std::pair<std::string, std::string>> environment;
+    // Under Wine: the launch's token and the command (run with `environment`) that ends its game.
+    std::string token;
+    std::vector<std::string> stop_command;
+};
+
+void print_launch_json(const LaunchJson& command,
+                       const std::vector<cloud::PendingOperation>& pending) {
+    std::string out = "{\"app_id\":" + std::to_string(command.app_id) +
+                      ",\"os\":" + lucent::text::json_quote(command.os) +
+                      ",\"executable\":" + lucent::text::json_quote(command.executable.string()) +
+                      ",\"working_dir\":" + lucent::text::json_quote(command.working_dir.string()) +
+                      ",\"prefix\":" + lucent::text::json_quote(command.prefix.string()) +
+                      ",\"log\":" + lucent::text::json_quote(command.log.string()) +
+                      ",\"command\":[" + lucent::text::json_quote(command.program.string());
+    for (const std::string& argument : command.arguments) {
+        out += "," + lucent::text::json_quote(argument);
+    }
+    out += "],\"env\":{";
+    for (size_t i = 0; i < command.environment.size(); ++i) {
+        out += (i == 0 ? "" : ",");
+        out += lucent::text::json_quote(command.environment[i].first) + ":" +
+               lucent::text::json_quote(command.environment[i].second);
+    }
+    out += "},\"token\":" + lucent::text::json_quote(command.token) + ",\"stop_command\":[";
+    for (size_t i = 0; i < command.stop_command.size(); ++i) {
+        out += (i == 0 ? "" : ",") + lucent::text::json_quote(command.stop_command[i]);
+    }
+    out += "],\"pending_remote_operations\":[";
+    for (size_t i = 0; i < pending.size(); ++i) {
+        out += (i == 0 ? "" : ",");
+        out += "{\"operation\":" + std::to_string(pending[i].operation) +
+               ",\"machine_name\":" + lucent::text::json_quote(pending[i].machine_name) +
+               ",\"updated\":" + std::to_string(pending[i].updated) + "}";
+    }
+    out += "]}";
+    std::printf("%s\n", out.c_str());
+}
+
+// A macOS build on macOS, which runs without Wine.
+bool runs_natively(const content::InstallRecord& record) {
+#ifdef __APPLE__
+    return record.platform.os == "macos";
+#else
+    (void)record;
+    return false;
+#endif
+}
+
+// Only Windows builds run here, under Wine, and on macOS its own builds too.
+void refuse_foreign_build(const content::InstallRecord& record) {
+    if (record.platform.os != "windows" && !runs_natively(record)) {
+        throw std::runtime_error("app " + std::to_string(record.app_id) + " is a " +
+                                 record.platform.os +
+                                 " install, which does not launch on this system");
+    }
+}
+
+} // namespace
+
+int launch_app(const Config& config, const LaunchArguments& arguments) {
+    content::InstallStore store(config.data_dir());
+    std::optional<content::InstallRecord> record = store.load(arguments.app_id, arguments.os);
+    // A game Steam installed runs from Steam's library when fumarole has no install of its own.
+    std::optional<content::SteamInstall> steam_install;
+    if (!record && !arguments.os.empty() && !store.builds(arguments.app_id).empty()) {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) + " has no " +
+                                 arguments.os + " build installed by fumarole");
+    }
+    if (!record) {
+        steam_install = content::find_steam_install(arguments.app_id, config.steam_roots());
+        if (!steam_install) {
+            throw std::runtime_error("app " + std::to_string(arguments.app_id) +
+                                     " is installed by neither fumarole nor Steam");
+        }
+    } else if (!record->complete) {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) +
+                                 " did not finish installing; run `fumarole install` again");
+    }
+    std::optional<launch::LaunchOption> option;
+    std::vector<cloud::PendingOperation> pending;
+    content::Redistributables redistributables;
+    launch::WineLaunchRequest wine_request = arguments.request;
+    {
+        account::TokenStore tokens(config.config_dir());
+        cm::Client client;
+        account::Session session(client, stored_or_throw(tokens));
+        account::Licences licences(session);
+        kv::Node info = account::ProductInfo(client).app(arguments.app_id);
+        if (steam_install) {
+            record = content::record_of(*steam_install, info);
+            lucent::info("launch", "app {}: Steam's {} install at {}", arguments.app_id,
+                         record->platform.os, record->path.string());
+        }
+        refuse_foreign_build(*record);
+        option = launch::choose_launch_option(info, record->platform, licences);
+        redistributables = content::redistributables_of(info, record->platform, store);
+        for (std::uint32_t depot : redistributables.missing) {
+            lucent::warn("launch",
+                         "app {}: redistributable depot {} is not installed; run `fumarole install "
+                         "{}` to fetch it",
+                         arguments.app_id, depot, arguments.app_id);
+        }
+        // A SteamStub strong-mode game needs Valve's signed steamclient in its process. Provision
+        // it (appid 1007) on demand and point the launcher's shell mode at it.
+        if (option && launch::needs_signed_steamclient(
+                          launch::resolve_install_path(record->path, option->executable))) {
+            std::optional<std::filesystem::path> genuine = launch::genuine_steamclient_dir(store);
+            if (!genuine) {
+                lucent::info("launch",
+                             "app {}: SteamStub game; installing Valve's signed steamclient "
+                             "(appid {})",
+                             arguments.app_id, launch::kSteamworksRedistAppId);
+                content::Installer installer(session, store, config.data_dir() / "apps");
+                content::InstallRequest redist;
+                redist.app_id = launch::kSteamworksRedistAppId;
+                redist.platform.os = "windows";
+                installer.install(redist);
+                genuine = launch::genuine_steamclient_dir(store);
+            }
+            if (!genuine) {
+                throw std::runtime_error("could not provision Valve's signed steamclient (appid " +
+                                         std::to_string(launch::kSteamworksRedistAppId) +
+                                         ") for the SteamStub game");
+            }
+            wine_request.genuine_steamclient_dir = genuine;
+            lucent::info("launch", "app {}: SteamStub shell -- genuine steamclient at {}",
+                         arguments.app_id, genuine->string());
+        }
+        AppCloud cloud(config, session, arguments.app_id, info,
+                       steam_install ? std::nullopt : record);
+        pending = cloud.signal_launch_intent();
+        // Steam offers to play anyway when the launch sync fails: a refused upload must not stop
+        // every later launch (docs/issues/refused-cloud-upload-blocks-launch.md). The files here
+        // stay as they are and the exit sync tries again.
+        cloud::SyncReport report;
+        try {
+            report = cloud.sync(arguments.cloud, false);
+        } catch (const std::runtime_error& failure) {
+            lucent::warn("launch", "app {}: cloud sync failed, launching with the files here: {}",
+                         arguments.app_id, failure.what());
+        }
+        if (!report.conflicts.empty()) {
+            if (arguments.json) {
+                std::printf("%s\n", conflicts_json(arguments.app_id, report).c_str());
+            }
+            lucent::error("launch",
+                          "app {}: cloud conflicts; launch again with --keep local or --keep cloud",
+                          arguments.app_id);
+            return kConflictStatus;
+        }
+    }
+    if (!option) {
+        throw std::runtime_error("app " + std::to_string(arguments.app_id) +
+                                 " has no launch option for " + record->platform.os + "/" +
+                                 record->platform.arch);
+    }
+    lucent::info("launch", "app {}: launch option {} ({}): {} {}", arguments.app_id, option->key,
+                 option->description, option->executable, option->arguments);
+    int status = 0;
+    const bool native = runs_natively(*record);
+#ifdef __APPLE__
+    if (native) {
+        launch::NativeLaunchRequest request{arguments.request.log,
+                                            arguments.request.extra_arguments};
+        launch::NativeCommand command =
+            launch::NativeLauncher(config).prepare(*record, *option, request);
+        if (arguments.json) {
+            print_launch_json({command.app_id,
+                               record->platform.os,
+                               command.executable,
+                               command.working_dir,
+                               {},
+                               command.log,
+                               command.program,
+                               command.arguments,
+                               command.environment,
+                               {},
+                               {}},
+                              pending);
+            return 0;
+        }
+        status = launch::NativeLauncher::run(command);
+    }
+#endif
+    if (!native) {
+        launch::WineCommand command =
+            launch::WineLauncher(config).prepare(*record, *option, wine_request, redistributables);
+        if (arguments.json) {
+            std::vector<std::string> stop_command{command.wine.string()};
+            stop_command.insert(stop_command.end(), command.stop_arguments.begin(),
+                                command.stop_arguments.end());
+            print_launch_json({command.app_id, record->platform.os, command.executable,
+                               command.working_dir, command.prefix, command.log,
+                               command.wrapper.value_or(command.wine), command.arguments,
+                               command.environment, command.token, stop_command},
+                              pending);
+            return 0;
+        }
+        status = launch::WineLauncher::run(command);
+    }
+    CloudArguments after;
+    after.app_id = arguments.app_id;
+    after.os = steam_install ? std::string() : record->platform.os;
+    after.request.upload = arguments.cloud.upload;
+    after.exited = true;
+    int synced = 0;
+    try {
+        synced = cloud_files(config, after);
+    } catch (const std::runtime_error& failure) {
+        // The game ran: its status stands, and the next launch tries the upload again.
+        lucent::warn("launch", "app {}: exit cloud sync failed: {}", arguments.app_id,
+                     failure.what());
+    }
+    return synced != 0 ? synced : status;
+}
+
+std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
+    if (argc < 3) {
+        return std::nullopt;
+    }
+    LaunchArguments arguments;
+    std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
+    if (!app_id) {
+        return std::nullopt;
+    }
+    arguments.app_id = *app_id;
+    for (int i = 3; i < argc; ++i) {
+        std::string_view flag(argv[i]);
+        if (flag == "--json") {
+            arguments.json = true;
+        } else if (flag == "--os" && i + 1 < argc && is_os(argv[i + 1])) {
+            arguments.os = argv[++i];
+        } else if (flag == "--wine" && i + 1 < argc) {
+            arguments.request.wine = std::filesystem::path(argv[++i]);
+        } else if (flag == "--wrapper" && i + 1 < argc) {
+            arguments.request.wrapper = std::filesystem::path(argv[++i]);
+        } else if (flag == "--no-cloud-upload") {
+            arguments.cloud.upload = false;
+        } else if (flag == "--keep" && i + 1 < argc) {
+            arguments.cloud.keep = parse_keep(argv[++i]);
+            if (!arguments.cloud.keep) {
+                return std::nullopt;
+            }
+        } else if (flag == "--log" && i + 1 < argc) {
+            arguments.request.log = std::filesystem::path(argv[++i]);
+        } else if (flag == "--") {
+            arguments.request.extra_arguments.assign(argv + i + 1, argv + argc);
+            break;
+        } else {
+            return std::nullopt;
+        }
+    }
+    return arguments;
+}
+
+} // namespace fumarole::cli

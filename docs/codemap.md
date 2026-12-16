@@ -87,7 +87,14 @@
 | `src/launcher/windows_host.*` | Whether the launcher runs under Wine and on 64-bit Windows. |
 | `src/launcher/report.*` | The launcher's messages on stderr, with `GetLastError` where it applies. |
 | `src/cli/app_cloud.*` | One app's cloud for the CLI: paths composed from config, prefix and install; launch/exit signals and sync. |
-| `src/cli/main.cpp` | `fumarole` CLI entry point: `auth`, `list`, `ticket`, `stats`, `cloud`, `install`, `verify`, `uninstall`, `launch`. |
+| `src/cli/main.cpp` | `fumarole` CLI entry point: usage and the dispatch of each command to its owner below; nothing else. |
+| `src/cli/arguments.*` | Argument words every command shares: app id, build OS. |
+| `src/cli/signed_in_account.*` | The stored account, or the "run `fumarole auth`" refusal. |
+| `src/cli/account_commands.*` | `auth` (`--from-steam`, `--qr`, `--export`, `--import`, `--status`), `list`, `web-session`, `ticket`, `stats`. |
+| `src/cli/cloud_command.*` | `cloud`: arguments, sync or backup, the conflict exit status. |
+| `src/cli/install_commands.*` | `installed`, `install`, `updates`, `update`, `verify`, `repair`, `uninstall`. |
+| `src/cli/launch_command.*` | `launch`: arguments, sign-in and cloud around the game, the SteamStub provision, `--json` plan. |
+| `src/cli/prefix_command.*` | `prefix start\|stop`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |
 | `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd; Windows: zlib, abseil, protobuf, curl) into the shared prefix. |
 | `cmake/toolchains/windows-clang-cl.cmake` | clang-cl + xwin cross toolchain for the Windows trees. |
