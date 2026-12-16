@@ -15,3 +15,11 @@ Not yet fixed. Painted Wall runs one game at a time, so a player meets this only
 fumarole game started outside it (as runner-mac's test was). The fix needs a way to tell one game's
 Wine processes from another's on macOS: the Windows process tree under the game's own process, or
 a prefix (and so a wineserver) per game.
+
+Seen again 2026-12-16 on Fedora, in the maintainer tool: `tools/fumarole_tools/wine_run.py` cleanup
+runs `wineserver -k` and SIGKILLs every process carrying the prefix's `WINEPREFIX`, which includes
+other runs' Gamescope, since `wine_run` gives Gamescope the launch environment. DMC5 run
+`20261216-111910`'s cleanup killed Snakebird run `20261216-111848` (Gamescope -9). Bloons TD 6 run
+`20261216-112249`'s cleanup killed another session's DMC5 run `20261216-112255`. Agents running
+games in parallel through `wine_run` spoil each other's runs. Until this is fixed, run one game at a
+time per prefix.

@@ -1,39 +1,37 @@
 ---
 id: 4
-title: Snakebird (x86) no longer reaches its title menu under Wine 11.23
+title: Snakebird (x86) title menu unverified under Wine 11.23; both runs were spoiled by another run in the prefix
 status: open
-symptom: Snakebird starts and opens its GL swapchain, then either Gamescope dies with -9 before the frame or the frame is black
+symptom: Snakebird starts and opens its GL swapchain, then Gamescope is killed (-9) or the frame is black
 state_items: "Windows `steamclient.dll` / `steamclient64.dll` under Wine"
-tags: launch, wine, x86, opengl, regression
+tags: launch, wine, x86, shared-prefix
 created: 2026-12-16
 updated: 2026-12-16
 ---
 
-# Snakebird (x86) no longer reaches its title menu under Wine 11.23
+# Snakebird (x86) title menu unverified under Wine 11.23
 
-Raised 2026-12-16 on Fedora by the user, after this session waved Snakebird's failure off as
-environmental without tracing it. Snakebird's title menu is a verified capability (project-state,
-Wine 11.20), so this is treated as a possible regression until shown otherwise.
+Raised 2026-12-16 on Fedora by the user, after this session called Snakebird's failure an unstable
+x86 WGL path without tracing it. That label was wrong.
 
 Observed, wine-staging 11.23, headless Gamescope, `wine_run 357300 --no-cloud-upload --keep local`:
 
-- 11:18:48, `--seconds 70`: fumarole's steamclient loads, signs in (447 licences), serves
-  `SteamClient017`; `Snakebird.exe` creates its swapchain through Wine WGL; Gamescope then exits
-  early with -9 and no frame. No `err:`, fault or backtrace in `wine.log`.
-- 11:21:29, `--seconds 45`: the run lasts to its deadline and the frame is black.
+- run `20261216-111848`, `--seconds 70`: fumarole's steamclient loads, signs in, serves
+  `SteamClient017`, and `Snakebird.exe` opens its swapchain through Wine WGL. Then Gamescope exits
+  -9 with no frame.
+- run `20261216-112129`, `--seconds 45`: the frame is black.
 
-Expected: the title menu, as under Wine 11.20.
+Cause of both: another session was running Devil May Cry 5 through `wine_run` in the same shared
+prefix at the same time.
 
-Not yet known:
+- The -9: DMC5 run `20261216-111910` started at 11:19:10. Its Gamescope (pid 1740999) aborted at
+  11:19:35 in `handle_wl_surface_id` (coredump, gamescope 3.16.31), and its cleanup SIGKILLed every
+  process carrying the prefix's `WINEPREFIX`. That included this run's Gamescope, because `wine_run`
+  hands Gamescope the launch environment. See `stop-ends-whole-prefix.md`.
+- The black frame: DMC5 run `20261216-112127` started 2 s before it, in the same prefix and on the
+  same GPU, compiling about 10k pipelines. The two launchers also overwrote each other's
+  `ActiveProcess` key (`activeprocess-shared-between-games.md`). The frame says nothing about
+  Snakebird.
 
-- whether a 45 s frame was simply too early (load time under 11.23 not measured);
-- what sent SIGKILL to Gamescope in the first run; another session's run in the shared prefix
-  (see `stop-ends-whole-prefix.md`) is not excluded;
-- whether the prefix changed under it: since the verification, a Proton run put DXVK and
-  vkd3d-proton into `system32`, and the system Wine moved 11.20 -> 11.23;
-- whether the 32-bit launcher (`fumarole-launch.exe`, rebuilt with the SteamStub work) matters;
-  its normal path is unchanged in source, but that is not runtime proof.
-
-Next: a single run with the prefix to itself, long enough to cover load, with `+seh` and the
-launcher's own log, then bisect the prefix change (DXVK files, Wine version) only if that run
-still fails.
+Still unknown: whether Snakebird reaches its title under Wine 11.23. Next: one run with the prefix
+to itself, `--seconds 70`.
