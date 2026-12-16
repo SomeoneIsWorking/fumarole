@@ -1,7 +1,9 @@
 # SteamClient015 and older are not served
 
 Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` is served (2026-12-16); `SteamClient009`
-(Lara Croft and the Guardian of Light) and `SteamUser017` (Escape Goat) are open.
+(Lara Croft and the Guardian of Light) is open. Escape Goat's `SteamUser017`, `SteamUtils006` and
+`STEAMREMOTESTORAGE_INTERFACE_VERSION011` are served (2026-12-16,
+[escape-goat-no-window-umu](escape-goat-no-window-umu.md)).
 
 `steamclient.dll` served `SteamClient017` and newer. Games built on older SDKs stop at
 `SteamAPI_Init`: Guacamelee! Super Turbo Championship Edition (275390) asks for `SteamClient014`

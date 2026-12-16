@@ -648,6 +648,66 @@ inline constexpr SlotSpec kSteamUtils005Slots[] = {
 };
 inline constexpr InterfaceSpec kSteamUtils005{"ISteamUtils", "SteamUtils005", kSteamUtils005Slots};
 
+// Escape Goat's SteamworksNative.dll (Ghidra decompile) asks for SteamUtils006 and calls slots 5,
+// 6, 9, 17, 20 (ShowGamepadTextInput, 4 words) and 22 at SteamUtils005's places; 006 added
+// GetSteamUILanguage and IsSteamRunningInVR after them (ISteamUtils006.h).
+inline constexpr SlotSpec kSteamUtils006Slots[] = {
+    {"GetSecondsSinceAppActive", 0, false},
+    {"GetSecondsSinceComputerActive", 0, false},
+    {"GetConnectedUniverse", 0, false},
+    {"GetServerRealTime", 0, false},
+    {"GetIPCountry", 0, false},
+    {"GetImageSize", 3, false},
+    {"GetImageRGBA", 3, false},
+    {"GetCSERIPPort", 2, false},
+    {"GetCurrentBatteryPower", 0, false},
+    {"GetAppID", 0, false},
+    {"SetOverlayNotificationPosition", 1, false},
+    {"IsAPICallCompleted", 3, false},
+    {"GetAPICallFailureReason", 2, false},
+    {"GetAPICallResult", 6, false},
+    {"RunFrame", 0, false},
+    {"GetIPCCallCount", 0, false},
+    {"SetWarningMessageHook", 1, false},
+    {"IsOverlayEnabled", 0, false},
+    {"BOverlayNeedsPresent", 0, false},
+    {"CheckFileSignature", 1, false},
+    {"ShowGamepadTextInput", 4, false},
+    {"GetEnteredGamepadTextLength", 0, false},
+    {"GetEnteredGamepadTextInput", 2, false},
+    {"GetSteamUILanguage", 0, false},
+    {"IsSteamRunningInVR", 0, false},
+};
+inline constexpr InterfaceSpec kSteamUtils006{"ISteamUtils", "SteamUtils006", kSteamUtils006Slots};
+
+// STEAMREMOTESTORAGE_INTERFACE_VERSION011, also from Escape Goat's SteamworksNative.dll: it calls
+// slots 0, 1, 3, 12, 18 and 19, where 010 and 012 agree. Only those shared first 20 are served;
+// 011's later argument changes are not known.
+inline constexpr SlotSpec kSteamRemoteStorage011Slots[] = {
+    {"FileWrite", 3, false},
+    {"FileRead", 3, false},
+    {"FileForget", 1, false},
+    {"FileDelete", 1, false},
+    {"FileShare", 1, false},
+    {"SetSyncPlatforms", 2, false},
+    {"FileWriteStreamOpen", 1, false},
+    {"FileWriteStreamWriteChunk", 4, false},
+    {"FileWriteStreamClose", 2, false},
+    {"FileWriteStreamCancel", 2, false},
+    {"FileExists", 1, false},
+    {"FilePersisted", 1, false},
+    {"GetFileSize", 1, false},
+    {"GetFileTimestamp", 1, false},
+    {"GetSyncPlatforms", 1, false},
+    {"GetFileCount", 0, false},
+    {"GetFileNameAndSize", 2, false},
+    {"GetQuota", 2, false},
+    {"IsCloudEnabledForAccount", 0, false},
+    {"IsCloudEnabledForApp", 0, false},
+};
+inline constexpr InterfaceSpec kSteamRemoteStorage011{
+    "ISteamRemoteStorage", "STEAMREMOTESTORAGE_INTERFACE_VERSION011", kSteamRemoteStorage011Slots};
+
 // STEAMAPPS_INTERFACE_VERSION005: from ISteamApps005.h. GetInstalledDepots has no app id yet, so
 // it is two words here and three in 008.
 inline constexpr SlotSpec kSteamApps005Slots[] = {
@@ -798,7 +858,7 @@ inline constexpr InterfaceSpec kSteamContentServer002{
 inline constexpr const InterfaceSpec* kLegacy[] = {
     &kSteamUtils009,  &kSteamRemoteStorage014, &kSteamUGC010,        &kSteamUGC008,       &kSteamClient012,
     &kSteamClient014, &kSteamUser016,          &kSteamUser017,       &kSteamFriends013,
-    &kSteamUtils005,  &kSteamApps005,          &kSteamRemoteStorage010, &kSteamRemoteStorage013,
+    &kSteamUtils005,  &kSteamUtils006,         &kSteamRemoteStorage011, &kSteamApps005,          &kSteamRemoteStorage010, &kSteamRemoteStorage013,
     &kSteamController003, &kSteamHTMLSurface003, &kSteamGameServer011, &kSteamContentServer002};
 
 } // namespace fumarole::steamclient::specs

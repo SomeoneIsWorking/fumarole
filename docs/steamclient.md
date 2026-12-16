@@ -85,7 +85,10 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   `SteamController003`, `STEAMUGC_INTERFACE_VERSION008` and `STEAMHTMLSURFACE_INTERFACE_VERSION_003`:
   each seen only in DMC5's 64-bit `steam_api64.dll`, so their slot order was read from each flat
   export's thunk (`mov rax,[rcx]; call [rax+8*slot]` with `llvm-objdump`) and their x86 words left
-  `-1`. Give a game a
+  `-1`. Escape Goat's `SteamworksNative.dll` (32-bit, Ghidra decompile) asks for `SteamUtils006`
+  (`SteamUtils005`'s 23 slots plus `GetSteamUILanguage` and `IsSteamRunningInVR`) and
+  `STEAMREMOTESTORAGE_INTERFACE_VERSION011` (served as the 20 slots 010 and 012 share, which hold
+  every call it makes). Give a game a
   Ghidra decompile and add it to `flat_api.py`'s inputs when one is made; the generated table then
   carries the version and its entry there goes.
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,
