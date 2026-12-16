@@ -1,13 +1,15 @@
 """Run an installed Windows game with fumarole's steamclient, hidden in a headless Gamescope.
 
 Asks `fumarole launch <appid> --json` for the Wine command (the app's prefix, staged binaries,
-environment and launch option), runs it inside `gamescope --backend headless`, grabs one frame
-from Gamescope's PipeWire stream after a delay, then stops the run by PID, syncs the app's cloud
-as openSU does after a game exits (`fumarole cloud <appid> --exited`) and reports amdgpu kernel
-faults seen meanwhile. With `--host` Gamescope runs plain `fumarole launch` instead, which waits for
-Wine and syncs after the game ends. Valve's Steam client is not involved.
+environment, launch option and the command that stops this launch), runs it inside
+`gamescope --backend headless`, grabs one frame from Gamescope's PipeWire stream after a delay, then
+stops its own game through the launcher's `--stop` and its own Gamescope by PID, syncs the app's
+cloud as openSU does after a game exits (`fumarole cloud <appid> --exited`) and reports amdgpu
+kernel faults seen meanwhile. Other games in the shared prefix keep running. With `--host` Gamescope
+runs plain `fumarole launch` instead, which waits for Wine and syncs after the game ends; the run
+ends it with SIGTERM. Valve's Steam client is not involved.
 
-Usage: wine_run.py <appid> [--seconds S] [--wine WINE] [--unity-log] [--no-cloud-upload]
+Usage: wine_run.py <appid> [--alongside APPID ...] [--stagger S] [--stop-first-at S] [--seconds S] [--wine WINE] [--unity-log] [--no-cloud-upload]
                    [--keep local|cloud] [--host] [--quit-keys ...] [--press-keys ...]
                    [--press-at S] [--dll-overrides O] [--args ...]
 """
@@ -73,20 +75,36 @@ def capture_frame(node: str, out: Path) -> None:
     )
 
 
-def prefix_processes(prefix: Path) -> list[int]:
-    """PIDs of this user's processes running in the Wine prefix."""
-    pids = []
-    marker = f"WINEPREFIX={prefix}".encode()
+def descendants(root: int) -> set[int]:
+    """PIDs of the processes below `root` (its own run, never another's)."""
+    children: dict[int, list[int]] = {}
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
             continue
         try:
-            environ = (entry / "environ").read_bytes()
+            parent = int((entry / "stat").read_text().rsplit(")", 1)[1].split()[1])
         except OSError:
             continue
-        if marker in environ.split(b"\0"):
-            pids.append(int(entry.name))
-    return pids
+        children.setdefault(parent, []).append(int(entry.name))
+    found: set[int] = set()
+    pending = [root]
+    while pending:
+        for child in children.get(pending.pop(), []):
+            if child not in found:
+                found.add(child)
+                pending.append(child)
+    return found
+
+
+def own_process(gamescope_pid: int, comm: str) -> int | None:
+    """The process named `comm` that this run's Gamescope started."""
+    for pid in descendants(gamescope_pid):
+        try:
+            if Path(f"/proc/{pid}/comm").read_text().strip() == comm:
+                return pid
+        except OSError:
+            continue
+    return None
 
 
 def gamescope_display(gamescope_pid: int) -> str:
@@ -109,16 +127,6 @@ def gamescope_display(gamescope_pid: int) -> str:
                 if display and display not in desktop:
                     return display
     raise SystemExit("no Gamescope display found; refusing to type into the desktop")
-
-
-def launcher_running(prefix: Path) -> bool:
-    for pid in prefix_processes(prefix):
-        try:
-            if Path(f"/proc/{pid}/comm").read_text().strip() == "fumarole-launch":
-                return True
-        except OSError:
-            continue
-    return False
 
 
 def send_keys(display: str, keys: list[str]) -> None:
@@ -149,20 +157,90 @@ def cloud_flags(options: argparse.Namespace) -> list[str]:
     return flags + (["--keep", options.keep] if options.keep else [])
 
 
-def host_prefix(gamescope_pid: int) -> Path | None:
-    """WINEPREFIX of the Wine that `fumarole launch` started under this Gamescope."""
-    for entry in Path("/proc").iterdir():
-        if not entry.name.isdigit():
-            continue
+def stop_own_game(launch: dict, env: dict) -> None:
+    """Ends this run's game only, through its launcher's `--stop` (fumarole-launch.exe)."""
+    result = subprocess.run(launch["stop_command"], env={**env, **launch["env"]},
+                            capture_output=True, text=True, check=False, timeout=60)
+    said = [line for line in result.stderr.splitlines() if "fumarole-launch" in line]
+    print(f"stop: launcher --stop exited {result.returncode} {' '.join(said)}".rstrip())
+
+
+def frame_now(gamescope_pid: int, out: Path) -> None:
+    node = gamescope_node(gamescope_pid)
+    if node is None:
+        print(f"no gamescope PipeWire node for {out.name}")
+        return
+    try:
+        capture_frame(node, out)
+    except subprocess.CalledProcessError as failure:
+        print(f"no frame {out.name}: gst-launch exited {failure.returncode}")
+        return
+    print(f"frame {out}")
+
+
+def run_together(options: argparse.Namespace, run_dir: Path, env: dict, game_args: list[str]) -> None:
+    """Several games side by side in the shared prefix, on one Gamescope display.
+
+    One Wine session spans one X display, so the games share this run's Gamescope, whose primary
+    child holds the prefix's session (`fumarole-launch.exe --hold-prefix`) as openSU's prefix
+    owner does. The first game is stopped through its own `--stop` at --stop-first-at; the others
+    must keep running to the end.
+    """
+    app_ids = [options.app_id, *options.alongside]
+    launches = [launch_command(app_id, run_dir, options.wine, game_args, cloud_flags(options))
+                for app_id in app_ids]
+    first = launches[0]
+    holder = [first["command"][0], first["command"][1].rsplit("\\", 1)[0] + "\\fumarole-launch.exe",
+              "--hold-prefix"]
+    shared_env = {**env, **first["env"]}
+    command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--", "env",
+               "WAYLAND_DISPLAY=", *holder]
+    with (run_dir / "holder.log").open("w") as output:
+        gamescope = subprocess.Popen(command, env=shared_env, stdout=output,
+                                     stderr=subprocess.STDOUT, start_new_session=True)
+    print(f"run {run_dir}, gamescope pid {gamescope.pid} holding the prefix", flush=True)
+    games: list[subprocess.Popen] = []
+    try:
+        time.sleep(options.stagger)
+        display = gamescope_display(gamescope.pid)
+        for index, launch in enumerate(launches):
+            game_env = {**env, **launch["env"], "DISPLAY": display}
+            if options.dll_overrides:
+                game_env["WINEDLLOVERRIDES"] = f'{game_env["WINEDLLOVERRIDES"]};{options.dll_overrides}'
+            with (run_dir / f"wine-{app_ids[index]}.log").open("w") as output:
+                games.append(subprocess.Popen(launch["command"], env=game_env, stdout=output,
+                                              stderr=subprocess.STDOUT, cwd=launch["working_dir"],
+                                              start_new_session=True))
+            print(f"app {app_ids[index]} started as pid {games[-1].pid}", flush=True)
+            time.sleep(options.stagger)
+            frame_now(gamescope.pid, run_dir / f"frame_{index + 1}_{app_ids[index]}.png")
+        started = time.monotonic()
+        while time.monotonic() < started + options.stop_first_at:
+            time.sleep(1)
+        print(f"running before the stop: {[g.poll() is None for g in games]}")
+        stop_own_game(first, env)
         try:
-            if os.getsid(int(entry.name)) != gamescope_pid:
-                continue
-            for item in (entry / "environ").read_bytes().split(b"\0"):
-                if item.startswith(b"WINEPREFIX="):
-                    return Path(item[len(b"WINEPREFIX="):].decode())
-        except OSError:
-            continue
-    return None
+            games[0].wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            pass
+        print(f"app {app_ids[0]} launcher exited with {games[0].poll()}")
+        while time.monotonic() < started + options.seconds:
+            time.sleep(1)
+        alive = {app_id: game.poll() is None for app_id, game in zip(app_ids, games)}
+        print(f"running at the end: {alive}")
+        frame_now(gamescope.pid, run_dir / "frame.png")
+    finally:
+        for launch, game in zip(launches, games):
+            if game.poll() is None:
+                stop_own_game(launch, env)
+        os.killpg(gamescope.pid, signal.SIGTERM)
+        try:
+            gamescope.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            os.killpg(gamescope.pid, signal.SIGKILL)
+            gamescope.wait()
+    for app_id in app_ids:
+        sync_after_exit(app_id, run_dir, cloud_flags(options))
 
 
 def main() -> int:
@@ -185,6 +263,11 @@ def main() -> int:
     parser.add_argument("--press-at", type=float, default=0.0)
     # Added to fumarole's WINEDLLOVERRIDES, e.g. dinput8=b to run without a proxy-DLL mod loader.
     parser.add_argument("--dll-overrides")
+    # Games run beside app_id in the same prefix and Gamescope; app_id is stopped at
+    # --stop-first-at seconds after the last one started, and the run ends at --seconds after it.
+    parser.add_argument("--alongside", nargs="+", type=int, default=[])
+    parser.add_argument("--stagger", type=float, default=20.0)
+    parser.add_argument("--stop-first-at", type=float, default=20.0)
     parser.add_argument("--args", nargs=argparse.REMAINDER, default=[])
     options = parser.parse_args()
 
@@ -203,6 +286,11 @@ def main() -> int:
     env.pop("WAYLAND_DISPLAY", None)
     gamescope_command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--",
                          "env", "WAYLAND_DISPLAY="]
+    if options.alongside:
+        since = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        run_together(options, run_dir, env, game_args)
+        print(f"amdgpu kernel lines during the run: {len(amdgpu_faults(since))}")
+        return 0
     if options.host:
         command = [*gamescope_command, str(FUMAROLE), "launch", str(options.app_id), "--log",
                    str(run_dir / "fumarole.log"), *cloud_flags(options)]
@@ -210,11 +298,10 @@ def main() -> int:
             command += ["--wine", options.wine]
         command += ["--", *game_args]
         cwd = str(ROOT)
-        prefix = None
+        launch = None
     else:
         launch = launch_command(options.app_id, run_dir, options.wine, game_args,
                                 cloud_flags(options))
-        prefix = Path(launch["prefix"])
         env.update(launch["env"])
         if options.dll_overrides:
             env["WINEDLLOVERRIDES"] = f'{env["WINEDLLOVERRIDES"]};{options.dll_overrides}'
@@ -239,8 +326,6 @@ def main() -> int:
                 send_keys(gamescope_display(gamescope.pid), options.press_keys)
         while time.monotonic() < deadline and gamescope.poll() is None:
             time.sleep(1)
-        if options.host:
-            prefix = host_prefix(gamescope.pid)
         node = gamescope_node(gamescope.pid)
         if gamescope.poll() is not None:
             print(f"gamescope exited early with {gamescope.returncode}")
@@ -250,22 +335,26 @@ def main() -> int:
             frame = run_dir / "frame.png"
             capture_frame(node, frame)
             print(f"frame {frame}")
-        if options.quit_keys and gamescope.poll() is None and prefix is not None:
+        if options.quit_keys and gamescope.poll() is None:
             send_keys(gamescope_display(gamescope.pid), options.quit_keys)
             quit_deadline = time.monotonic() + 30
-            while launcher_running(prefix) and time.monotonic() < quit_deadline:
+            while (own_process(gamescope.pid, "fumarole-launch") is not None
+                   and time.monotonic() < quit_deadline):
                 time.sleep(1)
-            print("game quit" if not launcher_running(prefix) else "game still running")
-        if options.host and prefix is not None and gamescope.poll() is None:
-            # The game ends; `fumarole launch` outlives it, syncs and exits, and Gamescope with it.
-            subprocess.run(["wineserver", "-k"], env={**env, "WINEPREFIX": str(prefix)},
-                           check=False)
+            quit_ok = own_process(gamescope.pid, "fumarole-launch") is None
+            print("game quit" if quit_ok else "game still running")
+        host = own_process(gamescope.pid, "fumarole") if options.host else None
+        if host is not None and gamescope.poll() is None:
+            # `fumarole launch` stops its own game, syncs and exits, and Gamescope with it.
+            os.kill(host, signal.SIGTERM)
             try:
                 gamescope.wait(timeout=180)
                 print(f"fumarole launch finished; gamescope exited with {gamescope.returncode}")
             except subprocess.TimeoutExpired:
                 print("fumarole launch did not finish after the game ended")
     finally:
+        if launch is not None and gamescope.poll() is None:
+            stop_own_game(launch, env)
         if gamescope.poll() is None:
             os.killpg(gamescope.pid, signal.SIGTERM)
             try:
@@ -273,11 +362,6 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 os.killpg(gamescope.pid, signal.SIGKILL)
                 gamescope.wait()
-        if prefix is not None:
-            subprocess.run(["wineserver", "-k"], env={**env, "WINEPREFIX": str(prefix)},
-                           check=False)
-            for pid in prefix_processes(prefix):
-                os.kill(pid, signal.SIGKILL)
     if not options.host:
         sync_after_exit(options.app_id, run_dir, cloud_flags(options))
     faults = amdgpu_faults(since)

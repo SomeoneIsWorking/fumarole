@@ -17,6 +17,7 @@
 #include "content/updates.h"
 #include "content/verifier.h"
 #include "launch/launch_option.h"
+#include "launch/prefix_session.h"
 #include "launch/steamstub_shell.h"
 #include "launch/wine_launch.h"
 #ifdef __APPLE__
@@ -544,6 +545,9 @@ struct LaunchJson {
     std::filesystem::path program;
     std::vector<std::string> arguments;
     std::vector<std::pair<std::string, std::string>> environment;
+    // Under Wine: the launch's token and the command (run with `environment`) that ends its game.
+    std::string token;
+    std::vector<std::string> stop_command;
 };
 
 void print_launch_json(const LaunchJson& command,
@@ -564,7 +568,11 @@ void print_launch_json(const LaunchJson& command,
         out += lucent::text::json_quote(command.environment[i].first) + ":" +
                lucent::text::json_quote(command.environment[i].second);
     }
-    out += "},\"pending_remote_operations\":[";
+    out += "},\"token\":" + lucent::text::json_quote(command.token) + ",\"stop_command\":[";
+    for (size_t i = 0; i < command.stop_command.size(); ++i) {
+        out += (i == 0 ? "" : ",") + lucent::text::json_quote(command.stop_command[i]);
+    }
+    out += "],\"pending_remote_operations\":[";
     for (size_t i = 0; i < pending.size(); ++i) {
         out += (i == 0 ? "" : ",");
         out += "{\"operation\":" + std::to_string(pending[i].operation) +
@@ -659,9 +667,9 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                 genuine = launch::genuine_steamclient_dir(store);
             }
             if (!genuine) {
-                throw std::runtime_error(
-                    "could not provision Valve's signed steamclient (appid " +
-                    std::to_string(launch::kSteamworksRedistAppId) + ") for the SteamStub game");
+                throw std::runtime_error("could not provision Valve's signed steamclient (appid " +
+                                         std::to_string(launch::kSteamworksRedistAppId) +
+                                         ") for the SteamStub game");
             }
             wine_request.genuine_steamclient_dir = genuine;
             lucent::info("launch", "app {}: SteamStub shell -- genuine steamclient at {}",
@@ -714,7 +722,9 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                                command.log,
                                command.program,
                                command.arguments,
-                               command.environment},
+                               command.environment,
+                               {},
+                               {}},
                               pending);
             return 0;
         }
@@ -722,13 +732,16 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     }
 #endif
     if (!native) {
-        launch::WineCommand command = launch::WineLauncher(config).prepare(
-            *record, *option, wine_request, redistributables);
+        launch::WineCommand command =
+            launch::WineLauncher(config).prepare(*record, *option, wine_request, redistributables);
         if (arguments.json) {
+            std::vector<std::string> stop_command{command.wine.string()};
+            stop_command.insert(stop_command.end(), command.stop_arguments.begin(),
+                                command.stop_arguments.end());
             print_launch_json({command.app_id, record->platform.os, command.executable,
                                command.working_dir, command.prefix, command.log,
                                command.wrapper.value_or(command.wine), command.arguments,
-                               command.environment},
+                               command.environment, command.token, stop_command},
                               pending);
             return 0;
         }
@@ -767,6 +780,8 @@ int usage(std::FILE* out = stderr) {
         "[--json] "
         "[--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n"
+        "       fumarole prefix start|stop <appid> [--os windows] [--wine WINE] [--wrapper "
+        "PROGRAM]\n"
         "       fumarole steam-host --steam-dir DIR -- GAME [arguments]   (macOS; run by "
         "launch)\n"
         "\n"
@@ -916,6 +931,50 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
     return arguments;
 }
 
+struct PrefixArguments {
+    bool start = false;
+    launch::WineLaunchRequest request;
+};
+
+// `start|stop <appid> [--os windows] [--wine WINE] [--wrapper PROGRAM]`. Every Windows game shares
+// one prefix, so the app id only has to be valid.
+std::optional<PrefixArguments> parse_prefix(int argc, char** argv) {
+    if (argc < 4 || !parse_app_id(argv[3])) {
+        return std::nullopt;
+    }
+    PrefixArguments arguments;
+    const std::string_view verb(argv[2]);
+    if (verb != "start" && verb != "stop") {
+        return std::nullopt;
+    }
+    arguments.start = verb == "start";
+    for (int i = 4; i < argc; ++i) {
+        std::string_view flag(argv[i]);
+        if (flag == "--os" && i + 1 < argc && std::string_view(argv[i + 1]) == "windows") {
+            ++i;
+        } else if (flag == "--wine" && i + 1 < argc) {
+            arguments.request.wine = std::filesystem::path(argv[++i]);
+        } else if (flag == "--wrapper" && i + 1 < argc) {
+            arguments.request.wrapper = std::filesystem::path(argv[++i]);
+        } else {
+            return std::nullopt;
+        }
+    }
+    return arguments;
+}
+
+// The shared prefix's Wine session, brought up before its games or ended after them
+// (launch/prefix_session.h).
+int prefix(const Config& config, const PrefixArguments& arguments) {
+    const launch::WineLauncher launcher(config);
+    if (arguments.start) {
+        launch::start_prefix_session(launcher.prefix_session(arguments.request));
+    } else {
+        launch::stop_prefix_session(launcher.prefix_command(arguments.request));
+    }
+    return 0;
+}
+
 int run(int argc, char** argv) {
     if (argc < 2) {
         return usage();
@@ -976,6 +1035,10 @@ int run(int argc, char** argv) {
     if (command == "launch") {
         std::optional<LaunchArguments> arguments = parse_launch(argc, argv);
         return arguments ? launch_app(config, *arguments) : usage();
+    }
+    if (command == "prefix") {
+        std::optional<PrefixArguments> arguments = parse_prefix(argc, argv);
+        return arguments ? prefix(config, *arguments) : usage();
     }
 #ifdef __APPLE__
     if (command == "steam-host" && argc >= 6 && std::string_view(argv[2]) == "--steam-dir" &&

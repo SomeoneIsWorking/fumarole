@@ -1,11 +1,15 @@
 // fumarole-launch.exe <game.exe> [arguments]: runs a Windows game with fumarole's steamclient.
+// fumarole-launch.exe --stop <token>: ends the launch with that token (launch_job.h).
+// fumarole-launch.exe --hold-prefix: keeps the prefix's Wine session up for its owner.
 //
 // A game's steam_api loads the steamclient named in HKCU\Software\Valve\Steam\ActiveProcess
 // (SteamClientDll, SteamClientDll64) only while the process with the key's `pid` is running. This
 // launcher is that process: it points the key at the steamclient DLLs beside it, starts the game
-// and waits for it.
+// in its own job object and waits for it or for its stop.
 #include "launch/launcher_contract.h"
+#include "launcher/active_process.h"
 #include "launcher/install_scripts.h"
+#include "launcher/launch_job.h"
 #include "launcher/process_inject.h"
 #include "launcher/report.h"
 
@@ -14,13 +18,13 @@
 #include <shellapi.h>
 
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace fumarole::launcher {
 
 namespace {
-
-constexpr const wchar_t* kActiveProcessKey = L"Software\\Valve\\Steam\\ActiveProcess";
 
 std::wstring directory_of(const std::wstring& path) {
     std::size_t slash = path.find_last_of(L"\\/");
@@ -32,18 +36,6 @@ std::wstring own_directory() {
     DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
     path.resize(length);
     return directory_of(path);
-}
-
-bool set_string(HKEY key, const wchar_t* name, const std::wstring& value) {
-    std::size_t size = (value.size() + 1) * sizeof(wchar_t);
-    auto bytes = static_cast<DWORD>(size);
-    return RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
-                          bytes) == ERROR_SUCCESS;
-}
-
-bool set_pid(HKEY key, DWORD pid) {
-    return RegSetValueExW(key, L"pid", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&pid),
-                          sizeof pid) == ERROR_SUCCESS;
 }
 
 // The variable's value; empty when it is unset.
@@ -73,15 +65,41 @@ std::wstring arguments_after_launcher() {
     return line;
 }
 
-int run() {
+std::vector<std::wstring> command_arguments() {
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (argv == nullptr || argc < 2) {
-        std::fwprintf(stderr, L"usage: fumarole-launch <game.exe> [arguments]\n");
-        return 2;
+    std::vector<std::wstring> arguments;
+    if (argv != nullptr) {
+        arguments.assign(argv, argv + argc);
+        LocalFree(static_cast<HLOCAL>(static_cast<void*>(argv)));
     }
-    std::wstring game = argv[1];
-    LocalFree(static_cast<HLOCAL>(static_cast<void*>(argv)));
+    return arguments;
+}
+
+// The session's shared processes come up from here, outside every game's job: wineboot (services)
+// when this is the session's first process, explorer through the desktop. Then this process keeps
+// the session alive until its owner ends it with `wineserver -k`. A session already held is
+// reported ready and left to its holder.
+int hold_prefix() {
+    const OwnedHandle held(CreateMutexW(nullptr, FALSE, L"fumarole-prefix-held"));
+    const bool already_held = GetLastError() == ERROR_ALREADY_EXISTS;
+    GetDesktopWindow();
+    std::fputs(launch::kPrefixReadyLine, stdout);
+    std::fputs("\n", stdout);
+    std::fflush(stdout);
+    if (already_held) {
+        return 0;
+    }
+    Sleep(INFINITE);
+    return 0;
+}
+
+int run_game(const std::wstring& game) {
+    std::optional<LaunchJob> job =
+        LaunchJob::enter(environment_value(launch::kLaunchTokenVariableW));
+    if (!job) {
+        return 1;
+    }
 
     // The game's redistributables first, as Steam runs them before a game starts.
     if (const std::wstring scripts = environment_value(launch::kInstallScriptsVariableW);
@@ -97,31 +115,16 @@ int run() {
         }
     }
 
-    HKEY key = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kActiveProcessKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr,
-                        &key, nullptr) != ERROR_SUCCESS) {
-        report(L"cannot open the ActiveProcess key");
+    const std::wstring here = own_directory();
+    if (!ActiveProcess().register_launcher(here)) {
         return 1;
     }
-    std::wstring here = own_directory();
     // SteamStub shell mode: a strong-mode game's DRM verifies the steamclient it loads is Valve's
-    // own signed binary, so ActiveProcess points at the genuine steamclient in this directory and
-    // fumarole's steamclient is injected into the game to redirect the genuine CreateInterface
-    // (docs/plans/steamstub-signed-shell.md). Otherwise ActiveProcess points at fumarole's own.
+    // own signed binary, so the game gets a view of ActiveProcess naming the genuine steamclient
+    // and fumarole's steamclient is injected into it to redirect the genuine CreateInterface
+    // (docs/plans/steamstub-signed-shell.md).
     const std::wstring genuine = environment_value(launch::kGenuineSteamclientDirVariableW);
     const bool shell = !genuine.empty();
-    const std::wstring client32 =
-        shell ? genuine + L"\\" + launch::kGenuineSteamClientNameW : here + L"\\" + launch::kSteamClientNameW;
-    const std::wstring client64 =
-        shell ? genuine + L"\\" + launch::kGenuineSteamClient64NameW : here + L"\\" + launch::kSteamClient64NameW;
-    bool registered = set_string(key, L"SteamClientDll", client32) &&
-                      set_string(key, L"SteamClientDll64", client64) &&
-                      set_pid(key, GetCurrentProcessId());
-    if (!registered) {
-        report(L"cannot write the ActiveProcess key");
-        RegCloseKey(key);
-        return 1;
-    }
 
     // A Steam2 game loads steam.dll by name, which Windows looks for along PATH: this
     // directory's copy (the 32-bit steamclient, with the Steam2 exports) comes first.
@@ -140,31 +143,57 @@ int run() {
     if (CreateProcessW(game.c_str(), command.data(), nullptr, nullptr, TRUE, flags, nullptr,
                        nullptr, &startup, &process) == 0) {
         report(L"cannot start the game");
-        set_pid(key, 0);
-        RegCloseKey(key);
+        ActiveProcess().release();
         return 1;
     }
+    const OwnedHandle game_process(process.hProcess);
+    const OwnedHandle game_thread(process.hThread);
+    const auto end_launch = [&] {
+        ActiveProcess registry;
+        if (shell) {
+            registry.close_steamstub_view(process.dwProcessId);
+        }
+        registry.release();
+    };
     if (shell) {
-        const wchar_t* dll = sizeof(void*) == 8 ? launch::kSteamClient64NameW : launch::kSteamClientNameW;
-        if (!inject_dll(process.hProcess, here + L"\\" + dll)) {
-            report(L"cannot inject fumarole's steamclient for the SteamStub shell");
-            TerminateProcess(process.hProcess, 1);
-            CloseHandle(process.hThread);
-            CloseHandle(process.hProcess);
-            set_pid(key, 0);
-            RegCloseKey(key);
+        const wchar_t* dll =
+            sizeof(void*) == 8 ? launch::kSteamClient64NameW : launch::kSteamClientNameW;
+        if (!ActiveProcess().open_steamstub_view(process.dwProcessId, genuine) ||
+            !inject_dll(game_process.get(), here + L"\\" + dll)) {
+            report(L"cannot prepare the SteamStub shell");
+            TerminateProcess(game_process.get(), 1);
+            end_launch();
             return 1;
         }
-        ResumeThread(process.hThread);
+        ResumeThread(game_thread.get());
     }
-    WaitForSingleObject(process.hProcess, INFINITE);
+    const HANDLE waits[] = {game_process.get(), job->stop_event()};
+    const DWORD count = job->stop_event() != nullptr ? 2 : 1;
+    const DWORD woke = WaitForMultipleObjects(count, waits, FALSE, INFINITE);
+    end_launch();
+    if (woke == WAIT_OBJECT_0 + 1) {
+        note(L"stopped; ending the game's processes");
+        job->end(launch::kStoppedExitCode);
+    }
     DWORD exit_code = 0;
-    GetExitCodeProcess(process.hProcess, &exit_code);
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
-    set_pid(key, 0);
-    RegCloseKey(key);
+    GetExitCodeProcess(game_process.get(), &exit_code);
     return static_cast<int>(exit_code);
+}
+
+int run() {
+    const std::vector<std::wstring> arguments = command_arguments();
+    if (arguments.size() == 3 && arguments[1] == launch::kStopArgumentW) {
+        return stop_launch(arguments[2]);
+    }
+    if (arguments.size() == 2 && arguments[1] == launch::kHoldPrefixArgumentW) {
+        return hold_prefix();
+    }
+    if (arguments.size() < 2) {
+        std::fwprintf(stderr, L"usage: fumarole-launch <game.exe> [arguments] | --stop <token> | "
+                              L"--hold-prefix\n");
+        return 2;
+    }
+    return run_game(arguments[1]);
 }
 
 } // namespace

@@ -1,3 +1,14 @@
+---
+id: 7
+title: Stopping one game ends every game in the shared prefix
+status: resolved
+symptom: stopping one fumarole game ends another running in the same prefix
+state_items: "Games side by side in the shared prefix"
+tags: launch, shared-prefix, wine
+created: 2026-12-08
+updated: 2026-12-16
+---
+
 # Stopping one game ends every game in the shared prefix
 
 Reported 2026-12-08 by runner-mac (Mac, relayed by mac-rc): stopping Dust (236090) at 18:50:20 UTC
@@ -26,3 +37,10 @@ time per prefix.
 
 The user chose games side by side in the one prefix, not a prefix per game (2026-12-16):
 [plan](../plans/concurrent-games-one-prefix.md).
+
+## Resolution (2026-12-16)
+
+Each launch now runs in its own Windows job object, and a stop ends that job only
+(`launcher/launch_job.*`, `fumarole-launch.exe --stop <token>`). `wine_launch.cpp` no longer runs
+`wineserver -k`, and `wine_run` stops its own game through its `stop_command` and kills only its own
+Gamescope. Proven by run `20261216-120739` (plan `concurrent-games-one-prefix.md`).

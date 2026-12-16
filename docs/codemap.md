@@ -50,6 +50,7 @@
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
 | `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine. See `docs/steamclient.md`. |
 | `src/steamclient/exports.cpp` | DLL boundary: `CreateInterface`, `Steam_BGetCallback`, `Steam_FreeLastCallback`, `Steam_GetAPICallResult`; Steam2's `SteamStartup`, `SteamSetUser`, `SteamIsAppSubscribed`, `SteamBlockingCall`, `SteamCleanup` for the copy staged as `steam.dll`. |
+| `src/steamclient/drm_shim.*` | SteamStub shell inside the game: the genuine steamclient loaded and its `CreateInterface` redirected to fumarole; the game's HKCU on its ActiveProcess view until the DRM calls in. |
 | `src/steamclient/client.*` | `Client`: interface objects by version, pipes, the global user, shutdown. |
 | `src/steamclient/connection.*` | The game's signed-in session on a worker thread: licences, tickets, auth ticket handles. |
 | `src/steamclient/callbacks.*` | Callback queue and API call results. |
@@ -60,16 +61,22 @@
 | `src/steamclient/remote_storage_state.*` | ISteamRemoteStorage state between calls: async reads, write streams. |
 | `src/steamclient/networking_identity.*` | A `SteamNetworkingIdentity` in its string form, for binding auth tickets. |
 | `src/steamclient/steam_types.h` | Steamworks ABI types, callback ids and payloads. |
+| `src/launch/steamstub_shell.*` | Which games need the signed steamclient shell (64-bit SteamStub), and where appid 1007's genuine steamclient is installed. |
 | `src/launch/launch_option.*` | The launch option Steam picks from PICS `config/launch` for a platform. See `docs/launch.md`. |
 | `src/launch/wine_launch.*` | `launch` under Wine: staged Windows binaries, environment, command; run and wait, or JSON plan. |
 | `src/launch/native_launch.*` | `launch` for a macOS install: the `steam-host` command (Steam's `ipctool` service answered, the game as a child), `.app` bundle executable. |
+| `src/launch/prefix_session.*` | `prefix start\|stop`: the shared prefix's Wine session brought up and held (`--hold-prefix`), and ended (`wineserver -k`). |
 | `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
 | `src/content/redistributables.*` | The `installscript.vdf` files of an app's installed shared depots, and the depots it lists that are not installed. See `docs/content.md`. |
 | `src/launch/launcher_contract.h` | What the host and `fumarole-launch.exe` agree on: staged binary names, the install scripts variable. |
 | `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), folding in the old per-app prefixes, its own copies of linked system files, whether it holds Microsoft's mscoree and whether a Wine build will update it. |
 | `src/launch/prefix_update.*` | A prefix with Microsoft's mscoree updated for a new Wine build with mscoree off. |
 | `src/launch/wine_file_marker.*` | Whether a PE file is Wine's own (builtin or placeholder); shared by the host and fumarole-launch. |
-| `src/launcher/main.cpp` | `fumarole-launch.exe`: runs the install scripts, writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits. |
+| `src/launcher/main.cpp` | `fumarole-launch.exe`: runs the install scripts, writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits for it or its stop; `--stop <token>`; `--hold-prefix`. |
+| `src/launcher/launch_job.*` | One launch's job object (`KILL_ON_JOB_CLOSE`), its stop event and lifetime mutex by token, `--stop`. |
+| `src/launcher/active_process.*` | The prefix's `ActiveProcess` key: fumarole's paths, the live `pid` handed between launchers, a SteamStub game's per-pid view. |
+| `src/launcher/process_inject.*` | Loading a DLL into the suspended game (`CreateRemoteThread(LoadLibraryW)`), for the SteamStub shell. |
+| `src/launcher/owned_handle.h` | A Windows kernel handle closed when it goes. |
 | `src/launcher/install_scripts.*` | Steam's `installscript.vdf` `Run Process` entries, run once per `hasrunkey`. See `docs/launch.md`. |
 | `src/launch/pe_image.*` | Whether a PE file is a .NET program (CLR runtime header); shared by the host and fumarole-launch. |
 | `src/launch/child_process.*` | Running a host program with extra environment and waiting for its exit status. |
@@ -85,5 +92,5 @@
 | `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd; Windows: zlib, abseil, protobuf, curl) into the shared prefix. |
 | `cmake/toolchains/windows-clang-cl.cmake` | clang-cl + xwin cross toolchain for the Windows trees. |
 | `tools/fumarole_tools/flat_api.py` | Generates `interface_specs.h` from a Ghidra decompile of a game's `steam_api.dll`. |
-| `tools/fumarole_tools/wine_run.py` | Maintainer check: `fumarole launch --json` run in headless Gamescope, one PipeWire frame. |
+| `tools/fumarole_tools/wine_run.py` | Maintainer check: `fumarole launch --json` run in headless Gamescope, one PipeWire frame, stopped through its own `--stop`; `--alongside` games side by side on one display. |
 | `bootstrap.py`, `run.sh` | Fresh-clone setup: provision, configure, build the host CLI and both Windows trees (which copy their binaries into `build/agent/src/windows`). |

@@ -58,6 +58,7 @@ using fumarole::steamclient::HSteamPipe;
 using fumarole::steamclient::SteamAPICall;
 
 FUMAROLE_EXPORT void* CreateInterface(const char* version, int* return_code) {
+    fumarole::steamclient::leave_steamstub_view();
     void* object = nullptr;
     try {
         object = fumarole::steamclient::client()->interface(version);

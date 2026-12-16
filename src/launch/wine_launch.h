@@ -27,6 +27,10 @@ struct WineCommand {
     std::filesystem::path prefix;
     std::filesystem::path executable;
     std::filesystem::path log;
+    // This launch's name in the prefix (FUMAROLE_LAUNCH_TOKEN), and the arguments that, run by
+    // `wine` with `environment`, end its game and nothing else.
+    std::string token;
+    std::vector<std::string> stop_arguments;
 };
 
 struct WineLaunchRequest {
@@ -58,12 +62,22 @@ class WineLauncher {
                         const WineLaunchRequest& request,
                         const content::Redistributables& redistributables) const;
 
+    // The command that brings the shared prefix's Wine session up and holds it (`fumarole prefix
+    // start`): the prefix readied as for a launch, then `fumarole-launch.exe --hold-prefix`.
+    WineCommand prefix_session(const WineLaunchRequest& request) const;
+    // Wine, wrapper, prefix and the environment every command in the prefix runs with; no files
+    // change.
+    WineCommand prefix_command(const WineLaunchRequest& request) const;
+
     // Runs the command and waits for Wine to exit; returns its exit status (128 + signal if
-    // killed). A SIGTERM, SIGINT or SIGHUP meanwhile is passed to Wine and ends the prefix's
-    // whole Wine session (wineserver -k), then returns 128 + that signal.
+    // killed). A SIGTERM, SIGINT or SIGHUP meanwhile ends this launch's game only (its launcher's
+    // `--stop`), then returns 128 + that signal. Other games in the prefix keep running.
     static int run(const WineCommand& command);
 
   private:
+    // Stages fumarole's binaries, owns the system files when install scripts will replace them,
+    // and updates the prefix for a new Wine build.
+    void ready_prefix(const WineCommand& command, bool owns_system_files) const;
     std::filesystem::path find_wine(const std::optional<std::filesystem::path>& wine) const;
     void stage_binaries(const std::filesystem::path& prefix) const;
 

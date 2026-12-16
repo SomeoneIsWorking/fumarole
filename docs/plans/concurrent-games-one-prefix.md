@@ -1,7 +1,7 @@
 ---
 id: 6
 title: Games run side by side in the one shared prefix
-status: planned
+status: in-progress
 created: 2026-12-16
 ---
 
@@ -38,33 +38,50 @@ group on macOS (`src/launch/containment.hpp`). Stopping a game also runs `winese
 prefix (`src/library/wine.cpp`, `serverStop`). wineserver, services.exe and explorer.exe start from
 the first game's wine and land in that game's scope. openSU never writes ActiveProcess.
 
-## Design direction (not built)
+## openSU's side (its agent, 2026-12-16)
 
-- Stop: the launcher puts everything it starts (redistributable installers and the game) in one
-  Windows job object, inside Wine, so the same code works on every OS. A stop is a named event the
-  host sets (`fumarole-launch.exe --stop <token>`, with the token passed in the environment); the
-  launcher then calls `TerminateJobObject`. No `wineserver -k`, because wineserver ends its session
-  by itself once only Wine's system processes are left. The launcher should start explorer.exe
-  (`GetDesktopWindow`) and services.exe before the game, so they are not in the game's job.
-  Unchecked: whether Wine starts them with breakaway. `dlls/kernelbase/process.c` is the place to
-  read.
-- ActiveProcess: a reader-writer lock across launches. Direct launches share it, because they all
-  write the same paths. A shell launch takes it exclusively from writing Valve's path until its
-  game's first `CreateInterface` reaches fumarole (a named event per token), then restores
-  fumarole's paths. On exit, a launcher hands `pid` to another live launcher. Injecting into direct
-  games so each answers its own registry reads was rejected: injecting into every game risks
-  anti-cheat and touches games that work today.
-- `wine_run` stops only its own run through the same `--stop`, with no prefix-wide kill.
+openSU holds each launch in a systemd scope and stops a game by SIGTERM to its whole cgroup, then
+SIGKILL after 5 s. A Wine job cannot move processes out of a cgroup, so the shared processes must
+start in a prefix-wide scope openSU makes: it runs `fumarole prefix start` there before a fumarole
+Windows launch and `fumarole prefix stop` after the last game in the prefix ends.
 
-Next step: read Wine's job inheritance for explorer.exe and services.exe, then build the stop piece
-first and prove it with two games started together, stopping one.
+## Design as built
 
-## Pieces
+Contract and checks: `docs/launch.md`, Games side by side in the shared prefix.
 
-1. Stop one game's processes only, then `wineserver -k` only if no other launcher is live in the
-   prefix.
-2. Each game loads the steamclient its own launcher chose, whatever else starts at the same time.
-3. `wine_run` stops only its own run.
+- Job per launch (`launcher/launch_job.*`). The launcher asks for the desktop first, so explorer
+  starts outside the job, then joins a new `KILL_ON_JOB_CLOSE` job that its install scripts, game
+  and the game's children inherit. Wine never starts wineserver, services.exe or their services
+  from inside it: wineboot starts them from the session's first process before any launcher
+  code runs, and `win32u` starts explorer from whoever first asks for the desktop, inheriting that
+  process's job, with no breakaway (`dlls/win32u/winstation.c:get_desktop_window`,
+  `server/process.c`).
+- Stop: `fumarole-launch.exe --stop <token>` sets that launch's event; the launcher terminates its
+  job. `fumarole launch` on SIGTERM runs it, and kills its Wine child if it fails. No `wineserver -k`
+  in `launch` or `wine_run` any more: wineserver ends by itself once only Wine's system processes
+  are left, or at `prefix stop`.
+- ActiveProcess per game, chosen over the reader-writer lock: a lock cannot protect a running
+  direct game that reads the key late, while a SteamStub game already has fumarole injected
+  before its DRM runs. Every launcher writes fumarole's paths; only the SteamStub game's own
+  process sees the genuine path, through `RegOverridePredefKey` onto a per-pid view until its DRM
+  first calls in. `pid` passes to another live launcher when its owner ends.
+- `fumarole prefix start|stop` for openSU's prefix scope, with `fumarole-launch.exe --hold-prefix`
+  holding the session.
 
-Proof: two games started together in the prefix, each reaching its menu, then stopping one leaves
-the other running.
+## Progress
+
+- Pieces 1 and 3 done 2026-12-16 on Fedora (wine-staging 11.23): run `20261216-120739`
+  (`wine_run 960090 --alongside 357300 --stop-first-at 30 --seconds 90`): Bloons TD 6 and Snakebird
+  side by side, Bloons TD 6 stopped through `--stop` (launcher 143), Snakebird still on its title
+  at the end with explorer, services and wineserver up. `fumarole launch` under SIGTERM: run
+  `20261216-121610`, stop exited 0, Wine 143, exit sync sent.
+- Piece 2 done: run `20261216-121052`, Devil May Cry 5 (SteamStub shell) passes its DRM through its
+  view and renders the Capcom logo while Snakebird, started 25 s later, loads fumarole's
+  steamclient (`SteamClient017`) and outlives DMC5's stop.
+- `prefix start|stop`: up in 2 s, a second start reports ready with one holder, stop ends the
+  session in 0.2 s.
+- Open: Proton through `--wrapper umu-run`. Not checked: umu-run is installed on neither Fedora
+  nor the Ally, so whether a second umu-run reaches the first one's wineserver (inside
+  pressure-vessel) is unknown. Games and the holder get `PROTON_VERB=run`.
+- Open: [one display per prefix](../issues/one-display-per-prefix.md) and
+  [an unexplained `--stop` miss](../issues/stop-missed-launch.md).

@@ -103,11 +103,13 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
         launcher/dotnet_on_wine.cpp
         launcher/msi_registration.cpp
         launcher/process_inject.cpp
+        launcher/launch_job.cpp
+        launcher/active_process.cpp
         launch/pe_image.cpp
         launch/wine_file_marker.cpp
         kv/key_values.cpp)
     set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME ${_launcher_name})
-    target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 msi)
+    target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 user32 msi)
     target_include_directories(fumarole_launch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(fumarole_launch PRIVATE /W4)
 
@@ -161,6 +163,7 @@ add_library(fumarole_core STATIC
     launch/popcap_wrapper.cpp
     launch/prefix_update.cpp
     launch/wine_launch.cpp
+    launch/prefix_session.cpp
     launch/steamstub_shell.cpp
     launch/stop_catcher.cpp
 )

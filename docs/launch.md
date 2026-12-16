@@ -42,8 +42,8 @@ installs are refused.
      earlier versions made: the one with the most registry settings becomes the shared prefix, the
      others' `drive_c/users` and `drive_c/ProgramData` files move across (of two different files
      the newer stays, the older is kept as `<name>.older-<appid>`) with their HKCU `Software`
-     registry keys, and then they are removed. Stopping a game ends the prefix's whole Wine
-     session, so one game runs at a time. Wine populates the prefix on its first start
+     registry keys, and then they are removed. Games run side by side in it (Games side by side,
+     below). Wine populates the prefix on its first start
      (`WINEDLLOVERRIDES=mshtml=` keeps the Gecko prompt away; Mono stays on, since a .NET game
      cannot load without `mscoree` and the runner ships wine-mono, until a game's .NET 4.0
      redistributable replaces it).
@@ -179,14 +179,61 @@ as for Wine. `--json` prints the same shape with `"os":"macos"` and an empty `pr
      "env":{...,"SteamAppId":"357300","DYLD_LIBRARY_PATH":".../macos"},
      "pending_remote_operations":[]}
 
-openSU runs that command as it is and stops the game by signalling it. Every `launch --json` line
-carries `os` (`windows` or `macos`).
+A Windows plan also carries `"token"` (the launch's `FUMAROLE_LAUNCH_TOKEN`) and `"stop_command"`
+(`[wine, "C:\\fumarole\\fumarole-launch.exe", "--stop", token]`, run with `env`), which ends that
+game and nothing else. Every `launch --json` line carries `os` (`windows` or `macos`).
+
+## Games side by side in the shared prefix
+
+Plan: `docs/plans/concurrent-games-one-prefix.md`.
+
+- Job per launch (`launcher/launch_job.*`): `fumarole-launch` first asks for the desktop
+  (`GetDesktopWindow`), so Wine starts `explorer.exe` from it outside any job, then puts itself in a
+  new job object with `KILL_ON_JOB_CLOSE`. Everything it starts (install scripts, the game, the
+  game's children) inherits the job; wineserver, services.exe and the services they start never are
+  in it (wineboot starts them from the session's first process, before any launcher runs). Whatever
+  ends the launcher, a signal included, ends its game when the job's last handle closes.
+- Stop one game: with `FUMAROLE_LAUNCH_TOKEN` set (the host makes one per launch), the launcher
+  owns `fumarole-launch-<token>` (a mutex) and `fumarole-stop-<token>` (an event).
+  `fumarole-launch.exe --stop <token>` sets the event and waits up to 30 s for the mutex to be
+  abandoned; the launcher then hands ActiveProcess on and `TerminateJobObject`s its job (status
+  143). `--stop` exits 0 when the launch ended, 3 when no launch has that token, 1 on a timeout. A
+  stop while install scripts run is not seen until they end; the host's fallback below covers it.
+- `fumarole launch` on SIGTERM, SIGINT or SIGHUP runs that `--stop`, and if it does not exit 0,
+  SIGKILLs its Wine child, whose job then ends the game. It never runs `wineserver -k` and never
+  touches other processes of the prefix; it returns 128 + the signal and runs the exit sync.
+- ActiveProcess (`launcher/active_process.*`): every launcher writes fumarole's own steamclient
+  paths and its pid, under the prefix-wide mutex `fumarole-active-process`. A launcher that ends
+  while the key names it hands `pid` to another running `fumarole-launch` (Toolhelp), else 0, so
+  a game that calls `SteamAPI_Init` late still finds a live "Steam process". A SteamStub game gets
+  its own view instead: the launcher writes `HKCU\Software\fumarole\SteamStubView\<game pid>\
+  Software\Valve\Steam\ActiveProcess` (volatile) naming the genuine steamclient, and the injected
+  steamclient points the game's `HKEY_CURRENT_USER` at it (`RegOverridePredefKey`) from injection
+  until the DRM's first `CreateInterface`, then back (`steamclient/drm_shim.*`). Other games never
+  see Valve's path.
+- Prefix session (`launch/prefix_session.*`): `fumarole prefix start <appid> [--os windows]
+  [--wine WINE] [--wrapper PROGRAM]` readies the prefix as `launch` does (staging, the update for a
+  new Wine build), runs `fumarole-launch.exe --hold-prefix` with the launch environment, and exits
+  0 once the holder prints `fumarole prefix ready` (wineboot, services and explorer up), else
+  non-zero with the reason; the holder keeps the session alive. A second `prefix start` while one is
+  held reports ready and leaves it. `fumarole prefix stop <appid> [same]` runs `wineserver -k` and
+  `wineserver -w` and returns once the server is gone. Every Windows game shares the one prefix, so
+  the app id is only checked. The log is `<data>/logs/prefix.log`.
+- One Wine session spans one X display: every game in the prefix and the holder must run on the
+  same display (`docs/issues/one-display-per-prefix.md`).
+- With `--wrapper`, every command gets `PROTON_VERB=run`: Proton's default verb waits for the
+  prefix's wineserver to exit first, which never happens while another game or the holder runs.
 
 ## Check it
 
 `tools/fumarole_tools/wine_run.py <appid> [--no-cloud-upload] [--keep local|cloud] [--host]` runs
-`fumarole launch <appid> --json`, starts the command in a headless Gamescope and runs the post-exit
-cloud sync; with `--host` Gamescope runs plain `fumarole launch`, and the run ends the game with
-`wineserver -k` so the host's own post-exit sync shows in `wine.log` (`docs/steamclient.md`, Check
-it). The game reaches its menu in a prefix that did not exist before, and the log names the launch
+`fumarole launch <appid> --json`, starts the command in a headless Gamescope, ends it through its
+`stop_command` and runs the post-exit cloud sync; with `--host` Gamescope runs plain `fumarole
+launch`, and the run ends it with SIGTERM so the host's stop and post-exit sync show in `wine.log`
+(`docs/steamclient.md`, Check it). Neither touches other runs' processes, but separate runs each
+have their own Gamescope display, so two at once in the prefix still break each other (one display
+per session). `--alongside APPID ...` runs games side by side on one display: the Gamescope's
+primary child holds the session (`--hold-prefix`), the games start `--stagger` seconds apart, the
+first is stopped `--stop-first-at` seconds after the last started, and the others must still run at
+`--seconds`; `frame_<n>_<appid>.png` after each start and `frame.png` at the end. The game reaches its menu in a prefix that did not exist before, and the log names the launch
 option and the staged files.

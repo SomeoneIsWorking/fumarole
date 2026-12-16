@@ -1,7 +1,7 @@
 ---
 id: 5
 title: Two games in one prefix overwrite each other's ActiveProcess steamclient
-status: open
+status: resolved
 symptom: a game started while another fumarole game is starting in the same prefix may load the other mode's steamclient
 state_items: "SteamStub-wrapped games (strong mode)"
 tags: launch, shared-prefix, steamstub
@@ -25,6 +25,13 @@ load fumarole's and fail its signature check ("Application load error 3").
 
 Expected: each game loads the steamclient its own launcher chose.
 
-Not yet fixed. It needs two games starting at once in one prefix. Painted Wall and openSU start one
+Resolved 2026-12-16: every launcher writes fumarole's own steamclient, and a SteamStub game reads
+the genuine one from a per-process view of HKCU (`RegOverridePredefKey` in the injected
+steamclient, from injection until the DRM's first `CreateInterface`); `pid` passes to another live
+launcher when its owner ends (`launcher/active_process.*`, `steamclient/drm_shim.*`). Run
+`20261216-121052`: Devil May Cry 5 passes its DRM while Snakebird, started 25 s later, loads
+fumarole's steamclient.
+
+Before the fix it needed two games starting at once in one prefix. Painted Wall and openSU start one
 game at a time, so agents' parallel test runs hit it, players almost never. The user chose games
 side by side in the one prefix (2026-12-16): [plan](../plans/concurrent-games-one-prefix.md).

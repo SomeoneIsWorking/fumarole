@@ -25,6 +25,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <random>
 #include <stdexcept>
 
 namespace fumarole::launch {
@@ -44,29 +45,30 @@ constexpr const char* kStagedDir = "C:\\fumarole";
 // Exit status of a child whose exec failed, as shells report it.
 constexpr int kExecFailed = 127;
 constexpr int kSignalBase = 128;
-// Ends every process of the prefix's Wine session: the game and the services Wine started leave
-// fumarole's process group (Wine double-forks each Windows process and wineserver calls setsid),
-// so stopping the group alone leaves them running on macOS, where no cgroup holds them.
-void end_wine_session(const WineCommand& command) {
-    const std::filesystem::path wineserver = command.wine.parent_path() / "wineserver";
-    std::error_code error;
-    if (!std::filesystem::exists(wineserver, error)) {
-        lucent::warn("launch", "app {}: no wineserver beside {}; the prefix's processes are left",
-                     command.app_id, command.wine.string());
-        return;
-    }
-    // Stopping must not throw: the signal's exit status still has to reach the caller.
-    try {
-        const int status =
-            run_and_wait(wineserver, {"-k"}, {{"WINEPREFIX", command.prefix.string()}});
-        lucent::info("launch", "app {}: ended the prefix's Wine session (wineserver -k exited {})",
-                     command.app_id, status);
-    } catch (const std::runtime_error& failure) {
-        lucent::warn("launch", "app {}: cannot run wineserver -k: {}", command.app_id,
-                     failure.what());
-    }
+
+// A name for one launch that no other launch in the prefix shares.
+std::string launch_token(std::uint32_t app_id) {
+    std::random_device random;
+    return std::to_string(app_id) + "-" + std::to_string(::getpid()) + "-" +
+           std::to_string(random());
 }
 
+// Ends the launch's own game through its launcher (`--stop`), and when that does not answer, kills
+// the launcher, whose job then ends the game (KILL_ON_JOB_CLOSE). Nothing else in the prefix stops.
+void stop_launch(const WineCommand& command, pid_t child, int signal) {
+    int status = -1;
+    try {
+        status = run_and_wait(command.wine, command.stop_arguments, command.environment);
+    } catch (const std::runtime_error& failure) {
+        lucent::warn("launch", "app {}: cannot run the launcher's stop: {}", command.app_id,
+                     failure.what());
+    }
+    lucent::info("launch", "app {}: stopped by signal {}; the launcher's stop exited {}",
+                 command.app_id, signal, status);
+    if (status != 0) {
+        ::kill(child, SIGKILL);
+    }
+}
 // The entry of `dir` named `name` ignoring ASCII case, when `name` itself is not there.
 std::optional<std::filesystem::path> case_folded_entry(const std::filesystem::path& dir,
                                                        const std::string& name) {
@@ -199,11 +201,8 @@ void WineLauncher::stage_binaries(const std::filesystem::path& prefix) const {
     }
 }
 
-WineCommand WineLauncher::prepare(const content::InstallRecord& record, const LaunchOption& option,
-                                  const WineLaunchRequest& request,
-                                  const content::Redistributables& redistributables) const {
+WineCommand WineLauncher::prefix_command(const WineLaunchRequest& request) const {
     WineCommand command;
-    command.app_id = record.app_id;
     command.wine = find_wine(request.wine);
     if (request.wrapper) {
         if (!std::filesystem::is_regular_file(*request.wrapper)) {
@@ -211,27 +210,8 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         }
         command.wrapper = std::filesystem::absolute(*request.wrapper);
     }
-    command.executable = resolve_install_path(record.path, option.executable);
-    if (!std::filesystem::is_regular_file(command.executable)) {
-        throw std::runtime_error("launch option " + option.key + " names " + option.executable +
-                                 ", which is not in " + record.path.string());
-    }
-    command.working_dir = option.working_dir.empty()
-                              ? command.executable.parent_path()
-                              : resolve_install_path(record.path, option.working_dir);
-
     const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
     command.prefix = prefix.root();
-    stage_binaries(command.prefix);
-    // The install scripts replace system files, which must not be links into the runner.
-    if (!redistributables.scripts.empty()) {
-        prefix.own_system_files();
-    }
-
-    command.log = std::filesystem::absolute(
-        request.log.value_or(data_dir_ / "logs" / (std::to_string(record.app_id) + ".log")));
-    std::filesystem::create_directories(command.log.parent_path());
-
     command.environment = {
         {"WINEPREFIX", command.prefix.string()},
         // Gecko off: no install prompt when Wine populates a new prefix. Mono stays on: a .NET
@@ -240,18 +220,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         {"WINEDLLOVERRIDES", "mshtml="},
         {"FUMAROLE_CONFIG_DIR", std::filesystem::absolute(config_dir_).string()},
         {"FUMAROLE_DATA_DIR", std::filesystem::absolute(data_dir_).string()},
-        {"SteamAppId", std::to_string(record.app_id)},
-        {kLogFileVariable, wine_drive_path(command.log)},
     };
-    if (!redistributables.scripts.empty()) {
-        std::string scripts;
-        for (const content::InstallScript& entry : redistributables.scripts) {
-            scripts += (scripts.empty() ? "" : "|") + wine_drive_path(entry.script) + "|" +
-                       wine_drive_path(entry.install_dir);
-        }
-        command.environment.emplace_back(kInstallScriptsVariable, scripts);
-        command.environment.emplace_back(kGameVariable, wine_drive_path(command.executable));
-    }
     // A Proton build keeps vkd3d, which its wined3d imports, outside Wine's own DLL directory,
     // and the prefix update installs only the DLLs on Wine's search path.
     const std::filesystem::path vkd3d = command.wine.parent_path().parent_path() / "lib" / "vkd3d";
@@ -262,14 +231,77 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     if (prefix.has_microsoft_mscoree()) {
         command.environment.emplace_back("PROTON_USE_XALIA", "0");
     }
+    // Proton's default verb first waits for the prefix's wineserver to exit, which never happens
+    // while another game or the prefix's owner holds it.
+    if (command.wrapper) {
+        command.environment.emplace_back("PROTON_VERB", "run");
+    }
+    return command;
+}
+
+void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_files) const {
+    const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
+    stage_binaries(command.prefix);
+    // The install scripts replace system files, which must not be links into the runner.
+    if (owns_system_files) {
+        prefix.own_system_files();
+    }
     // With wine-mono, Wine's own update must run: registering its mscoree updates wine-mono.
     if (prefix.has_microsoft_mscoree() && prefix.needs_update(command.wine)) {
         update_prefix_without_mscoree(command);
     }
+}
+
+WineCommand WineLauncher::prefix_session(const WineLaunchRequest& request) const {
+    WineCommand command = prefix_command(request);
+    command.log = data_dir_ / "logs" / "prefix.log";
+    std::filesystem::create_directories(command.log.parent_path());
+    ready_prefix(command, false);
+    command.arguments = {std::string(kStagedDir) + "\\" + kLauncherName, kHoldPrefixArgument};
+    command.working_dir = command.prefix;
+    return command;
+}
+
+WineCommand WineLauncher::prepare(const content::InstallRecord& record, const LaunchOption& option,
+                                  const WineLaunchRequest& request,
+                                  const content::Redistributables& redistributables) const {
+    WineCommand command = prefix_command(request);
+    command.app_id = record.app_id;
+    command.executable = resolve_install_path(record.path, option.executable);
+    if (!std::filesystem::is_regular_file(command.executable)) {
+        throw std::runtime_error("launch option " + option.key + " names " + option.executable +
+                                 ", which is not in " + record.path.string());
+    }
+    command.working_dir = option.working_dir.empty()
+                              ? command.executable.parent_path()
+                              : resolve_install_path(record.path, option.working_dir);
+
+    command.log = std::filesystem::absolute(
+        request.log.value_or(data_dir_ / "logs" / (std::to_string(record.app_id) + ".log")));
+    std::filesystem::create_directories(command.log.parent_path());
+
+    command.token = launch_token(record.app_id);
+    command.stop_arguments = {std::string(kStagedDir) + "\\" + kLauncherName, kStopArgument,
+                              command.token};
+    command.environment.insert(command.environment.end(),
+                               {{"SteamAppId", std::to_string(record.app_id)},
+                                {kLogFileVariable, wine_drive_path(command.log)},
+                                {kLaunchTokenVariable, command.token}});
+    if (!redistributables.scripts.empty()) {
+        std::string scripts;
+        for (const content::InstallScript& entry : redistributables.scripts) {
+            scripts += (scripts.empty() ? "" : "|") + wine_drive_path(entry.script) + "|" +
+                       wine_drive_path(entry.install_dir);
+        }
+        command.environment.emplace_back(kInstallScriptsVariable, scripts);
+        command.environment.emplace_back(kGameVariable, wine_drive_path(command.executable));
+    }
+    ready_prefix(command, !redistributables.scripts.empty());
 
     // A SteamStub strong-mode game runs in the launcher's shell mode: a same-bitness launcher
-    // (64-bit here, since such detection is 64-bit only) points ActiveProcess at the genuine
-    // steamclient and injects fumarole's. The genuine directory is passed as a Wine path.
+    // (64-bit here, since such detection is 64-bit only) gives the game a view of ActiveProcess
+    // naming the genuine steamclient and injects fumarole's. The genuine directory is passed as a
+    // Wine path.
     const char* launcher = kLauncherName;
     if (request.genuine_steamclient_dir) {
         command.environment.emplace_back(kGenuineSteamclientDirVariable,
@@ -332,10 +364,7 @@ int WineLauncher::run(const WineCommand& command) {
         }
         if (StopCatcher::signal() != 0 && !stopped) {
             stopped = true;
-            lucent::info("launch", "app {}: stopped by signal {}; ending its Wine session",
-                         command.app_id, StopCatcher::signal());
-            ::kill(child, StopCatcher::signal());
-            end_wine_session(command);
+            stop_launch(command, child, StopCatcher::signal());
         }
     }
     int code = stopped             ? kSignalBase + StopCatcher::signal()

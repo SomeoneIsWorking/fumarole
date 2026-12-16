@@ -91,7 +91,8 @@ fumarole's unsigned file.
   shows `genuine steamclient's CreateInterface -> fumarole`, no steamwebhelper.
 - **P3 — sourcing. Done 2026-12-16.** `launch` detects a 64-bit SteamStub exe
   (`launch/steamstub_shell.cpp`, `.bind` section + PE32+), installs appid 1007 on demand (existing
-  depot downloader) and points `FUMAROLE_GENUINE_STEAMCLIENT_DIR` and the `ActiveProcess` registry
+  depot downloader) and points `FUMAROLE_GENUINE_STEAMCLIENT_DIR` and (since 2026-12-16 through the
+  game's own view of the key, `docs/launch.md` Games side by side) the `ActiveProcess` registry
   at its trio.
 - **P4 — prove it. Title screen reached 2026-12-16.** Devil May Cry 5, under
   `wine_run 601150 --no-cloud-upload --keep local --dll-overrides 'd3d12=n;d3d12core=n;dxgi=n;d3d11=n;d3d10core=n;dinput8=b' --press-at 100 --press-keys Return space KP_Enter`,
