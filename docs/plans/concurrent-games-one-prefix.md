@@ -80,8 +80,9 @@ Contract and checks: `docs/launch.md`, Games side by side in the shared prefix.
   steamclient (`SteamClient017`) and outlives DMC5's stop.
 - `prefix start|stop`: up in 2 s, a second start reports ready with one holder, stop ends the
   session in 0.2 s.
-- Open: Proton through `--wrapper umu-run`. Not checked: umu-run is installed on neither Fedora
-  nor the Ally, so whether a second umu-run reaches the first one's wineserver (inside
-  pressure-vessel) is unknown. Games and the holder get `PROTON_VERB=run`.
+- Proton through `--wrapper umu-run` done, shown in openSU's run on 2026-12-16 (its coordinator's
+  report): a second game started through umu-run with GE-Proton11-19 joined the first container's
+  wineserver; the second game's scope had no wineserver of its own. Games and the holder get
+  `PROTON_VERB=run`.
 - Open: [one display per prefix](../issues/one-display-per-prefix.md) and
   [an unexplained `--stop` miss](../issues/stop-missed-launch.md).
