@@ -1,7 +1,7 @@
 ---
 id: 4
-title: Snakebird (x86) title menu unverified under Wine 11.23; both runs were spoiled by another run in the prefix
-status: open
+title: Snakebird (x86) title menu doubted under Wine 11.23; both runs were spoiled by another run in the prefix
+status: resolved
 symptom: Snakebird starts and opens its GL swapchain, then Gamescope is killed (-9) or the frame is black
 state_items: "Windows `steamclient.dll` / `steamclient64.dll` under Wine"
 tags: launch, wine, x86, shared-prefix
@@ -33,5 +33,9 @@ prefix at the same time.
   `ActiveProcess` key (`activeprocess-shared-between-games.md`). The frame says nothing about
   Snakebird.
 
-Still unknown: whether Snakebird reaches its title under Wine 11.23. Next: one run with the prefix
-to itself, `--seconds 70`.
+## Resolution
+
+No Snakebird defect: both failures came from the other run in the shared prefix. With the prefix to
+itself (run `20261216-114451`, wine-staging 11.23, `wine_run 357300 --seconds 70 --no-cloud-upload
+--keep local`) Snakebird reaches its title menu (Start, Settings, Credits, Quit game). The shared
+prefix itself is worked in `docs/plans/concurrent-games-one-prefix.md`.
