@@ -223,12 +223,6 @@ void Client::notify_service(std::string_view method, const google::protobuf::Mes
     send_frame(EMsg::ServiceMethodCallFromClient, header, request);
 }
 
-void Client::set_session(std::uint64_t steam_id, std::int32_t session_id) {
-    std::lock_guard lock(mutex_);
-    steam_id_ = steam_id;
-    session_id_ = session_id;
-}
-
 void Client::start_heartbeat(std::chrono::seconds interval) {
     std::lock_guard lock(mutex_);
     heartbeat_interval_ = interval;
@@ -315,6 +309,11 @@ void Client::dispatch(Packet packet) {
     bool expected = false;
     {
         std::lock_guard lock(mutex_);
+        // Set here, not by the logon's waiter: messages in the same batch send with this header.
+        if (packet.emsg == EMsg::ClientLogOnResponse && packet.header.client_sessionid() != 0) {
+            steam_id_ = packet.header.steamid();
+            session_id_ = packet.header.client_sessionid();
+        }
         if (packet.header.has_jobid_target() && packet.header.jobid_target() != kNoJob) {
             auto it = jobs_.find(packet.header.jobid_target());
             if (it != jobs_.end()) {

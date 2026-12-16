@@ -98,7 +98,6 @@ Session::Session(cm::Client& client, const StoredAccount& account, std::uint64_t
     if (body.has_public_ip() && body.public_ip().has_v4()) {
         public_ip_ = body.public_ip().v4();
     }
-    client_.set_session(steam_id_, packet.header.client_sessionid());
     int heartbeat = body.legacy_out_of_game_heartbeat_seconds() > 0
                         ? body.legacy_out_of_game_heartbeat_seconds()
                         : body.heartbeat_seconds();
