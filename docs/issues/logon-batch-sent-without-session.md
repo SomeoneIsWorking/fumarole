@@ -27,4 +27,6 @@ Fix: `cm::Client::dispatch` (`src/cm/client.cpp`) takes the steam id and session
 `ClientLogOnResponse`'s header under its lock, before any later message is handled.
 `Client::set_session` is gone.
 
-Shown: SHOWN_PENDING
+Shown 2026-12-16 on Fedora, after the fix: the friends probe (run `20261216-204603-friends`) and
+Risk of Rain 2 (run `20261216-204637`) both sign in, get the 13-entry friends list, and ask for
+its personas at once, with no logoff.

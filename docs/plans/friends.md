@@ -1,6 +1,7 @@
 # Friends in games
 
-Status: planned.
+Status: built 2026-12-16. Served in `SteamFriends005` to `018`, and the probe reads the account's
+13 friends with their names (`docs/project-state.md`). No game has yet been seen showing friends.
 
 Asked 2026-12-16 by openSU's coordinator on Fedora, for the user (openSU plan 100): games see no
 friends, since fumarole's steamclient answers `GetFriendCount` with 0 and `HasFriend` with false.
