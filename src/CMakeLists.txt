@@ -48,6 +48,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
         steamclient/connection.cpp
         steamclient/callbacks.cpp
         steamclient/gap_log.cpp
+        steamclient/drm_shim.cpp
         steamclient/vtable.cpp
         steamclient/served.cpp
         steamclient/client_methods.cpp
@@ -85,24 +86,30 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
         return()
     endif()
 
+    # The launcher runs as the "Steam process" a game's steam_api looks for. The 32-bit build
+    # (fumarole-launch.exe) serves ordinary games of both bitnesses; the 64-bit build
+    # (fumarole-launch64.exe) runs a 64-bit SteamStub game, which needs a same-bitness launcher to
+    # inject fumarole's steamclient into it (docs/plans/steamstub-signed-shell.md).
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-        # One launcher serves both bitnesses; it runs as the "Steam process" a game's steam_api
-        # looks for.
-        add_executable(fumarole_launch WIN32
-            launcher/main.cpp
-            launcher/report.cpp
-            launcher/windows_host.cpp
-            launcher/install_scripts.cpp
-            launcher/dotnet_on_wine.cpp
-            launcher/msi_registration.cpp
-            launch/pe_image.cpp
-            launch/wine_file_marker.cpp
-            kv/key_values.cpp)
-        set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME fumarole-launch)
-        target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 msi)
-        target_include_directories(fumarole_launch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-        target_compile_options(fumarole_launch PRIVATE /W4)
+        set(_launcher_name fumarole-launch)
+    else()
+        set(_launcher_name fumarole-launch64)
     endif()
+    add_executable(fumarole_launch WIN32
+        launcher/main.cpp
+        launcher/report.cpp
+        launcher/windows_host.cpp
+        launcher/install_scripts.cpp
+        launcher/dotnet_on_wine.cpp
+        launcher/msi_registration.cpp
+        launcher/process_inject.cpp
+        launch/pe_image.cpp
+        launch/wine_file_marker.cpp
+        kv/key_values.cpp)
+    set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME ${_launcher_name})
+    target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 msi)
+    target_include_directories(fumarole_launch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(fumarole_launch PRIVATE /W4)
 
     # `fumarole launch` takes the Windows binaries from `windows/` beside the host executable.
     set(FUMAROLE_WINDOWS_STAGE_DIR "" CACHE PATH "The host build's windows/ directory")
@@ -154,6 +161,7 @@ add_library(fumarole_core STATIC
     launch/popcap_wrapper.cpp
     launch/prefix_update.cpp
     launch/wine_launch.cpp
+    launch/steamstub_shell.cpp
     launch/stop_catcher.cpp
 )
 if(APPLE)

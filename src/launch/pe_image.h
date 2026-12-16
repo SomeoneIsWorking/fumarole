@@ -8,4 +8,12 @@ namespace fumarole::launch {
 // (data directory 14). False for a native program or an unreadable file.
 bool is_dotnet_program(const std::filesystem::path& path);
 
+// Whether the PE file at `path` is wrapped by SteamStub's DRM: it has a `.bind` section, where the
+// stub's loader and encrypted payload sit (docs/issues/steamstub-load-error-3.md). False for an
+// unwrapped program or an unreadable file.
+bool has_steamstub(const std::filesystem::path& path);
+
+// Whether the PE file at `path` is a 64-bit (PE32+) program. False for 32-bit or an unreadable file.
+bool is_64bit_program(const std::filesystem::path& path);
+
 } // namespace fumarole::launch

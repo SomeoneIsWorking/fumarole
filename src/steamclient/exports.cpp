@@ -8,6 +8,8 @@
 #include <lucent/log.h>
 
 #ifdef _WIN32
+#include "steamclient/drm_shim.h"
+
 #include <windows.h>
 #define FUMAROLE_EXPORT extern "C" __declspec(dllexport)
 #else
@@ -170,6 +172,11 @@ FUMAROLE_EXPORT int SteamCleanup(TSteamError* error) {
 
 #ifdef _WIN32
 BOOL WINAPI DllMain(HINSTANCE /*module*/, DWORD reason, LPVOID reserved) {
+    // Injected into a SteamStub game, redirect the genuine steamclient's CreateInterface to
+    // fumarole's (a no-op for an ordinary game, which does not set the variable).
+    if (reason == DLL_PROCESS_ATTACH) {
+        fumarole::steamclient::install_drm_shim();
+    }
     // At process exit other threads are already gone and the loader lock is held: leave the
     // client to the OS instead of running its destructor.
     if (reason == DLL_PROCESS_DETACH && reserved != nullptr) {

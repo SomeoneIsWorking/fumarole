@@ -29,6 +29,21 @@ template <class Value> bool read_at(std::ifstream& file, std::streamoff offset, 
     return static_cast<bool>(file);
 }
 
+// The PE signature offset, or 0 when the file is not a PE.
+std::uint32_t pe_offset(std::ifstream& file) {
+    std::uint32_t pe = 0;
+    std::uint32_t signature = 0;
+    if (!read_at(file, kNewHeaderOffsetField, pe) || !read_at(file, pe, signature) ||
+        signature != kPeSignature) {
+        return 0;
+    }
+    return pe;
+}
+
+constexpr std::streamoff kSectionCountField = 6;
+constexpr std::streamoff kOptionalHeaderSizeField = 20;
+constexpr std::size_t kSectionHeaderSize = 40;
+
 } // namespace
 
 bool is_dotnet_program(const std::filesystem::path& path) {
@@ -49,6 +64,35 @@ bool is_dotnet_program(const std::filesystem::path& path) {
     return read_at(file, count_at, directories) && directories > kClrDirectory &&
            read_at(file, count_at + 4 + (kClrDirectory * kDirectorySize), clr_address) &&
            clr_address != 0;
+}
+
+bool has_steamstub(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    const std::uint32_t pe = pe_offset(file);
+    std::uint16_t sections = 0;
+    std::uint16_t optional_size = 0;
+    if (pe == 0 || !read_at(file, pe + kSectionCountField, sections) ||
+        !read_at(file, pe + kOptionalHeaderSizeField, optional_size)) {
+        return false;
+    }
+    const std::streamoff table = pe + kOptionalHeaderOffset + optional_size;
+    for (std::uint16_t i = 0; i < sections; ++i) {
+        std::array<char, 8> name{};
+        if (!read_at(file, table + static_cast<std::streamoff>(i) * kSectionHeaderSize, name)) {
+            return false;
+        }
+        if (std::memcmp(name.data(), ".bind\0\0\0", name.size()) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool is_64bit_program(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    const std::uint32_t pe = pe_offset(file);
+    std::uint16_t magic = 0;
+    return pe != 0 && read_at(file, pe + kOptionalHeaderOffset, magic) && magic == kPe32PlusMagic;
 }
 
 } // namespace fumarole::launch

@@ -55,15 +55,22 @@ fumarole's unsigned file.
    `steamclient64.dll` carries the `"VLV"` marker the DRM needs. So sourcing is `fumarole install
    1007` through the existing depot downloader — no Steam client-update protocol. `launch` provisions
    it on demand and points `ActiveProcess\SteamClientDll64`/`SteamClientDll` at the installed trio.
-2. **Get fumarole's hook into the process before the DRM runs, via `AppInit_DLLs`.** The launcher
-   is 32-bit and the game may be 64-bit, so runtime injection would cross WOW64. Instead set the
-   prefix's `AppInit_DLLs`/`LoadAppInit_DLLs` (per bitness: HKLM `Software` and `Wow6432Node`), which
-   Wine honours: `user32`'s init loads fumarole's hook DLL during process start, before the exe entry
-   point where SteamStub runs. The hook arms a loader-notify (or hooks `LdrLoadDll`) and, when the
-   genuine `steamclient64.dll` maps, inline-detours its `CreateInterface` (and
-   `CreateInterfaceInternal` if present) to fumarole's dispatch. One hooked `CreateInterface` then
-   serves both the DRM's self-check call and the game's `steam_api`, all backed by fumarole. The game
-   folder is untouched.
+2. **Get fumarole's hook into the process before the DRM runs, by injecting it into the suspended
+   game.** `AppInit_DLLs` was the first idea, but Fedora's wine-staging 11.23 does not honour it:
+   its `user32.dll` carries no `AppInit` string and a probe DLL named in `AppInit_DLLs`
+   (`LoadAppInit_DLLs`=1, `RequireSigned`=0) never loads. Instead the launcher, built at the game's
+   own bitness (`fumarole-launch64.exe` for a 64-bit stub game — hence the two launchers), starts
+   the game with `CREATE_SUSPENDED` and injects fumarole's steamclient with
+   `VirtualAllocEx`+`WriteProcessMemory`+`CreateRemoteThread(LoadLibraryW)`. Proven under Wine: the
+   injected DLL's `DllMain(DLL_PROCESS_ATTACH)` runs before the exe entry point. That `DllMain`
+   calls `install_drm_shim`, which `LoadLibraryExW`s the genuine `steamclient64.dll` with
+   `LOAD_WITH_ALTERED_SEARCH_PATH` (so Wine finds its `tier0_s64`/`vstdlib_s64` beside it — plain
+   `LoadLibraryW` fails 126) and inline-detours its `CreateInterface` to fumarole's. Loading the
+   genuine trio and patching from inside `DllMain`, under the loader lock, works under Wine and
+   spawns no `steam.exe`/steamwebhelper (proven). One hooked `CreateInterface` then serves both the
+   DRM's self-check call and the game's `steam_api`, all backed by fumarole. The game folder is
+   untouched. Cross-run: the mechanism needs only `CreateRemoteThread`, which every Wine/Proton
+   runner supports, not a Wine-specific feature.
 3. **Keep the real engine inert.** Confirm the real DLL's `DllMain`/early load under Wine does no
    work that needs a master (no hang, no required IPC). If it does, neutralise only what runs before
    `CreateInterface`. This is the first risk to prove.
@@ -75,9 +82,13 @@ fumarole's unsigned file.
   `CreateInterface`, and spawned no `steam.exe`/steamwebhelper and did not hang. That the inline
   `CreateInterface` detour leaves the DRM self-check passing (the check reads the on-disk signature
   and loaded headers, never `.text`) is proven end to end in P4.
-- **P2 — injection via `AppInit_DLLs`.** The prefix's `AppInit_DLLs` loads fumarole's hook DLL into
-  the game process before the exe entry runs; it inline-detours the genuine DLL's `CreateInterface`.
-  Confirm Wine honours it per bitness, without touching the game folder.
+- **P2 — injection into the suspended game. Mechanism proven 2026-12-16.** `AppInit_DLLs` is not
+  honoured by this Wine (see Piece 2), so the same-bitness launcher starts the game suspended and
+  injects fumarole's steamclient with `CreateRemoteThread(LoadLibraryW)`. A scratch probe showed the
+  injected `DllMain` runs before the exe entry, loads the genuine trio with
+  `LOAD_WITH_ALTERED_SEARCH_PATH`, finds `CreateInterface`, patches it, and spawns no steamwebhelper.
+  Remaining: wire the shell-mode path into `fumarole-launch` (CREATE_SUSPENDED + inject) and build
+  the second launcher. Done when DMC5 is driven end to end in P4.
 - **P3 — sourcing.** `launch` installs appid 1007 on demand (existing depot downloader) and points
   the `ActiveProcess` registry at its trio, 64- and 32-bit.
 - **P4 — prove it.** Devil May Cry 5 reaches its title screen under

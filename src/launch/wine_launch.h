@@ -39,6 +39,11 @@ struct WineLaunchRequest {
     std::optional<std::filesystem::path> log;
     // Appended after the launch option's arguments.
     std::vector<std::string> extra_arguments;
+    // Set for a SteamStub strong-mode game: the host directory holding Valve's genuine signed
+    // steamclient (appid 1007). The launcher then runs in shell mode — ActiveProcess points at the
+    // genuine steamclient and fumarole's is injected into the game (steamstub_shell.h,
+    // docs/plans/steamstub-signed-shell.md).
+    std::optional<std::filesystem::path> genuine_steamclient_dir;
 };
 
 // Prepares the shared Wine prefix (`<data>/prefix`, populated by Wine on first start)
@@ -71,6 +76,11 @@ class WineLauncher {
 
 // A host path as Wine's Z: drive (the host root) names it.
 std::string wine_drive_path(const std::filesystem::path& host_path);
+
+// An app-info relative path (`bin\game.exe`) resolved under an install directory, matching the
+// install's spelling case-insensitively as Windows does.
+std::filesystem::path resolve_install_path(const std::filesystem::path& install,
+                                           std::string_view relative);
 
 // A Windows command line split into arguments by the rules of CommandLineToArgvW.
 std::vector<std::string> split_command_line(std::string_view line);

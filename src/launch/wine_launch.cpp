@@ -35,6 +35,7 @@ namespace {
 // Steam2 games that load steam.dll (its Steam2 exports, src/steamclient/exports.cpp).
 constexpr std::pair<const char*, const char*> kBinaries[] = {
     {kLauncherName, kLauncherName},
+    {kLauncher64Name, kLauncher64Name},
     {kSteamClientName, "steamclient.dll"},
     {kSteamClient64Name, "steamclient64.dll"},
     {"steam.dll", "steamclient.dll"}};
@@ -82,9 +83,10 @@ std::optional<std::filesystem::path> case_folded_entry(const std::filesystem::pa
     return std::nullopt;
 }
 
-// An app info path (`bin\game.exe`, `x64\`) under the install directory.
-std::filesystem::path install_relative(const std::filesystem::path& install,
-                                       std::string_view relative) {
+} // namespace
+
+std::filesystem::path resolve_install_path(const std::filesystem::path& install,
+                                           std::string_view relative) {
     std::string portable(relative);
     for (char& c : portable) {
         if (c == '\\') {
@@ -101,8 +103,6 @@ std::filesystem::path install_relative(const std::filesystem::path& install,
     }
     return resolved.lexically_normal();
 }
-
-} // namespace
 
 std::string wine_drive_path(const std::filesystem::path& host_path) {
     std::string path = "Z:" + std::filesystem::absolute(host_path).lexically_normal().string();
@@ -211,14 +211,14 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         }
         command.wrapper = std::filesystem::absolute(*request.wrapper);
     }
-    command.executable = install_relative(record.path, option.executable);
+    command.executable = resolve_install_path(record.path, option.executable);
     if (!std::filesystem::is_regular_file(command.executable)) {
         throw std::runtime_error("launch option " + option.key + " names " + option.executable +
                                  ", which is not in " + record.path.string());
     }
     command.working_dir = option.working_dir.empty()
                               ? command.executable.parent_path()
-                              : install_relative(record.path, option.working_dir);
+                              : resolve_install_path(record.path, option.working_dir);
 
     const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
     command.prefix = prefix.root();
@@ -267,7 +267,16 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
         update_prefix_without_mscoree(command);
     }
 
-    command.arguments = {std::string(kStagedDir) + "\\" + kLauncherName};
+    // A SteamStub strong-mode game runs in the launcher's shell mode: a same-bitness launcher
+    // (64-bit here, since such detection is 64-bit only) points ActiveProcess at the genuine
+    // steamclient and injects fumarole's. The genuine directory is passed as a Wine path.
+    const char* launcher = kLauncherName;
+    if (request.genuine_steamclient_dir) {
+        command.environment.emplace_back(kGenuineSteamclientDirVariable,
+                                         wine_drive_path(*request.genuine_steamclient_dir));
+        launcher = kLauncher64Name;
+    }
+    command.arguments = {std::string(kStagedDir) + "\\" + launcher};
     // An XNA game on a runner with FNA starts through FNA's loader, its files left as shipped.
     if (const std::optional<FnaRoute> fna = fna_route(command)) {
         command.arguments.push_back(wine_drive_path(fna->loader));

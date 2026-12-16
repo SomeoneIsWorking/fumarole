@@ -6,6 +6,7 @@
 // and waits for it.
 #include "launch/launcher_contract.h"
 #include "launcher/install_scripts.h"
+#include "launcher/process_inject.h"
 #include "launcher/report.h"
 
 #include <windows.h>
@@ -103,10 +104,19 @@ int run() {
         return 1;
     }
     std::wstring here = own_directory();
-    bool registered =
-        set_string(key, L"SteamClientDll", here + L"\\" + launch::kSteamClientNameW) &&
-        set_string(key, L"SteamClientDll64", here + L"\\" + launch::kSteamClient64NameW) &&
-        set_pid(key, GetCurrentProcessId());
+    // SteamStub shell mode: a strong-mode game's DRM verifies the steamclient it loads is Valve's
+    // own signed binary, so ActiveProcess points at the genuine steamclient in this directory and
+    // fumarole's steamclient is injected into the game to redirect the genuine CreateInterface
+    // (docs/plans/steamstub-signed-shell.md). Otherwise ActiveProcess points at fumarole's own.
+    const std::wstring genuine = environment_value(launch::kGenuineSteamclientDirVariableW);
+    const bool shell = !genuine.empty();
+    const std::wstring client32 =
+        shell ? genuine + L"\\" + launch::kGenuineSteamClientNameW : here + L"\\" + launch::kSteamClientNameW;
+    const std::wstring client64 =
+        shell ? genuine + L"\\" + launch::kGenuineSteamClient64NameW : here + L"\\" + launch::kSteamClient64NameW;
+    bool registered = set_string(key, L"SteamClientDll", client32) &&
+                      set_string(key, L"SteamClientDll64", client64) &&
+                      set_pid(key, GetCurrentProcessId());
     if (!registered) {
         report(L"cannot write the ActiveProcess key");
         RegCloseKey(key);
@@ -125,12 +135,27 @@ int run() {
     STARTUPINFOW startup{};
     startup.cb = sizeof startup;
     PROCESS_INFORMATION process{};
-    if (CreateProcessW(game.c_str(), command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr,
-                       &startup, &process) == 0) {
+    // Shell mode starts the game suspended to inject fumarole's steamclient before the DRM runs.
+    const DWORD flags = shell ? CREATE_SUSPENDED : 0;
+    if (CreateProcessW(game.c_str(), command.data(), nullptr, nullptr, TRUE, flags, nullptr,
+                       nullptr, &startup, &process) == 0) {
         report(L"cannot start the game");
         set_pid(key, 0);
         RegCloseKey(key);
         return 1;
+    }
+    if (shell) {
+        const wchar_t* dll = sizeof(void*) == 8 ? launch::kSteamClient64NameW : launch::kSteamClientNameW;
+        if (!inject_dll(process.hProcess, here + L"\\" + dll)) {
+            report(L"cannot inject fumarole's steamclient for the SteamStub shell");
+            TerminateProcess(process.hProcess, 1);
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+            set_pid(key, 0);
+            RegCloseKey(key);
+            return 1;
+        }
+        ResumeThread(process.hThread);
     }
     WaitForSingleObject(process.hProcess, INFINITE);
     DWORD exit_code = 0;

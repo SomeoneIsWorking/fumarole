@@ -103,6 +103,60 @@ bool requirements_met(const kv::Node& entry) {
            (os_type.empty() || widen(os_type) == windows_name());
 }
 
+// Disables mscoree while DirectX's DXSETUP runs, so it skips its legacy Managed DirectX 1.1
+// component, as it does on a machine without .NET. MDX 1.1 cannot load on the .NET 4 this prefix
+// may carry (LoadLibraryShim fails 0x80131700), and dsetup32 makes that fatal (exit -9); no
+// supported game uses MDX. Wine reads a DLL override from the Unix environment or this registry
+// key, not from a Win32 SetEnvironmentVariable a child would inherit, so the override goes through
+// `HKCU\Software\Wine\DllOverrides`, restored exactly when DXSETUP exits.
+class ManagedDirectXOff {
+  public:
+    explicit ManagedDirectXOff(bool active) : active_(active) {
+        if (!active_) {
+            return;
+        }
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, kOverridesKey, 0, nullptr, 0,
+                            KEY_READ | KEY_SET_VALUE, nullptr, &key_, nullptr) != ERROR_SUCCESS) {
+            key_ = nullptr;
+            return;
+        }
+        wchar_t buffer[256];
+        DWORD bytes = sizeof buffer;
+        DWORD type = 0;
+        if (RegQueryValueExW(key_, kValue, nullptr, &type, reinterpret_cast<BYTE*>(buffer),
+                             &bytes) == ERROR_SUCCESS &&
+            type == REG_SZ) {
+            had_value_ = true;
+            previous_.assign(buffer, bytes / sizeof(wchar_t));
+        }
+        const wchar_t disabled = L'\0';
+        RegSetValueExW(key_, kValue, 0, REG_SZ, reinterpret_cast<const BYTE*>(&disabled),
+                       sizeof disabled);
+    }
+    ~ManagedDirectXOff() {
+        if (key_ == nullptr) {
+            return;
+        }
+        if (had_value_) {
+            RegSetValueExW(key_, kValue, 0, REG_SZ, reinterpret_cast<const BYTE*>(previous_.c_str()),
+                           static_cast<DWORD>((previous_.size() + 1) * sizeof(wchar_t)));
+        } else {
+            RegDeleteValueW(key_, kValue);
+        }
+        RegCloseKey(key_);
+    }
+    ManagedDirectXOff(const ManagedDirectXOff&) = delete;
+    ManagedDirectXOff& operator=(const ManagedDirectXOff&) = delete;
+
+  private:
+    static constexpr const wchar_t* kOverridesKey = L"Software\\Wine\\DllOverrides";
+    static constexpr const wchar_t* kValue = L"mscoree";
+    bool active_;
+    HKEY key_ = nullptr;
+    bool had_value_ = false;
+    std::wstring previous_;
+};
+
 bool run_process(const std::wstring& program, const std::wstring& arguments) {
     std::wstring line = L"\"" + program + L"\"";
     if (ends_with_ascii_ci(program, L".cmd") || ends_with_ascii_ci(program, L".bat")) {
@@ -111,6 +165,8 @@ bool run_process(const std::wstring& program, const std::wstring& arguments) {
         line += L" " + arguments;
     }
     note(L"running " + line);
+    const ManagedDirectXOff managed_directx_off(running_on_wine() &&
+                                                ends_with_ascii_ci(program, L"DXSETUP.exe"));
     STARTUPINFOW startup{};
     startup.cb = sizeof startup;
     PROCESS_INFORMATION process{};

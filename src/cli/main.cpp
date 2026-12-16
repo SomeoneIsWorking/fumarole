@@ -17,6 +17,7 @@
 #include "content/updates.h"
 #include "content/verifier.h"
 #include "launch/launch_option.h"
+#include "launch/steamstub_shell.h"
 #include "launch/wine_launch.h"
 #ifdef __APPLE__
 #include "launch/native_launch.h"
@@ -619,6 +620,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     std::optional<launch::LaunchOption> option;
     std::vector<cloud::PendingOperation> pending;
     content::Redistributables redistributables;
+    launch::WineLaunchRequest wine_request = arguments.request;
     {
         account::TokenStore tokens(config.config_dir());
         cm::Client client;
@@ -638,6 +640,32 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                          "app {}: redistributable depot {} is not installed; run `fumarole install "
                          "{}` to fetch it",
                          arguments.app_id, depot, arguments.app_id);
+        }
+        // A SteamStub strong-mode game needs Valve's signed steamclient in its process. Provision
+        // it (appid 1007) on demand and point the launcher's shell mode at it.
+        if (option && launch::needs_signed_steamclient(
+                          launch::resolve_install_path(record->path, option->executable))) {
+            std::optional<std::filesystem::path> genuine = launch::genuine_steamclient_dir(store);
+            if (!genuine) {
+                lucent::info("launch",
+                             "app {}: SteamStub game; installing Valve's signed steamclient "
+                             "(appid {})",
+                             arguments.app_id, launch::kSteamworksRedistAppId);
+                content::Installer installer(session, store, config.data_dir() / "apps");
+                content::InstallRequest redist;
+                redist.app_id = launch::kSteamworksRedistAppId;
+                redist.platform.os = "windows";
+                installer.install(redist);
+                genuine = launch::genuine_steamclient_dir(store);
+            }
+            if (!genuine) {
+                throw std::runtime_error(
+                    "could not provision Valve's signed steamclient (appid " +
+                    std::to_string(launch::kSteamworksRedistAppId) + ") for the SteamStub game");
+            }
+            wine_request.genuine_steamclient_dir = genuine;
+            lucent::info("launch", "app {}: SteamStub shell -- genuine steamclient at {}",
+                         arguments.app_id, genuine->string());
         }
         AppCloud cloud(config, session, arguments.app_id, info,
                        steam_install ? std::nullopt : record);
@@ -695,7 +723,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
 #endif
     if (!native) {
         launch::WineCommand command = launch::WineLauncher(config).prepare(
-            *record, *option, arguments.request, redistributables);
+            *record, *option, wine_request, redistributables);
         if (arguments.json) {
             print_launch_json({command.app_id, record->platform.os, command.executable,
                                command.working_dir, command.prefix, command.log,
