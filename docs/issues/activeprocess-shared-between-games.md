@@ -26,5 +26,5 @@ load fumarole's and fail its signature check ("Application load error 3").
 Expected: each game loads the steamclient its own launcher chose.
 
 Not yet fixed. It needs two games starting at once in one prefix. Painted Wall and openSU start one
-game at a time, so agents' parallel test runs hit it, players almost never. The fixes match
-`stop-ends-whole-prefix.md`: one live game per prefix, enforced at launch, or a prefix per game.
+game at a time, so agents' parallel test runs hit it, players almost never. The user chose games
+side by side in the one prefix (2026-12-16): [plan](../plans/concurrent-games-one-prefix.md).

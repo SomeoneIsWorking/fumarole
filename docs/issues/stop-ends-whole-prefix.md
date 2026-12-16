@@ -23,3 +23,6 @@ other runs' Gamescope, since `wine_run` gives Gamescope the launch environment. 
 `20261216-112249`'s cleanup killed another session's DMC5 run `20261216-112255`. Agents running
 games in parallel through `wine_run` spoil each other's runs. Until this is fixed, run one game at a
 time per prefix.
+
+The user chose games side by side in the one prefix, not a prefix per game (2026-12-16):
+[plan](../plans/concurrent-games-one-prefix.md).
