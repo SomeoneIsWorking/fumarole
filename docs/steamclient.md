@@ -77,8 +77,15 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   agreeing with `SteamClient017`, 30-33 in 017's order). Serving `SteamClient014` is necessary but
   not sufficient for a SteamStub strong-mode game: its DRM also verifies that the loaded
   `steamclient64.dll` is Valve's own signed binary (a `"VLV"` marker and signature at file offset
-  `0x40`) before creating a pipe, which fumarole's substitute cannot carry
-  (`docs/issues/steamstub-load-error-3.md`). Give a game a
+  `0x40`) before creating a pipe, which fumarole's substitute cannot carry — the signed-shell plan
+  loads Valve's genuine binary and answers through it (`docs/plans/steamstub-signed-shell.md`,
+  `docs/issues/steamstub-load-error-3.md`). Devil May Cry 5 (64-bit) through that shell also needed
+  `SteamUser017` (which the DRM itself calls; `SteamUser016`'s 22 slots plus the two SDK 1.34
+  appended), and its game then asked for `STEAMREMOTESTORAGE_INTERFACE_VERSION013`,
+  `SteamController003`, `STEAMUGC_INTERFACE_VERSION008` and `STEAMHTMLSURFACE_INTERFACE_VERSION_003`:
+  each seen only in DMC5's 64-bit `steam_api64.dll`, so their slot order was read from each flat
+  export's thunk (`mov rax,[rcx]; call [rax+8*slot]` with `llvm-objdump`) and their x86 words left
+  `-1`. Give a game a
   Ghidra decompile and add it to `flat_api.py`'s inputs when one is made; the generated table then
   carries the version and its entry there goes.
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,

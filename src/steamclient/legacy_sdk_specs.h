@@ -114,6 +114,143 @@ inline constexpr SlotSpec kSteamRemoteStorage014Slots[] = {
 inline constexpr InterfaceSpec kSteamRemoteStorage014{
     "ISteamRemoteStorage", "STEAMREMOTESTORAGE_INTERFACE_VERSION014", kSteamRemoteStorage014Slots};
 
+// STEAMREMOTESTORAGE_INTERFACE_VERSION013, which Devil May Cry 5's steam_api64.dll asks for. Seen
+// only in that 64-bit dll, so the x86 words are unknown (-1): its vtable slot order, read from each
+// flat export's thunk (`mov rax,[rcx]; call [rax+8*slot]`), is identical to version 014's 55 slots,
+// so the served methods are matched by name. No ISteamRemoteStorage method returns a struct.
+inline constexpr SlotSpec kSteamRemoteStorage013Slots[] = {
+    {"FileWrite", -1, false},
+    {"FileRead", -1, false},
+    {"FileWriteAsync", -1, false},
+    {"FileReadAsync", -1, false},
+    {"FileReadAsyncComplete", -1, false},
+    {"FileForget", -1, false},
+    {"FileDelete", -1, false},
+    {"FileShare", -1, false},
+    {"SetSyncPlatforms", -1, false},
+    {"FileWriteStreamOpen", -1, false},
+    {"FileWriteStreamWriteChunk", -1, false},
+    {"FileWriteStreamClose", -1, false},
+    {"FileWriteStreamCancel", -1, false},
+    {"FileExists", -1, false},
+    {"FilePersisted", -1, false},
+    {"GetFileSize", -1, false},
+    {"GetFileTimestamp", -1, false},
+    {"GetSyncPlatforms", -1, false},
+    {"GetFileCount", -1, false},
+    {"GetFileNameAndSize", -1, false},
+    {"GetQuota", -1, false},
+    {"IsCloudEnabledForAccount", -1, false},
+    {"IsCloudEnabledForApp", -1, false},
+    {"SetCloudEnabledForApp", -1, false},
+    {"UGCDownload", -1, false},
+    {"GetUGCDownloadProgress", -1, false},
+    {"GetUGCDetails", -1, false},
+    {"UGCRead", -1, false},
+    {"GetCachedUGCCount", -1, false},
+    {"GetCachedUGCHandle", -1, false},
+    {"PublishWorkshopFile", -1, false},
+    {"CreatePublishedFileUpdateRequest", -1, false},
+    {"UpdatePublishedFileFile", -1, false},
+    {"UpdatePublishedFilePreviewFile", -1, false},
+    {"UpdatePublishedFileTitle", -1, false},
+    {"UpdatePublishedFileDescription", -1, false},
+    {"UpdatePublishedFileVisibility", -1, false},
+    {"UpdatePublishedFileTags", -1, false},
+    {"CommitPublishedFileUpdate", -1, false},
+    {"GetPublishedFileDetails", -1, false},
+    {"DeletePublishedFile", -1, false},
+    {"EnumerateUserPublishedFiles", -1, false},
+    {"SubscribePublishedFile", -1, false},
+    {"EnumerateUserSubscribedFiles", -1, false},
+    {"UnsubscribePublishedFile", -1, false},
+    {"UpdatePublishedFileSetChangeDescription", -1, false},
+    {"GetPublishedItemVoteDetails", -1, false},
+    {"UpdateUserPublishedItemVote", -1, false},
+    {"GetUserPublishedItemVoteDetails", -1, false},
+    {"EnumerateUserSharedWorkshopFiles", -1, false},
+    {"PublishVideo", -1, false},
+    {"SetUserPublishedFileAction", -1, false},
+    {"EnumeratePublishedFilesByUserAction", -1, false},
+    {"EnumeratePublishedWorkshopFiles", -1, false},
+    {"UGCDownloadToLocation", -1, false},
+};
+inline constexpr InterfaceSpec kSteamRemoteStorage013{
+    "ISteamRemoteStorage", "STEAMREMOTESTORAGE_INTERFACE_VERSION013", kSteamRemoteStorage013Slots};
+
+// STEAMUGC_INTERFACE_VERSION008, which Devil May Cry 5's steam_api64.dll asks for. Seen only in
+// that 64-bit dll (x86 words -1); its vtable slot order, read from each flat export's thunk, is
+// STEAMUGC_INTERFACE_VERSION010's without the two methods 010 inserted (SetReturnOnlyIDs,
+// SetReturnPlaytimeStats) and ending at SuspendDownloads, before 010 appended the playtime and
+// dependency methods. fumarole serves no ISteamUGC method, so every slot is a stub.
+inline constexpr SlotSpec kSteamUGC008Slots[] = {
+    {"CreateQueryUserUGCRequest", -1, false},
+    {"CreateQueryAllUGCRequest", -1, false},
+    {"CreateQueryUGCDetailsRequest", -1, false},
+    {"SendQueryUGCRequest", -1, false},
+    {"GetQueryUGCResult", -1, false},
+    {"GetQueryUGCPreviewURL", -1, false},
+    {"GetQueryUGCMetadata", -1, false},
+    {"GetQueryUGCChildren", -1, false},
+    {"GetQueryUGCStatistic", -1, false},
+    {"GetQueryUGCNumAdditionalPreviews", -1, false},
+    {"GetQueryUGCAdditionalPreview", -1, false},
+    {"GetQueryUGCNumKeyValueTags", -1, false},
+    {"GetQueryUGCKeyValueTag", -1, false},
+    {"ReleaseQueryUGCRequest", -1, false},
+    {"AddRequiredTag", -1, false},
+    {"AddExcludedTag", -1, false},
+    {"SetReturnKeyValueTags", -1, false},
+    {"SetReturnLongDescription", -1, false},
+    {"SetReturnMetadata", -1, false},
+    {"SetReturnChildren", -1, false},
+    {"SetReturnAdditionalPreviews", -1, false},
+    {"SetReturnTotalOnly", -1, false},
+    {"SetLanguage", -1, false},
+    {"SetAllowCachedResponse", -1, false},
+    {"SetCloudFileNameFilter", -1, false},
+    {"SetMatchAnyTag", -1, false},
+    {"SetSearchText", -1, false},
+    {"SetRankedByTrendDays", -1, false},
+    {"AddRequiredKeyValueTag", -1, false},
+    {"RequestUGCDetails", -1, false},
+    {"CreateItem", -1, false},
+    {"StartItemUpdate", -1, false},
+    {"SetItemTitle", -1, false},
+    {"SetItemDescription", -1, false},
+    {"SetItemUpdateLanguage", -1, false},
+    {"SetItemMetadata", -1, false},
+    {"SetItemVisibility", -1, false},
+    {"SetItemTags", -1, false},
+    {"SetItemContent", -1, false},
+    {"SetItemPreview", -1, false},
+    {"RemoveItemKeyValueTags", -1, false},
+    {"AddItemKeyValueTag", -1, false},
+    {"AddItemPreviewFile", -1, false},
+    {"AddItemPreviewVideo", -1, false},
+    {"UpdateItemPreviewFile", -1, false},
+    {"UpdateItemPreviewVideo", -1, false},
+    {"RemoveItemPreview", -1, false},
+    {"SubmitItemUpdate", -1, false},
+    {"GetItemUpdateProgress", -1, false},
+    {"SetUserItemVote", -1, false},
+    {"GetUserItemVote", -1, false},
+    {"AddItemToFavorites", -1, false},
+    {"RemoveItemFromFavorites", -1, false},
+    {"SubscribeItem", -1, false},
+    {"UnsubscribeItem", -1, false},
+    {"GetNumSubscribedItems", -1, false},
+    {"GetSubscribedItems", -1, false},
+    {"GetItemState", -1, false},
+    {"GetItemInstallInfo", -1, false},
+    {"GetItemDownloadInfo", -1, false},
+    {"DownloadItem", -1, false},
+    {"BInitWorkshopForGameServer", -1, false},
+    {"SuspendDownloads", -1, false},
+};
+inline constexpr InterfaceSpec kSteamUGC008{"ISteamUGC", "STEAMUGC_INTERFACE_VERSION008",
+                                            kSteamUGC008Slots};
+
 // And its STEAMUGC_INTERFACE_VERSION010: slots 0-73, each method's words those of
 // STEAMUGC_INTERFACE_VERSION016, which inserts methods among them; CreateQueryAllUGCRequest is the
 // one 016 splits into a page and a cursor overload.
@@ -195,6 +332,51 @@ inline constexpr SlotSpec kSteamUGC010Slots[] = {
 };
 inline constexpr InterfaceSpec kSteamUGC010{"ISteamUGC", "STEAMUGC_INTERFACE_VERSION010",
                                             kSteamUGC010Slots};
+
+// STEAMHTMLSURFACE_INTERFACE_VERSION_003, which Devil May Cry 5's steam_api64.dll asks for. Seen
+// only in that 64-bit dll (x86 words -1); its vtable, read from each flat export's thunk, is
+// version _002's with SetBackgroundMode inserted before AllowStartRequest, as its slots confirm.
+// Slot 0 is the interface's virtual destructor. fumarole serves no ISteamHTMLSurface method.
+inline constexpr SlotSpec kSteamHTMLSurface003Slots[] = {
+    {"DestructISteamHTMLSurface", -1, false},
+    {"Init", -1, false},
+    {"Shutdown", -1, false},
+    {"CreateBrowser", -1, false},
+    {"RemoveBrowser", -1, false},
+    {"LoadURL", -1, false},
+    {"SetSize", -1, false},
+    {"StopLoad", -1, false},
+    {"Reload", -1, false},
+    {"GoBack", -1, false},
+    {"GoForward", -1, false},
+    {"AddHeader", -1, false},
+    {"ExecuteJavascript", -1, false},
+    {"MouseUp", -1, false},
+    {"MouseDown", -1, false},
+    {"MouseDoubleClick", -1, false},
+    {"MouseMove", -1, false},
+    {"MouseWheel", -1, false},
+    {"KeyDown", -1, false},
+    {"KeyUp", -1, false},
+    {"KeyChar", -1, false},
+    {"SetHorizontalScroll", -1, false},
+    {"SetVerticalScroll", -1, false},
+    {"SetKeyFocus", -1, false},
+    {"ViewSource", -1, false},
+    {"CopyToClipboard", -1, false},
+    {"PasteFromClipboard", -1, false},
+    {"Find", -1, false},
+    {"StopFind", -1, false},
+    {"GetLinkAtPosition", -1, false},
+    {"SetCookie", -1, false},
+    {"SetPageScaleFactor", -1, false},
+    {"SetBackgroundMode", -1, false},
+    {"AllowStartRequest", -1, false},
+    {"JSDialogResponse", -1, false},
+    {"FileLoadDialogResponse", -1, false},
+};
+inline constexpr InterfaceSpec kSteamHTMLSurface003{
+    "ISteamHTMLSurface", "STEAMHTMLSURFACE_INTERFACE_VERSION_003", kSteamHTMLSurface003Slots};
 
 // Dust: An Elysian Tail's steam_api.dll (a 2012 SDK, 32-bit, no flat API) asks for SteamClient012
 // and, through it, SteamUser016, SteamFriends013, SteamUtils005, STEAMAPPS_INTERFACE_VERSION005,
@@ -308,6 +490,65 @@ inline constexpr SlotSpec kSteamUser016Slots[] = {
     {"GetEncryptedAppTicket", 3, false},
 };
 inline constexpr InterfaceSpec kSteamUser016{"ISteamUser", "SteamUser016", kSteamUser016Slots};
+
+// SteamUser017, which SteamStub-wrapped games' DRM asks for (Devil May Cry 5): SteamUser016's slots
+// 0-21, which never changed, then GetGameBadgeLevel and GetPlayerSteamLevel, the two methods SDK
+// 1.34 appended (ISteamUser017.h). The DRM calls only the early identity slots, the same as 016's;
+// the two added methods are unserved stubs.
+inline constexpr SlotSpec kSteamUser017Slots[] = {
+    {"GetHSteamUser", 0, false},
+    {"BLoggedOn", 0, false},
+    {"GetSteamID", 1, true},
+    {"InitiateGameConnection", 7, false},
+    {"TerminateGameConnection", 2, false},
+    {"TrackAppUsageEvent", 4, false},
+    {"GetUserDataFolder", 2, false},
+    {"StartVoiceRecording", 0, false},
+    {"StopVoiceRecording", 0, false},
+    {"GetAvailableVoice", 3, false},
+    {"GetVoice", 9, false},
+    {"DecompressVoice", 6, false},
+    {"GetVoiceOptimalSampleRate", 0, false},
+    {"GetAuthSessionTicket", 3, false},
+    {"BeginAuthSession", 4, false},
+    {"EndAuthSession", 2, false},
+    {"CancelAuthTicket", 1, false},
+    {"UserHasLicenseForApp", 3, false},
+    {"BIsBehindNAT", 0, false},
+    {"AdvertiseGame", 4, false},
+    {"RequestEncryptedAppTicket", 2, false},
+    {"GetEncryptedAppTicket", 3, false},
+    {"GetGameBadgeLevel", 2, false},
+    {"GetPlayerSteamLevel", 0, false},
+};
+inline constexpr InterfaceSpec kSteamUser017{"ISteamUser", "SteamUser017", kSteamUser017Slots};
+
+// SteamController003, which Devil May Cry 5's steam_api64.dll asks for. Seen only in that 64-bit
+// dll (x86 words -1); its vtable slot order, read from each flat export's thunk, is the first 17
+// slots of SteamController005 (Init through TriggerRepeatedHapticPulse), the methods 003 had before
+// 005 appended TriggerVibration and the rest. fumarole serves only RunFrame; the two action-data
+// getters return a struct through a hidden pointer, as in 005.
+inline constexpr SlotSpec kSteamController003Slots[] = {
+    {"Init", -1, false},
+    {"Shutdown", -1, false},
+    {"RunFrame", -1, false},
+    {"GetConnectedControllers", -1, false},
+    {"ShowBindingPanel", -1, false},
+    {"GetActionSetHandle", -1, false},
+    {"ActivateActionSet", -1, false},
+    {"GetCurrentActionSet", -1, false},
+    {"GetDigitalActionHandle", -1, false},
+    {"GetDigitalActionData", -1, true},
+    {"GetDigitalActionOrigins", -1, false},
+    {"GetAnalogActionHandle", -1, false},
+    {"GetAnalogActionData", -1, true},
+    {"GetAnalogActionOrigins", -1, false},
+    {"StopAnalogActionMomentum", -1, false},
+    {"TriggerHapticPulse", -1, false},
+    {"TriggerRepeatedHapticPulse", -1, false},
+};
+inline constexpr InterfaceSpec kSteamController003{"ISteamController", "SteamController003",
+                                                   kSteamController003Slots};
 
 // SteamFriends013: from ISteamFriends013.h.
 inline constexpr SlotSpec kSteamFriends013Slots[] = {
@@ -555,8 +796,9 @@ inline constexpr InterfaceSpec kSteamContentServer002{
     "ISteamContentServer", "SteamContentServer002", kSteamContentServer002Slots};
 
 inline constexpr const InterfaceSpec* kLegacy[] = {
-    &kSteamUtils009,  &kSteamRemoteStorage014, &kSteamUGC010,        &kSteamClient012,
-    &kSteamClient014, &kSteamUser016,          &kSteamFriends013,    &kSteamUtils005,
-    &kSteamApps005,   &kSteamRemoteStorage010, &kSteamGameServer011, &kSteamContentServer002};
+    &kSteamUtils009,  &kSteamRemoteStorage014, &kSteamUGC010,        &kSteamUGC008,       &kSteamClient012,
+    &kSteamClient014, &kSteamUser016,          &kSteamUser017,       &kSteamFriends013,
+    &kSteamUtils005,  &kSteamApps005,          &kSteamRemoteStorage010, &kSteamRemoteStorage013,
+    &kSteamController003, &kSteamHTMLSurface003, &kSteamGameServer011, &kSteamContentServer002};
 
 } // namespace fumarole::steamclient::specs

@@ -1,7 +1,7 @@
 ---
 id: 1
 title: SteamStub refuses Devil May Cry 5 with "Application load error 3:0000065432"
-status: open
+status: resolved
 symptom: DMC5 signs in then shows SteamStub's "Application load error 3" instead of its title screen
 state_items: ""
 tags: steamclient, steamstub, drm, wine
@@ -59,11 +59,26 @@ second, outer copy of this check in the caller; the copy inside the ownership ch
   `56 4c 56 00 01 00 00 00 ...` ("VLV", version 1, then the signature blob).
 - fumarole's `fumarole-steamclient64.dll`, offset `0x40`: the ordinary MS-DOS stub
   (`0e 1f ba 0e ...`). No marker.
-- The Steamworks SDK redistributable `steamclient64.dll` (e.g. Sackboy's bundled copy): also the
-  ordinary DOS stub, no marker. The marker and signature are on the installed Steam client only.
+- A game's bundled Steamworks SDK redistributable `steamclient64.dll` (e.g. Sackboy's copy): the
+  ordinary DOS stub, no marker.
+- **But appid 1007's "Steamworks SDK Redist" `steamclient64.dll` does carry the marker:** offset
+  `0x40` is `56 4c 56 00 01 00 00 00` ("VLV", version 1, then the signature). This is the binary
+  fumarole provisions and loads for the shell (see Resolution).
 
-So fumarole, which replaces `steamclient64.dll` to avoid a running `steam.exe`, cannot satisfy a
-check that demands Valve's signed client in the process.
+So fumarole's own substitute cannot satisfy the check, but Valve's genuine binary from appid 1007
+can — fumarole loads that and answers through it.
+
+## Resolution (2026-12-16)
+
+Resolved by the signed-shell plan ([plan](../plans/steamstub-signed-shell.md)), not by patching the
+DRM. The launcher provisions appid 1007's genuine signed trio, points `ActiveProcess` at it, starts
+the game suspended and injects fumarole's steamclient, whose `DllMain` loads the genuine
+`steamclient64.dll` and inline-detours its `CreateInterface` to fumarole before the DRM runs. The
+signature check passes (error 3 gone); the DRM then asked for `SteamUser017`, whose absence became
+"Application load error 6", fixed by serving it. The DRM fetches its ownership ticket
+(`GetAppOwnershipTicketData -> 184 bytes`) and the game initialises Steam fully through fumarole.
+DMC5 still crashes afterward in its own D3D12 engine init under plain wine-staging — a runner issue,
+tracked separately, not this DRM wall.
 
 ## What this is not
 

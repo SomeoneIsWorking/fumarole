@@ -82,19 +82,30 @@ fumarole's unsigned file.
   `CreateInterface`, and spawned no `steam.exe`/steamwebhelper and did not hang. That the inline
   `CreateInterface` detour leaves the DRM self-check passing (the check reads the on-disk signature
   and loaded headers, never `.text`) is proven end to end in P4.
-- **P2 — injection into the suspended game. Mechanism proven 2026-12-16.** `AppInit_DLLs` is not
-  honoured by this Wine (see Piece 2), so the same-bitness launcher starts the game suspended and
-  injects fumarole's steamclient with `CreateRemoteThread(LoadLibraryW)`. A scratch probe showed the
-  injected `DllMain` runs before the exe entry, loads the genuine trio with
-  `LOAD_WITH_ALTERED_SEARCH_PATH`, finds `CreateInterface`, patches it, and spawns no steamwebhelper.
-  Remaining: wire the shell-mode path into `fumarole-launch` (CREATE_SUSPENDED + inject) and build
-  the second launcher. Done when DMC5 is driven end to end in P4.
-- **P3 — sourcing.** `launch` installs appid 1007 on demand (existing depot downloader) and points
-  the `ActiveProcess` registry at its trio, 64- and 32-bit.
-- **P4 — prove it.** Devil May Cry 5 reaches its title screen under
-  `wine_run 601150 --no-cloud-upload --keep local`, backed entirely by fumarole, no steamwebhelper.
-  Then a non-stub game (e.g. Vampire Survivors) still boots, to show the shell path is general and
-  did not regress the direct path.
+- **P2 — injection into the suspended game. Done 2026-12-16.** `AppInit_DLLs` is not honoured by
+  this Wine (see Piece 2), so the same-bitness launcher (`fumarole-launch64.exe`) starts the game
+  suspended and injects fumarole's steamclient with `CreateRemoteThread(LoadLibraryW)`
+  (`launcher/process_inject.cpp`, `launcher/main.cpp` shell mode). The injected `DllMain` runs
+  before the exe entry, loads the genuine trio with `LOAD_WITH_ALTERED_SEARCH_PATH`, and inline
+  detours `CreateInterface` to fumarole (`steamclient/drm_shim.cpp`). Proven with DMC5: the log
+  shows `genuine steamclient's CreateInterface -> fumarole`, no steamwebhelper.
+- **P3 — sourcing. Done 2026-12-16.** `launch` detects a 64-bit SteamStub exe
+  (`launch/steamstub_shell.cpp`, `.bind` section + PE32+), installs appid 1007 on demand (existing
+  depot downloader) and points `FUMAROLE_GENUINE_STEAMCLIENT_DIR` and the `ActiveProcess` registry
+  at its trio.
+- **P4 — prove it. DRM defeated 2026-12-16; title blocked downstream.** Devil May Cry 5, under
+  `wine_run 601150 --no-cloud-upload --keep local --dll-overrides dinput8=b`, now passes SteamStub:
+  the old "Application load error 3" (signature) became error 6 (ownership), fixed by serving
+  `SteamUser017` which the DRM asks for; then `GetAppOwnershipTicketData(601150) -> 184 bytes` and
+  the game's own 25 interfaces all resolve through fumarole (adding `STEAMREMOTESTORAGE_…013`,
+  `SteamController003`, `STEAMUGC_…008`, `STEAMHTMLSURFACE_…_003`). Steam init fully succeeds; no
+  steamwebhelper. The game then crashes in its **own** engine code (`DevilMayCry5.exe+0x2b5613b`,
+  `rcx=0`) during D3D12/graphics init under plain wine-staging — a runner/vkd3d issue, not the DRM
+  shell (nothing fumarole serves is on that path). Reaching the title needs a Proton runner with
+  vkd3d-proton. A redistributable fix rode along: DXSETUP's Managed DirectX 1.1 fails on .NET 4, so
+  it now runs with mscoree disabled (`launcher/install_scripts.cpp`).
+  Still to do: a non-stub game (Vampire Survivors) to show the shell path did not regress the direct
+  path, and a Proton run to reach the title.
 
 ## Not this
 
