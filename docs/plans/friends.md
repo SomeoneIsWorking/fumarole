@@ -1,0 +1,18 @@
+# Friends in games
+
+Status: planned.
+
+Asked 2026-12-16 by openSU's coordinator on Fedora, for the user (openSU plan 100): games see no
+friends, since fumarole's steamclient answers `GetFriendCount` with 0 and `HasFriend` with false.
+
+Build the friend list in the steamclient from the Steam connection it already holds:
+
+1. The friends list Steam's CM sends (`ClientFriendsList`), with each entry's relationship.
+2. `GetFriendCount(flags)` and `GetFriendByIndex`, `HasFriend`, `GetFriendRelationship`.
+3. `GetFriendPersonaName` and `GetFriendPersonaState` from the friends' persona states;
+   `GetFriendGamePlayed` too.
+4. `PersonaStateChange_t` callbacks as friends' states arrive.
+5. Served in every `ISteamFriends` version fumarole serves, with slots checked as before.
+
+Proof: a small test program calling the flat API shows the account's real friend count and names,
+and one game shows friends, in a scratch prefix on Fedora.
