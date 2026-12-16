@@ -11,7 +11,11 @@ Each SDK's dll serves one version per interface, named by the version strings in
 dlls also export `SteamAPI_Steam<Name>_vNNN` accessors that
 pick among them. A version seen in several SDKs must have the same slots in each.
 
-Usage: flat_api.py <out.h> <label>=<decompile.c>:<steam_api.dll> [...]
+A dll of SDK 1.4x names few of its versions as plain strings; the game's own code that requests
+them does (an engine's executable, a .NET wrapper such as Facepunch.Steamworks), so its file can
+follow the dll after a `+`: its version strings, ASCII or UTF-16, count as the dll's.
+
+Usage: flat_api.py <out.h> <label>=<decompile.c>:<steam_api.dll>[+<game file>] [...]
 where each decompile is DecompileMatching.java `methods '.*'` output (ghidra-re skill).
 """
 
@@ -27,11 +31,25 @@ STEM_ALIASES = {"steammatchgamesearch": "steamgamesearch"}
 
 EXPORT = re.compile(r"0x[0-9a-f]+\s+\d+\s+SteamAPI_(I\w+?)_(\w+)")
 ACCESSOR = re.compile(r"\bSteamAPI_Steam(\w+?)(?:_SteamAPI)?_v(\d{3})\b")
+# Engine folder names such as UE's Steamv142.
+NOT_A_VERSION = re.compile(r"(?i)steamv\d+$")
 VERSION_STRING = re.compile(rb"(?i)steam[a-z]+(?:_interface_v(?:ersion)?_?\d{0,3}|\d{3})")
+
+
+WIDE_RUN = re.compile(rb"(?:[A-Za-z0-9_]\x00){6,}")
 
 
 def version_strings(dll: bytes) -> list[str]:
     return sorted({m.group().decode() for m in VERSION_STRING.finditer(dll)})
+
+
+def named_versions(data: bytes, steam_api: bool) -> set[str]:
+    """Version strings in any binary, ASCII and UTF-16 (.NET string literals). Outside a
+    steam_api dll, a name without a number is a wrapper's constant name or a folder, not a
+    version string."""
+    wide = b" ".join(run.replace(b"\x00", b"") for run in WIDE_RUN.findall(data))
+    versions = set(version_strings(data)) | set(version_strings(wide))
+    return {v for v in versions if steam_api or (v[-1].isdigit() and not NOT_A_VERSION.match(v))}
 
 
 def stem(version: str) -> str:
@@ -40,7 +58,7 @@ def stem(version: str) -> str:
     return STEM_ALIASES.get(lowered, lowered)
 
 
-def versions_of(decompile: str, dll: bytes) -> dict[str, str]:
+def versions_of(decompile: str, strings: list[str]) -> dict[str, str]:
     """Flat family to the version string this dll serves it as.
 
     Newer dlls name the version number in an accessor; otherwise the family's one version string
@@ -52,7 +70,6 @@ def versions_of(decompile: str, dll: bytes) -> dict[str, str]:
         if name.startswith("GameServer") and name not in ("GameServer", "GameServerStats"):
             continue  # game server copies of user interfaces (SteamGameServerUGC_v016)
         accessors["ISteam" + name] = number
-    strings = version_strings(dll)
     families = {name for name, _ in EXPORT.findall(decompile)}
     versions = {}
     for family in families:
@@ -290,10 +307,14 @@ def main() -> int:
     sources = []
     for argument in sys.argv[2:]:
         label, paths = argument.split("=", 1)
-        decompile, dll = paths.rsplit(":", 1)
+        decompile, files = paths.rsplit(":", 1)
+        dll, *game_files = files.split("+")
         text = Path(decompile).read_text()
         data = Path(dll).read_bytes()
-        merge(interfaces, parse(text, versions_of(text, data), is_x64(data)))
+        strings = set(version_strings(data))
+        for game_file in game_files:
+            strings |= named_versions(Path(game_file).read_bytes(), steam_api=False)
+        merge(interfaces, parse(text, versions_of(text, sorted(strings)), is_x64(data)))
         sources.append(label)
     fill_unexported(interfaces)
     target.write_text(emit(interfaces, sources))

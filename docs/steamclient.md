@@ -65,14 +65,20 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   such a dll showed has words -1, and its served methods are matched by name and struct return. On
   x86 such a slot's stub logs the method and stops the game, since a thiscall stub cannot return
   without the count it pops; the rest of the interface serves an older game whose SDK ends before
-  it. Sources: Snakebird (SDK 1.32,
-  `SteamClient017`), Can of Wormholes (`SteamClient020`, `SteamUser021`), Realm Grinder
-  (`SteamUser019`, `SteamUtils008`), and the 64-bit dlls of Vampire Survivors (`SteamUser023`),
-  Upload Labs (`SteamClient021`) and Bloons TD 6 (`STEAMUGC_INTERFACE_VERSION020`). No SDK header is
-  used. `app_ticket_spec.h` adds `STEAMAPPTICKET_INTERFACE_VERSION001` (no flat exports), and
-  `legacy_sdk_specs.h` the versions a game asks for that no decompile showed: Celeste's 32-bit
-  dll's `SteamUtils009`, `STEAMREMOTESTORAGE_INTERFACE_VERSION014` and `STEAMUGC_INTERFACE_VERSION010`,
-  their slots and words read from its own thunks with `llvm-objdump`, and `SteamClient014`, which
+  it. A dll of SDK 1.4x names few versions as plain strings; the game file that requests them
+  (an engine executable, a .NET wrapper) follows the dll after a `+` and its strings count as the
+  dll's. Sources, oldest SDK first (the later name of a renamed method wins): Snakebird (SDK 1.32,
+  `SteamClient017`), Celeste (+ `CSteamworks.dll`), Devil May Cry 5, Cuphead, Darksiders Genesis
+  (+ its executable, `STEAMUGC_INTERFACE_VERSION009`), Risk of Rain 2 (+ `Facepunch.Steamworks.dll`,
+  `SteamController006`, `STEAMINVENTORY_INTERFACE_V002`, `STEAMHTMLSURFACE_INTERFACE_VERSION_004`),
+  Can of Wormholes (`SteamClient020`), Hades, Realm Grinder (`SteamUser019`), God of War
+  (`STEAMUGC_INTERFACE_VERSION015`, `SteamNetworkingSockets011`), Vampire Survivors
+  (`SteamUser023`), Upload Labs (`SteamClient021`), Hollow Knight (`STEAMTIMELINE_INTERFACE_V001`),
+  Bloons TD 6 and The Witcher 3 (`SteamClient023`); the decompiles stay out of git. `app_ticket_spec.h` adds
+  `STEAMAPPTICKET_INTERFACE_VERSION001` (no flat exports), and `legacy_sdk_specs.h` the versions a
+  game asks for that no flat-API dll serves: the 2010-2013 SDKs' versions (Dust's, Zuma's Revenge's
+  `SteamClient008` set, Gatling Gears', Guacamelee!'s and Borderlands 2's) in open-steamworks'
+  declaration order (`docs/prior-art.md`), and `SteamClient014`, which
   SteamStub's DRM asks for (slots 0-29 proven by `SteamClient012` and Guacamelee's `SteamClient015`
   agreeing with `SteamClient017`, 30-33 in 017's order). Serving `SteamClient014` is necessary but
   not sufficient for a SteamStub strong-mode game: its DRM also verifies that the loaded
@@ -81,16 +87,20 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   loads Valve's genuine binary and answers through it (`docs/plans/steamstub-signed-shell.md`,
   `docs/issues/steamstub-load-error-3.md`). Devil May Cry 5 (64-bit) through that shell also needed
   `SteamUser017` (which the DRM itself calls; `SteamUser016`'s 22 slots plus the two SDK 1.34
-  appended), and its game then asked for `STEAMREMOTESTORAGE_INTERFACE_VERSION013`,
-  `SteamController003`, `STEAMUGC_INTERFACE_VERSION008` and `STEAMHTMLSURFACE_INTERFACE_VERSION_003`:
-  each seen only in DMC5's 64-bit `steam_api64.dll`, so their slot order was read from each flat
-  export's thunk (`mov rax,[rcx]; call [rax+8*slot]` with `llvm-objdump`) and their x86 words left
-  `-1`. Escape Goat's `SteamworksNative.dll` (32-bit, Ghidra decompile) asks for `SteamUtils006`
+  appended), and its game then asked for `STEAMREMOTESTORAGE_INTERFACE_VERSION013` and
+  `STEAMUGC_INTERFACE_VERSION008`, which its dll does not name: their slot order was read from each
+  flat export's thunk (`mov rax,[rcx]; call [rax+8*slot]` with `llvm-objdump`) and their x86 words
+  left `-1`. Escape Goat's `SteamworksNative.dll` (32-bit, Ghidra decompile) asks for `SteamUtils006`
   (`SteamUtils005`'s 23 slots plus `GetSteamUILanguage` and `IsSteamRunningInVR`) and
   `STEAMREMOTESTORAGE_INTERFACE_VERSION011` (served as the 20 slots 010 and 012 share, which hold
-  every call it makes). Give a game a
-  Ghidra decompile and add it to `flat_api.py`'s inputs when one is made; the generated table then
-  carries the version and its entry there goes.
+  every call it makes). Give a game a Ghidra decompile and add it to `flat_api.py`'s inputs when one
+  is made; the generated table then carries the version and its entry there goes.
+- Coverage: `tools/fumarole_tools/interface_scan.py` lists, per installed Windows game (fumarole's
+  and the desktop Steam client's), the interface versions its `steam_api` and the wrappers that
+  name `steam_api` carry that the built steamclient does not serve, and exits 1 when any game has
+  one. `steamclient_vtable_check.exe` (both Windows trees, run under Wine) builds every served
+  version's vtable and fails when a served method's stack shape disagrees with its slot, which
+  otherwise throws only when a game asks for that version.
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,
   `__thiscall` on x86; `serve()` derives their x86 stack words (a pointer is one word on either
   build) and struct return from the C++ signature, and `build_vtable` throws if they differ from

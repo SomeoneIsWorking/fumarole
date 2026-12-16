@@ -42,13 +42,11 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
     else()
         set(_steamclient_name steamclient)
     endif()
-    add_library(steamclient SHARED
-        steamclient/exports.cpp
+    add_library(steamclient_objects OBJECT
         steamclient/client.cpp
         steamclient/connection.cpp
         steamclient/callbacks.cpp
         steamclient/gap_log.cpp
-        steamclient/drm_shim.cpp
         steamclient/vtable.cpp
         steamclient/served.cpp
         steamclient/client_methods.cpp
@@ -65,8 +63,17 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
         steamclient/inventory_methods.cpp
         steamclient/networking_identity.cpp
     )
+    set_target_properties(steamclient_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(steamclient_objects PUBLIC fumarole_session)
+    target_compile_options(steamclient_objects PRIVATE ${_warnings})
+    add_library(steamclient SHARED steamclient/exports.cpp steamclient/drm_shim.cpp)
+    target_link_libraries(steamclient PRIVATE steamclient_objects)
+    # Builds every served interface's vtable: a served method whose stack shape disagrees with
+    # its slot otherwise throws only when a game asks for that version.
+    add_executable(steamclient_vtable_check steamclient/vtable_check.cpp)
+    target_link_libraries(steamclient_vtable_check PRIVATE steamclient_objects)
+    target_compile_options(steamclient_vtable_check PRIVATE ${_warnings})
     set_target_properties(steamclient PROPERTIES OUTPUT_NAME ${_steamclient_name} PREFIX "")
-    target_link_libraries(steamclient PRIVATE fumarole_session)
     target_compile_options(steamclient PRIVATE ${_warnings})
 
     if(FUMAROLE_MACOS_STEAMCLIENT)
