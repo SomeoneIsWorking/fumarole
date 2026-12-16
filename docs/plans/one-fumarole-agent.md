@@ -30,5 +30,6 @@ by every session.
   `build/windows-x64`, `build/windows-x86`), which `wine_run` stages from, hold committed `main`
   only.
 - No account lock or build-stamp check is added to the tools.
-- fumarole keeps Steam's rule that one account plays in one session at a time; no shared
-  sign-in runs several games on one account at once (the user, 2026-12-16).
+- fumarole follows what Steam itself allows (the user, 2026-12-16): one account plays on one PC at a
+  time, and several games on that PC at once, as Steam's own client permits. Games side by side
+  (plan concurrent-games-one-prefix) stays.
