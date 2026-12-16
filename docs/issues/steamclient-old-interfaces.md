@@ -43,8 +43,10 @@ dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` expo
 ## Dust
 
 `legacy_sdk_specs.h` serves `SteamClient012`, `SteamUser016`, `SteamFriends013`, `SteamUtils005`,
-`STEAMAPPS_INTERFACE_VERSION005`, `STEAMREMOTESTORAGE_INTERFACE_VERSION010`, `SteamGameServer011`
-and `SteamContentServer002`; the rest of its set was already served. Every slot Dust calls was
+`STEAMAPPS_INTERFACE_VERSION005`, `STEAMREMOTESTORAGE_INTERFACE_VERSION010` and
+`SteamGameServer011`; the rest of its set was already served. `SteamContentServer002` was served
+too until 2026-12-16; Valve's steamclient has no adapter for it
+([legacy-specs-from-unlicensed-headers](legacy-specs-from-unlicensed-headers.md)). Every slot Dust calls was
 checked against a Ghidra decompile of its `steam_api.dll` and `SteamWrapper.dll`.
 
 Proven on Fedora 2026-12-04 with `wine_run 236090` (a scratch `FUMAROLE_DATA_DIR`, see

@@ -6,7 +6,7 @@ that names `steam_api` (wrappers such as SteamworksNative.dll, CSteamworks.dll o
 Steamworks assembly; Valve's own steamclient lists what it serves and is skipped), and collects
 their interface version strings (`flat_api.named_versions`, ASCII and UTF-16). The versions
 served are the ones named in the built steamclient.dll, whose vtable table holds each served
-version's string.
+version's string. A version Valve's own steamclient.dll no longer serves is not a gap.
 
 Prints one line per game with a gap: `<appid>\t<name>\t<version> (<file>), ...`, then the union of
 missing versions. Exits 1 when any game has a gap, 0 when none does.
@@ -33,6 +33,9 @@ STEAM_API_NAMES = {"steam_api.dll", "steam_api64.dll"}
 FLAT_FAMILY = re.compile(rb"SteamAPI_I?Steam([A-Za-z]+?)(?:_v\d{3}|_[A-Z])")
 # Valve's own client names every version it serves, not ones a game asks for.
 VALVE_CLIENT_NAMES = {"steamclient.dll", "steamclient64.dll"}
+# Versions absent from the adapter tables of Valve's steamclient.dll (appid 1007, 2026-12-16): a
+# game asking for one gets null from Steam as well.
+RETIRED_BY_VALVE = {"SteamContentServer002"}
 
 
 def windows_installs() -> list[dict]:
@@ -78,7 +81,7 @@ def main() -> int:
     parser.add_argument("--json", action="store_true", help="print the gaps as JSON instead")
     options = parser.parse_args()
 
-    served = set(version_strings(options.steamclient.read_bytes()))
+    served = set(version_strings(options.steamclient.read_bytes())) | RETIRED_BY_VALVE
     gaps = []
     for install in windows_installs():
         requested = requested_versions(Path(install["path"]))

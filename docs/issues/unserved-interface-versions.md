@@ -40,10 +40,10 @@ fumarole's installs and the desktop Steam client's, before the change:
 
 Fixed: every version with a flat-API dll among the installs comes from `flat_api.py`, with nine
 more games' dlls as inputs (a game file can now lend the dll its version strings); the 2010-2013
-versions are in `legacy_sdk_specs.h` from open-steamworks' declarations, `SteamClient008` and
-`SteamClient015` checked against the slots Zuma's Revenge's and Guacamelee!'s `steam_api.dll`
-call (`docs/steamclient.md`). The scan now reports `0 games with gaps`, and
-`steamclient_vtable_check.exe` builds all 118 versions on x86 and x64.
+versions are in `legacy_sdk_specs.h`, generated since 2026-12-16 from Valve's own
+`steamclient.dll` ([legacy-specs-from-unlicensed-headers](legacy-specs-from-unlicensed-headers.md),
+`docs/steamclient.md`). The scan reports `0 games with gaps`, and `steamclient_vtable_check.exe`
+builds every served version on x86 and x64.
 
 Left out by the scan's rule, not served: `SteamGameCoordinator001` and wrapper constants for
 families the game's own steam_api cannot reach (no flat export or accessor).
