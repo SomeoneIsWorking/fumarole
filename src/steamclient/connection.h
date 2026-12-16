@@ -2,6 +2,7 @@
 
 #include "account/auth_tickets.h"
 #include "account/dlc.h"
+#include "account/friends.h"
 #include "account/licences.h"
 #include "account/personas.h"
 #include "account/session.h"
@@ -90,12 +91,18 @@ class Connection {
     // Other users' persona names; null if not signed in. A name that arrives posts
     // PersonaStateChange_t.
     account::Personas* personas();
+    // The account's friends list; null if not signed in. A relationship that changes posts
+    // PersonaStateChange_t.
+    account::Friends* friends();
     // The running app's leaderboards; null if not signed in. Its calls belong on the worker.
     stats::Leaderboards* leaderboards();
 
   private:
     struct Account {
         cm::Client client;
+        // Before the session: Steam sends the friends list and their personas right after logon.
+        std::unique_ptr<account::Personas> personas;
+        std::unique_ptr<account::Friends> friends;
         std::unique_ptr<account::Session> session;
         std::unique_ptr<account::Licences> licences;
         std::unique_ptr<account::Tickets> tickets;
@@ -104,7 +111,6 @@ class Connection {
         std::vector<account::Dlc> dlc;
         std::unique_ptr<stats::UserStats> user_stats;
         std::unique_ptr<stats::Leaderboards> leaderboards;
-        std::unique_ptr<account::Personas> personas;
     };
     enum class State : std::uint8_t { SigningIn, SignedIn, Failed, Stopped };
 

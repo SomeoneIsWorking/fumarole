@@ -16,6 +16,7 @@ enum class EMsg : std::uint16_t {
     ClientLogOnResponse = 751,
     ClientLoggedOff = 757,
     ClientPersonaState = 766,
+    ClientFriendsList = 767,
     ClientAccountInfo = 768,
     ClientGameConnectTokens = 779,
     ClientLicenseList = 780,

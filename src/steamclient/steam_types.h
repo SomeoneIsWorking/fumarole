@@ -95,8 +95,14 @@ struct UserAchievementStoredPayload {
     std::uint32_t max_progress;
 };
 
-// EPersonaChange k_EPersonaChangeName.
-inline constexpr std::int32_t kPersonaChangeName = 1;
+// FriendGameInfo_t, filled by GetFriendGamePlayed.
+struct FriendGameInfo {
+    std::uint64_t game_id;
+    std::uint32_t game_ip;
+    std::uint16_t game_port;
+    std::uint16_t query_port;
+    SteamId lobby;
+};
 
 struct PersonaStateChangePayload {
     std::uint64_t steam_id;

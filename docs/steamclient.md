@@ -135,9 +135,16 @@ off Windows, as Valve's headers do on Mac and Linux. Every other slot is a gener
   `GetCurrentGameLanguage`, `GetCurrentBetaName` = public, `GetAppOwner`, `GetDLCCount` and
   `BGetDLCDataByIndex` from `account::app_dlc`); ISteamUtils (`GetAppID`, time, IP country,
   universe, UI language, API call results, `RunFrame`, `IsSteamRunningOnSteamDeck` = false);
-  ISteamFriends (`GetPersonaName`; `GetFriendPersonaName` and `RequestUserInformation` from
-  `account::Personas`: a user whose name has not arrived reads `[unknown]` and is asked of Steam,
-  and `PersonaStateChange_t` (304, name flag) follows when it does); ISteamAppTicket (`GetAppOwnershipTicketData`);
+  ISteamFriends (`GetPersonaName`; the friends list from `account::Friends`, the
+  `ClientFriendsList` Steam sends after logon (sign-in waits up to 10 s for it; clans are left
+  out): `GetFriendCount(flags)` and `GetFriendByIndex` over the relationships the EFriendFlags
+  select, `HasFriend`, `GetFriendRelationship`; from `account::Personas`, asked for every friend
+  when the list arrives: `GetFriendPersonaName`, `GetFriendPersonaState`, `GetFriendGamePlayed`,
+  `RequestUserInformation`. A user whose name has not arrived reads `[unknown]` and is asked of
+  Steam. `PersonaStateChange_t` (304) is posted with the EPersonaChange flags of each change: name,
+  status, came online, went offline, game played, and relationship for a list change after the
+  first. `tools/fumarole_tools/friends_probe.py <appid> <steam_api path>` runs
+  `friends_probe.exe` in a game's place and prints the list the flat API gives); ISteamAppTicket (`GetAppOwnershipTicketData`);
   ISteamUserStats (`RequestCurrentStats`, `GetStat`/`SetStat` int and float,
   `GetAchievement`, `GetAchievementAndUnlockTime`, `SetAchievement`, `StoreStats`,
   `GetAchievementDisplayAttribute`, `GetNumAchievements`, `GetAchievementName`; leaderboards:

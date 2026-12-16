@@ -16,6 +16,7 @@ add_library(fumarole_session STATIC
     account/tickets.cpp
     account/auth_tickets.cpp
     account/dlc.cpp
+    account/friends.cpp
     account/personas.cpp
     account/web_login.cpp
     stats/user_stats.cpp
@@ -78,6 +79,11 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
     target_compile_options(steamclient_vtable_check PRIVATE ${_warnings})
     set_target_properties(steamclient PROPERTIES OUTPUT_NAME ${_steamclient_name} PREFIX "")
     target_compile_options(steamclient PRIVATE ${_warnings})
+    if(WIN32)
+        # A game's view of the friends list through its own steam_api's flat API.
+        add_executable(friends_probe probe/friends_probe.cpp)
+        target_compile_options(friends_probe PRIVATE ${_warnings})
+    endif()
 
     if(FUMAROLE_MACOS_STEAMCLIENT)
         # Export only the Steam entry points: the static zlib, curl and mbedTLS inside would

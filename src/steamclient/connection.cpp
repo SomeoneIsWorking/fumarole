@@ -10,6 +10,8 @@ namespace {
 
 // Sign-in normally takes a few seconds: CM directory, logon, licence list, package info.
 constexpr auto kSignInTimeout = std::chrono::seconds(90);
+// Steam sends the friends list with the logon's other first messages.
+constexpr auto kFriendsListTimeout = std::chrono::seconds(10);
 
 } // namespace
 
@@ -34,6 +36,20 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
         auto signed_in = std::make_unique<Account>();
         try {
             lucent::info("steamclient", "signing in with fumarole's stored account");
+            signed_in->personas = std::make_unique<account::Personas>(signed_in->client);
+            signed_in->personas->on_change([this](std::uint64_t steam_id, std::uint32_t changed) {
+                callbacks_.post(
+                    kPersonaStateChange,
+                    PersonaStateChangePayload{steam_id, static_cast<std::int32_t>(changed)});
+            });
+            signed_in->friends =
+                std::make_unique<account::Friends>(signed_in->client, *signed_in->personas);
+            signed_in->friends->on_change([this](std::uint64_t steam_id) {
+                callbacks_.post(kPersonaStateChange,
+                                PersonaStateChangePayload{
+                                    steam_id, static_cast<std::int32_t>(
+                                                  account::kPersonaChangeRelationshipChanged)});
+            });
             signed_in->session = std::make_unique<account::Session>(signed_in->client, account);
             signed_in->licences = std::make_unique<account::Licences>(*signed_in->session);
             signed_in->tickets = std::make_unique<account::Tickets>(*signed_in->session);
@@ -42,11 +58,9 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
             signed_in->auth_tickets->on_acknowledged([this](std::uint32_t crc) {
                 auth_ticket_acknowledged(crc);
             });
-            signed_in->personas = std::make_unique<account::Personas>(signed_in->client);
-            signed_in->personas->on_name([this](std::uint64_t steam_id) {
-                callbacks_.post(kPersonaStateChange,
-                                PersonaStateChangePayload{steam_id, kPersonaChangeName});
-            });
+            if (!signed_in->friends->wait_loaded(kFriendsListTimeout)) {
+                lucent::warn("steamclient", "no friends list from Steam after logon");
+            }
             if (app_id_ != 0) {
                 account::ProductInfo product_info(signed_in->client);
                 signed_in->app_info = product_info.app(app_id_);
@@ -75,8 +89,9 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
             state_ = State::SignedIn;
         }
         changed_.notify_all();
-        lucent::info("steamclient", "signed in: {} active licences from Steam",
-                     account_->licences->active_packages());
+        lucent::info("steamclient",
+                     "signed in: {} active licences and {} friends list entries from Steam",
+                     account_->licences->active_packages(), account_->friends->list().size());
         callbacks_.post(kSteamServersConnected, std::string(1, '\0'));
         if (app_id_ != 0) {
             // Steam fetches the running app's stats when it starts.
@@ -316,6 +331,14 @@ account::Personas* Connection::personas() {
     }
     std::lock_guard lock(mutex_);
     return account_ ? account_->personas.get() : nullptr;
+}
+
+account::Friends* Connection::friends() {
+    if (!wait_signed_in()) {
+        return nullptr;
+    }
+    std::lock_guard lock(mutex_);
+    return account_ ? account_->friends.get() : nullptr;
 }
 
 stats::Leaderboards* Connection::leaderboards() {
