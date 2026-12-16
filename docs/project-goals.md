@@ -24,6 +24,12 @@ Success means:
   through Proton-style Wine runners. A test game (Dust) proves a mechanism; it never shapes one,
   and no code, rule or fix is keyed to one title.
 
+- SteamStub strong-mode games run through fumarole itself, a priority (user, 2026-12-16, Fedora,
+  via the coordinator): Devil May Cry 5 must reach its title screen backed by fumarole, not by
+  running Valve's Steam client as a workaround. The honest route is to let the DRM run and pass it
+  by loading Valve's own signed `steamclient64.dll` with fumarole answering through it
+  (`docs/plans/steamstub-signed-shell.md`), never the Steam client as master and never steamwebhelper.
+
 Non-goals:
 - Emulation. Never answer "owned" or make up a ticket. No Goldberg code or design.
 - Vendoring the Steamworks SDK headers (licence forbids redistribution).
