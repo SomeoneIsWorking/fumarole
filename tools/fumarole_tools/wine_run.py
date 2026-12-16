@@ -8,8 +8,8 @@ faults seen meanwhile. With `--host` Gamescope runs plain `fumarole launch` inst
 Wine and syncs after the game ends. Valve's Steam client is not involved.
 
 Usage: wine_run.py <appid> [--seconds S] [--wine WINE] [--unity-log] [--no-cloud-upload]
-                   [--keep local|cloud] [--host] [--quit-keys ...] [--dll-overrides O]
-                   [--args ...]
+                   [--keep local|cloud] [--host] [--quit-keys ...] [--press-keys ...]
+                   [--press-at S] [--dll-overrides O] [--args ...]
 """
 
 from __future__ import annotations
@@ -179,6 +179,10 @@ def main() -> int:
     parser.add_argument("--host", action="store_true")
     # Keys typed into the game after the frame (e.g. a menu path to Quit), then wait for its exit.
     parser.add_argument("--quit-keys", nargs="*", default=[])
+    # Keys typed into the game at --press-at seconds, before the frame (e.g. to dismiss a boot
+    # dialog so the frame shows what follows it).
+    parser.add_argument("--press-keys", nargs="*", default=[])
+    parser.add_argument("--press-at", type=float, default=0.0)
     # Added to fumarole's WINEDLLOVERRIDES, e.g. dinput8=b to run without a proxy-DLL mod loader.
     parser.add_argument("--dll-overrides")
     parser.add_argument("--args", nargs=argparse.REMAINDER, default=[])
@@ -223,6 +227,16 @@ def main() -> int:
     print(f"run {run_dir}, gamescope pid {gamescope.pid}", flush=True)
     try:
         deadline = time.monotonic() + options.seconds
+        if options.press_keys:
+            press_deadline = time.monotonic() + min(options.press_at, options.seconds)
+            while time.monotonic() < press_deadline and gamescope.poll() is None:
+                time.sleep(1)
+            if gamescope.poll() is None:
+                before = gamescope_node(gamescope.pid)
+                if before is not None:
+                    capture_frame(before, run_dir / "frame_before_press.png")
+                    print(f"frame {run_dir / 'frame_before_press.png'} (before press)")
+                send_keys(gamescope_display(gamescope.pid), options.press_keys)
         while time.monotonic() < deadline and gamescope.poll() is None:
             time.sleep(1)
         if options.host:

@@ -93,19 +93,30 @@ fumarole's unsigned file.
   (`launch/steamstub_shell.cpp`, `.bind` section + PE32+), installs appid 1007 on demand (existing
   depot downloader) and points `FUMAROLE_GENUINE_STEAMCLIENT_DIR` and the `ActiveProcess` registry
   at its trio.
-- **P4 — prove it. DRM defeated 2026-12-16; title blocked downstream.** Devil May Cry 5, under
-  `wine_run 601150 --no-cloud-upload --keep local --dll-overrides dinput8=b`, now passes SteamStub:
-  the old "Application load error 3" (signature) became error 6 (ownership), fixed by serving
-  `SteamUser017` which the DRM asks for; then `GetAppOwnershipTicketData(601150) -> 184 bytes` and
-  the game's own 25 interfaces all resolve through fumarole (adding `STEAMREMOTESTORAGE_…013`,
-  `SteamController003`, `STEAMUGC_…008`, `STEAMHTMLSURFACE_…_003`). Steam init fully succeeds; no
-  steamwebhelper. The game then crashes in its **own** engine code (`DevilMayCry5.exe+0x2b5613b`,
-  `rcx=0`) during D3D12/graphics init under plain wine-staging — a runner/vkd3d issue, not the DRM
-  shell (nothing fumarole serves is on that path). Reaching the title needs a Proton runner with
-  vkd3d-proton. A redistributable fix rode along: DXSETUP's Managed DirectX 1.1 fails on .NET 4, so
-  it now runs with mscoree disabled (`launcher/install_scripts.cpp`).
+- **P4 — prove it. Title screen reached 2026-12-16.** Devil May Cry 5, under
+  `wine_run 601150 --no-cloud-upload --keep local --dll-overrides 'd3d12=n;d3d12core=n;dxgi=n;d3d11=n;d3d10core=n;dinput8=b' --press-at 100 --press-keys Return space KP_Enter`,
+  passes SteamStub and reaches its title screen. The old "Application load error 3" (signature)
+  became error 6 (ownership), fixed by serving `SteamUser017` which the DRM asks for; then
+  `GetAppOwnershipTicketData(601150) -> 184 bytes` and the game's own 25 interfaces all resolve
+  through fumarole (adding `STEAMREMOTESTORAGE_…013`, `SteamController003`, `STEAMUGC_…008`,
+  `STEAMHTMLSURFACE_…_003`). Steam init fully succeeds; no steamwebhelper.
+  The earlier D3D12 crash (`DevilMayCry5.exe+0x2b5613b`, `rcx=0`) was not a missing vkd3d-proton:
+  the prefix already holds vkd3d-proton (`d3d12.dll`/`d3d12core.dll`) and DXVK (`d3d11.dll`/`dxgi.dll`)
+  from an earlier Proton run, but Wine loaded its own builtin `d3d12`, whose `D3D12GetInterface` is a
+  stub, because no `native` override pointed at them. Passing `d3d12=n;d3d12core=n;dxgi=n;d3d11=n;d3d10core=n`
+  engages vkd3d-proton (its swapchain and ~10k PSOs appear in the log) and the game renders. DMC5
+  then shows its own offline popup "A network error has occurred" (Capcom's RE_NET backend,
+  unreachable headless and optional); a keypress on CLOSE dismisses it and the title screen
+  "DEVIL MAY CRY 5 — PRESS ANY BUTTON" renders. Two methods stay unserved and harmless here:
+  `ISteamFriends::GetFriendCount` and `ISteamUserStats::FindLeaderboard` (the latter a leaderboard
+  async call fumarole does not yet back).
+  A redistributable fix rode along: DXSETUP's Managed DirectX 1.1 fails on .NET 4, so it now runs
+  with mscoree disabled (`launcher/install_scripts.cpp`).
+  The D3D12 override requirement is a runner concern, not the DRM shell: under the Proton-runner path
+  (umu-run) Proton sets these overrides itself; under plain system Wine they must be passed. See
+  `docs/issues/proton-runner-without-dxvk.md`.
   Still to do: a non-stub game (Vampire Survivors) to show the shell path did not regress the direct
-  path, and a Proton run to reach the title.
+  path.
 
 ## Not this
 
