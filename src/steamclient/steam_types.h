@@ -37,7 +37,8 @@ struct CallbackMsg {
 #pragma pack(push, 4)
 #endif
 
-// Callback ids and payloads (k_iSteamUserCallbacks = 100, k_iSteamUtilsCallbacks = 700,
+// Callback ids and payloads (k_iSteamUserCallbacks = 100, k_iSteamFriendsCallbacks = 300,
+// k_iSteamUtilsCallbacks = 700,
 // k_iSteamUserStatsCallbacks = 1100, k_iClientRemoteStorageCallbacks = 1300,
 // k_iSteamInventoryCallbacks = 4700). Payloads use the SDK's packing: 8 bytes on Windows,
 // which is natural alignment for these fields, and 4 on macOS and Linux
@@ -46,10 +47,15 @@ inline constexpr int kSteamServersConnected = 101;
 inline constexpr int kSteamServerConnectFailure = 102;
 inline constexpr int kEncryptedAppTicketResponse = 154;
 inline constexpr int kGetAuthSessionTicketResponse = 163;
+inline constexpr int kPersonaStateChange = 304;
 inline constexpr int kSteamApiCallCompleted = 703;
 inline constexpr int kUserStatsReceived = 1101;
 inline constexpr int kUserStatsStored = 1102;
 inline constexpr int kUserAchievementStored = 1103;
+inline constexpr int kLeaderboardFindResult = 1104;
+inline constexpr int kLeaderboardScoresDownloaded = 1105;
+inline constexpr int kLeaderboardScoreUploaded = 1106;
+inline constexpr int kLeaderboardUgcSet = 1111;
 inline constexpr int kRemoteStorageFileWriteAsyncComplete = 1331;
 inline constexpr int kRemoteStorageFileReadAsyncComplete = 1332;
 inline constexpr int kSteamInventoryDefinitionUpdate = 4702;
@@ -89,6 +95,48 @@ struct UserAchievementStoredPayload {
     std::uint32_t max_progress;
 };
 
+// EPersonaChange k_EPersonaChangeName.
+inline constexpr std::int32_t kPersonaChangeName = 1;
+
+struct PersonaStateChangePayload {
+    std::uint64_t steam_id;
+    std::int32_t change_flags;
+};
+
+struct LeaderboardFindResultPayload {
+    std::uint64_t leaderboard;
+    std::uint8_t found;
+};
+
+struct LeaderboardScoresDownloadedPayload {
+    std::uint64_t leaderboard;
+    std::uint64_t entries;
+    std::int32_t count;
+};
+
+struct LeaderboardScoreUploadedPayload {
+    std::uint8_t success;
+    std::uint64_t leaderboard;
+    std::int32_t score;
+    std::uint8_t score_changed;
+    std::int32_t global_rank_new;
+    std::int32_t global_rank_previous;
+};
+
+struct LeaderboardUgcSetPayload {
+    std::int32_t result;
+    std::uint64_t leaderboard;
+};
+
+// LeaderboardEntry_t, filled by GetDownloadedLeaderboardEntry.
+struct LeaderboardEntryOut {
+    SteamId user;
+    std::int32_t global_rank;
+    std::int32_t score;
+    std::int32_t details;
+    std::uint64_t ugc;
+};
+
 struct RemoteStorageFileWriteAsyncCompletePayload {
     std::int32_t result;
 };
@@ -126,4 +174,9 @@ inline constexpr int kCallFailureInvalidHandle = 2;
 #ifndef _WIN32
 static_assert(sizeof(fumarole::steamclient::UserStatsReceivedPayload) == 20,
               "callback payloads use the SDK's 4-byte packing outside Windows");
+static_assert(sizeof(fumarole::steamclient::LeaderboardEntryOut) == 28);
+#else
+static_assert(sizeof(fumarole::steamclient::LeaderboardFindResultPayload) == 16);
+static_assert(sizeof(fumarole::steamclient::LeaderboardScoreUploadedPayload) == 32);
+static_assert(sizeof(fumarole::steamclient::LeaderboardEntryOut) == 32);
 #endif

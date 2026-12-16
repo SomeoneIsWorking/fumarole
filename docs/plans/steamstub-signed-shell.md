@@ -106,11 +106,11 @@ fumarole's unsigned file.
   from an earlier Proton run, but Wine loaded its own builtin `d3d12`, whose `D3D12GetInterface` is a
   stub, because no `native` override pointed at them. Passing `d3d12=n;d3d12core=n;dxgi=n;d3d11=n;d3d10core=n`
   engages vkd3d-proton (its swapchain and ~10k PSOs appear in the log) and the game renders. DMC5
-  then shows its own offline popup "A network error has occurred" (Capcom's RE_NET backend,
-  unreachable headless and optional); a keypress on CLOSE dismisses it and the title screen
-  "DEVIL MAY CRY 5 — PRESS ANY BUTTON" renders. Two methods stay unserved and harmless here:
-  `ISteamFriends::GetFriendCount` and `ISteamUserStats::FindLeaderboard` (the latter a leaderboard
-  async call fumarole does not yet back).
+  then showed "A network error has occurred"; that was the unserved `FindLeaderboard`, not
+  Capcom's backend, and it is fixed: leaderboards and persona names now come from Steam and the
+  title screen comes up with no popup and no keypress
+  ([issue](../issues/dmc5-network-error-popup.md)). `ISteamFriends::GetFriendCount` and
+  `HasFriend` stay unserved (0/false).
   A redistributable fix rode along: DXSETUP's Managed DirectX 1.1 fails on .NET 4, so it now runs
   with mscoree disabled (`launcher/install_scripts.cpp`).
   The D3D12 override requirement is a runner concern, not the DRM shell: under the Proton-runner path

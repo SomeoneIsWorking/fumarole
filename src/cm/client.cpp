@@ -196,6 +196,16 @@ Packet Client::call(EMsg emsg, const google::protobuf::MessageLite& body,
     return start_job(emsg, body)->next(timeout);
 }
 
+Packet Client::call_for_app(EMsg emsg, std::uint32_t app_id,
+                            const google::protobuf::MessageLite& body,
+                            std::chrono::milliseconds timeout) {
+    CMsgProtoBufHeader header = session_header();
+    header.set_routing_appid(app_id);
+    auto job = register_job(header);
+    send_frame(emsg, header, body);
+    return job->next(timeout);
+}
+
 Packet Client::call_service(std::string_view method, const google::protobuf::MessageLite& request,
                             bool authenticated, std::chrono::milliseconds timeout) {
     CMsgProtoBufHeader header = session_header();

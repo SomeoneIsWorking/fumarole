@@ -42,6 +42,11 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
             signed_in->auth_tickets->on_acknowledged([this](std::uint32_t crc) {
                 auth_ticket_acknowledged(crc);
             });
+            signed_in->personas = std::make_unique<account::Personas>(signed_in->client);
+            signed_in->personas->on_name([this](std::uint64_t steam_id) {
+                callbacks_.post(kPersonaStateChange,
+                                PersonaStateChangePayload{steam_id, kPersonaChangeName});
+            });
             if (app_id_ != 0) {
                 account::ProductInfo product_info(signed_in->client);
                 signed_in->app_info = product_info.app(app_id_);
@@ -49,6 +54,8 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
                     account::app_dlc(product_info, signed_in->app_info, *signed_in->licences);
                 signed_in->user_stats = std::make_unique<stats::UserStats>(
                     signed_in->client, app_id_, signed_in->session->steam_id());
+                signed_in->leaderboards =
+                    std::make_unique<stats::Leaderboards>(signed_in->client, app_id_);
             }
         } catch (const std::exception& failure) {
             lucent::error("steamclient", "sign-in failed: {}", failure.what());
@@ -301,6 +308,22 @@ stats::UserStats* Connection::user_stats() {
     }
     std::lock_guard lock(mutex_);
     return account_ ? account_->user_stats.get() : nullptr;
+}
+
+account::Personas* Connection::personas() {
+    if (!wait_signed_in()) {
+        return nullptr;
+    }
+    std::lock_guard lock(mutex_);
+    return account_ ? account_->personas.get() : nullptr;
+}
+
+stats::Leaderboards* Connection::leaderboards() {
+    if (!wait_signed_in()) {
+        return nullptr;
+    }
+    std::lock_guard lock(mutex_);
+    return account_ ? account_->leaderboards.get() : nullptr;
 }
 
 void Connection::request_user_stats() {

@@ -135,10 +135,16 @@ off Windows, as Valve's headers do on Mac and Linux. Every other slot is a gener
   `GetCurrentGameLanguage`, `GetCurrentBetaName` = public, `GetAppOwner`, `GetDLCCount` and
   `BGetDLCDataByIndex` from `account::app_dlc`); ISteamUtils (`GetAppID`, time, IP country,
   universe, UI language, API call results, `RunFrame`, `IsSteamRunningOnSteamDeck` = false);
-  ISteamFriends (`GetPersonaName`); ISteamAppTicket (`GetAppOwnershipTicketData`);
+  ISteamFriends (`GetPersonaName`; `GetFriendPersonaName` and `RequestUserInformation` from
+  `account::Personas`: a user whose name has not arrived reads `[unknown]` and is asked of Steam,
+  and `PersonaStateChange_t` (304, name flag) follows when it does); ISteamAppTicket (`GetAppOwnershipTicketData`);
   ISteamUserStats (`RequestCurrentStats`, `GetStat`/`SetStat` int and float,
   `GetAchievement`, `GetAchievementAndUnlockTime`, `SetAchievement`, `StoreStats`,
-  `GetAchievementDisplayAttribute`, `GetNumAchievements`, `GetAchievementName`; `docs/stats.md`);
+  `GetAchievementDisplayAttribute`, `GetNumAchievements`, `GetAchievementName`; leaderboards:
+  `FindLeaderboard`, `FindOrCreateLeaderboard`, the name, entry count, sort and display
+  accessors, `DownloadLeaderboardEntries`, `DownloadLeaderboardEntriesForUsers`,
+  `GetDownloadedLeaderboardEntry`, `UploadLeaderboardScore`, `AttachLeaderboardUGC`;
+  `docs/stats.md`);
   ISteamRemoteStorage (file write, read, async, streams, exists, size, timestamp, count, names,
   quota from app info `ufs/quota`, cloud enabled when that quota is set; `docs/cloud.md`).
 - Served as not available, with the documented values: ISteamNetworking `AllowP2PPacketRelay` =
@@ -169,7 +175,11 @@ acknowledges the bound ticket.
 At sign-in the session also reads the running app's PICS info (DLC list, cloud quota) and creates
 its `stats::UserStats`; after `SteamServersConnected_t` the worker loads the stats, as Steam does
 at app start, and posts `UserStatsReceived_t` (1101); `RequestCurrentStats` does the same again.
-`StoreStats` runs on the worker and posts `UserStatsStored_t` (1102), then
+Leaderboard calls run on the worker and complete their `SteamAPICall_t` with
+`LeaderboardFindResult_t` (1104), `LeaderboardScoresDownloaded_t` (1105),
+`LeaderboardScoreUploaded_t` (1106) or `LeaderboardUGCSet_t` (1111); a download also asks Steam
+for its entries' persona names, as Steam's client does, so a game showing the board reads names
+rather than `[unknown]`. `StoreStats` runs on the worker and posts `UserStatsStored_t` (1102), then
 `UserAchievementStored_t` (1103) for each achievement Steam newly records. Remote storage answers
 from the local cloud store on the game's thread (the host syncs it with the cloud before the game
 starts and after it exits; the DLL itself never uploads); async calls complete at once
@@ -214,5 +224,7 @@ PipeWire stream and reports amdgpu kernel lines. `--quit-keys` types keys only i
 of Gamescope's own child and refuses one equal to the desktop's `DISPLAY` or `WAYLAND_DISPLAY`;
 `--unity-log` adds Unity's `-logFile`; `--dll-overrides` adds to fumarole's `WINEDLLOVERRIDES`
 (`dinput8=b` runs a game without a proxy-DLL mod loader in its folder). `scratch/wine/runs/<time>/fumarole.log` shows
-`signed in: N active licences from Steam`, the ownership and ticket answers, `not served:` gaps
-and `signed out` at the game's shutdown.
+`signed in: N active licences from Steam`, the ownership and ticket answers, `not served:` gaps,
+every callback (`callback <id> posted, <n> bytes`), every API call (`API call <n> started`,
+`API call <n> result <id> taken by the game`, or a warning when the game asks a call for another
+callback than it holds) and `signed out` at the game's shutdown.

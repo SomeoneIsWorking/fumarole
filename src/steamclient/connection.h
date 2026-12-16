@@ -3,10 +3,12 @@
 #include "account/auth_tickets.h"
 #include "account/dlc.h"
 #include "account/licences.h"
+#include "account/personas.h"
 #include "account/session.h"
 #include "account/tickets.h"
 #include "cm/client.h"
 #include "config/config.h"
+#include "stats/leaderboards.h"
 #include "stats/user_stats.h"
 #include "steamclient/callbacks.h"
 #include "steamclient/steam_types.h"
@@ -85,6 +87,11 @@ class Connection {
     // On the worker: sends changed stats and posts UserStatsStored_t, then
     // UserAchievementStored_t for each achievement Steam now records as unlocked.
     void store_user_stats();
+    // Other users' persona names; null if not signed in. A name that arrives posts
+    // PersonaStateChange_t.
+    account::Personas* personas();
+    // The running app's leaderboards; null if not signed in. Its calls belong on the worker.
+    stats::Leaderboards* leaderboards();
 
   private:
     struct Account {
@@ -96,6 +103,8 @@ class Connection {
         kv::Node app_info;
         std::vector<account::Dlc> dlc;
         std::unique_ptr<stats::UserStats> user_stats;
+        std::unique_ptr<stats::Leaderboards> leaderboards;
+        std::unique_ptr<account::Personas> personas;
     };
     enum class State : std::uint8_t { SigningIn, SignedIn, Failed, Stopped };
 

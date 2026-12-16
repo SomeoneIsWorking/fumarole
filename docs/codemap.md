@@ -23,8 +23,10 @@
 | `src/account/auth_tickets.*` | Auth session tickets: game connect token + session header + ownership ticket, registered by `ClientAuthList`. |
 | `src/fs/relative_path.*` | A Steam-given file name (`\` or `/` separated) as a safe relative path: manifest entries, cloud files. |
 | `src/crypto/sha1.*` | SHA-1 of bytes and files, and lower-case hex of digests. |
+| `src/account/personas.*` | Other users' persona names: `ClientRequestFriendData` asked, `ClientPersonaState` kept. |
 | `src/account/dlc.*` | An app's DLC from PICS `extended/listofdlc`: names, release state, ownership. |
 | `src/stats/user_stats.*` | The account's stats and achievements for an app: schema, values, store. See `docs/stats.md`. |
+| `src/stats/leaderboards.*` | An app's leaderboards on Steam's leaderboard service: find or create, entries, scores, UGC. See `docs/stats.md`. |
 | `src/userdata/app_user_data.h` | Per-app user data layout under the data dir: `local`, `remote` (ISteamRemoteStorage files), `cloud.vdf`, `backups`, `launch.vdf`. |
 | `src/cloud/cloud_service.*` | Steam Cloud calls: changelist, download, upload batch, launch/exit signals, conflict resolution. See `docs/cloud.md`. |
 | `src/cloud/cloud_sync.*` | Two-way sync by Steam's change-number rule with the sync record; conflicts and `Keep`. |
@@ -58,7 +60,7 @@
 | `src/steamclient/vtable_check.cpp` | `steamclient_vtable_check`: builds every served version's vtable and reports stack-shape mismatches. |
 | `src/steamclient/vtable.*` | Vtable building: served methods by name with ABI-shape checks, generated stubs for the rest. |
 | `src/steamclient/gap_log.*` | Unserved methods a game called, logged and counted. |
-| `src/steamclient/served.*`, `*_methods.cpp` | Served methods per family: client, user, apps, utils, friends, app ticket, user stats, remote storage, networking, input, inventory. |
+| `src/steamclient/served.*`, `*_methods.cpp` | Served methods per family: client, user, apps, utils, friends, app ticket, user stats and its leaderboards, remote storage, networking, input, inventory. |
 | `src/steamclient/remote_storage_state.*` | ISteamRemoteStorage state between calls: async reads, write streams. |
 | `src/steamclient/networking_identity.*` | A `SteamNetworkingIdentity` in its string form, for binding auth tickets. |
 | `src/steamclient/steam_types.h` | Steamworks ABI types, callback ids and payloads. |

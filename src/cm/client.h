@@ -84,6 +84,9 @@ class Client {
     std::shared_ptr<Job> start_job(EMsg emsg, const google::protobuf::MessageLite& body);
     Packet call(EMsg emsg, const google::protobuf::MessageLite& body,
                 std::chrono::milliseconds timeout);
+    // A call Steam routes to an app's back-end server (leaderboards): `routing_appid` set.
+    Packet call_for_app(EMsg emsg, std::uint32_t app_id, const google::protobuf::MessageLite& body,
+                        std::chrono::milliseconds timeout);
     // Unified service method ("Authentication.PollAuthSessionStatus#1").
     Packet call_service(std::string_view method, const google::protobuf::MessageLite& request,
                         bool authenticated, std::chrono::milliseconds timeout);

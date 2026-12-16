@@ -12,6 +12,7 @@ std::vector<ServedMethod> served_methods(const InterfaceSpec& spec);
 std::vector<ServedMethod> client_methods();
 std::vector<ServedMethod> user_methods(const InterfaceSpec& spec);
 std::vector<ServedMethod> user_stats_methods();
+std::vector<ServedMethod> leaderboard_methods();
 std::vector<ServedMethod> remote_storage_methods();
 std::vector<ServedMethod> networking_methods();
 std::vector<ServedMethod> networking_utils_methods();

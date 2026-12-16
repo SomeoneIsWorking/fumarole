@@ -25,7 +25,10 @@ std::vector<ServedMethod> served_methods(const InterfaceSpec& spec) {
         return app_ticket_methods();
     }
     if (family == "ISteamUserStats") {
-        return user_stats_methods();
+        std::vector<ServedMethod> methods = user_stats_methods();
+        std::vector<ServedMethod> leaderboards = leaderboard_methods();
+        methods.insert(methods.end(), leaderboards.begin(), leaderboards.end());
+        return methods;
     }
     if (family == "ISteamRemoteStorage") {
         return remote_storage_methods();

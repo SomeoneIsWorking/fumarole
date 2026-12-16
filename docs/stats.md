@@ -24,6 +24,23 @@ holds, local changes, and storing them back to the account.
   newly unlocked.
 - Clearing an achievement, resetting stats and average-rate updates are not implemented.
 
+## Leaderboards (`leaderboards.*`)
+
+The running app's leaderboards on Steam's leaderboard service. Every message carries the app in
+the proto header's `routing_appid` (`cm::Client::call_for_app`); without it Steam answers
+EResult 8 (InvalidParam).
+
+- Find: `ClientLBSFindOrCreateLB` (5416; `app_id`, sort method, display type,
+  `create_if_not_found`, name) answered by 5417: `eresult`, `leaderboard_id` (the game's
+  `SteamLeaderboard_t`), entry count, sort method, display type, name. A found board is kept for
+  the name, count, sort and display accessors.
+- Entries: `ClientLBSGetLBEntries` (5418; board, ELeaderboardDataRequest, range, user ids for the
+  "users" request) answered by 5419: entry count and entries (user, global rank, score, details as
+  little-endian int32s, UGC). Each download is kept under its own handle
+  (`SteamLeaderboardEntries_t`) for `GetDownloadedLeaderboardEntry`.
+- Score: `ClientLBSSetScore` (5414; board, score, details, upload method) answered by 5415:
+  `score_changed`, new and previous global rank. UGC: `ClientLBSSetUGC` (5529/5530).
+
 The Windows steamclient (`docs/steamclient.md`) loads the running app's stats on the session's
 worker after sign-in and serves `ISteamUserStats` from them.
 
@@ -34,3 +51,8 @@ number stat as Steam holds them, read-only; the log line is
 `[stats] app <id>: schema of N stats and M achievements, K unlocked`. Vampire Survivors (1794680)
 reads 11 stats and 243 achievements; Bloons TD 6 (960090) 50 stats, 156 achievements, 127
 unlocked; Upload Labs (3606890) 43 achievements, 33 unlocked.
+
+Leaderboards: Devil May Cry 5 (601150) under `wine_run` logs
+`FindLeaderboard(Estimation0772) -> EResult 1 from Steam, id 3097471, ... entries` and
+`DownloadLeaderboardEntries(3097471, request 0, 1..100, 0 users) -> EResult 1 from Steam, 100
+entries, 100 names asked`.

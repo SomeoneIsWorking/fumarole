@@ -16,8 +16,10 @@ add_library(fumarole_session STATIC
     account/tickets.cpp
     account/auth_tickets.cpp
     account/dlc.cpp
+    account/personas.cpp
     account/web_login.cpp
     stats/user_stats.cpp
+    stats/leaderboards.cpp
     cloud/local_store.cpp
     cloud/cloud_file_io.cpp
 )
@@ -56,6 +58,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
         steamclient/friends_methods.cpp
         steamclient/app_ticket_methods.cpp
         steamclient/user_stats_methods.cpp
+        steamclient/leaderboard_methods.cpp
         steamclient/remote_storage_methods.cpp
         steamclient/remote_storage_state.cpp
         steamclient/networking_methods.cpp

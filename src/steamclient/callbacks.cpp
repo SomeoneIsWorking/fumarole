@@ -1,10 +1,13 @@
 #include "steamclient/callbacks.h"
 
+#include <lucent/log.h>
+
 #include <cstring>
 
 namespace fumarole::steamclient {
 
 void Callbacks::post(int callback, std::string payload) {
+    lucent::info("steamclient", "callback {} posted, {} bytes", callback, payload.size());
     std::lock_guard lock(mutex_);
     queue_.push_back({callback, std::move(payload)});
 }
@@ -13,6 +16,7 @@ SteamAPICall Callbacks::start_call() {
     std::lock_guard lock(mutex_);
     SteamAPICall call = next_call_++;
     calls_[call] = Result{};
+    lucent::info("steamclient", "API call {} started", call);
     return call;
 }
 
@@ -70,12 +74,18 @@ bool Callbacks::call_result(SteamAPICall call, void* out, int size, int callback
     bool pending = found != calls_.end() && !found->second.done;
     if (found == calls_.end() || pending || found->second.callback != callback ||
         static_cast<std::size_t>(size) < found->second.payload.size()) {
+        if (found != calls_.end() && !pending) {
+            lucent::warn("steamclient",
+                         "API call {} asked as callback {} ({} bytes), holds {} ({} bytes)", call,
+                         callback, size, found->second.callback, found->second.payload.size());
+        }
         if (failed != nullptr) {
             *failed = !pending;
         }
         return false;
     }
     std::memcpy(out, found->second.payload.data(), found->second.payload.size());
+    lucent::info("steamclient", "API call {} result {} taken by the game", call, callback);
     if (failed != nullptr) {
         *failed = false;
     }

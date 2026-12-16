@@ -14,6 +14,8 @@ Owns the connection to a Steam connection manager (CM).
   one-shot `expect()` and to the `on()` handler for its EMsg.
 - Service calls set `target_job_name` (`Service.Method#1`) and go out as
   `ServiceMethodCallFromClientNonAuthed` (before logon) or `ServiceMethodCallFromClient`.
+- Calls Steam routes to an app's back end (the leaderboard service) go out through
+  `call_for_app`, which sets the header's `routing_appid`; without it they fail with EResult 8.
 - After logon the header carries the session's steam id and session id; the reader sends
   `ClientHeartBeat` on the interval from the logon response.
 - On a transport error the connection closes, every waiting job and expectation fails, and later
