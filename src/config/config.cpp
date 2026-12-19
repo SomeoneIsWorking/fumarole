@@ -108,6 +108,7 @@ Config Config::from_environment() {
         config.data_dir_ = *data;
     }
 
+    config.home_dir_ = home;
     const std::string& scratch = lucent::config::text("FUMAROLE_SCRATCH");
     config.scratch_dir_ = scratch.empty() ? std::filesystem::current_path() / "scratch"
                                           : std::filesystem::path(scratch);
@@ -119,7 +120,11 @@ Config Config::from_environment() {
 
     if (std::optional<std::filesystem::path> executable = lucent::platform::executable_path()) {
         config.windows_binaries_dir_ = executable->parent_path() / "windows";
-        config.macos_binaries_dir_ = executable->parent_path() / "macos";
+#ifdef __APPLE__
+        config.native_binaries_dir_ = executable->parent_path() / "macos";
+#else
+        config.native_binaries_dir_ = executable->parent_path() / "linux";
+#endif
     }
     config.search_path_ = split_search_path(lucent::config::text("PATH"));
 

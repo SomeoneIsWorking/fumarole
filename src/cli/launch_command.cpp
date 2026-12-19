@@ -12,10 +12,8 @@
 #include "content/redistributables.h"
 #include "content/steam_installs.h"
 #include "launch/launch_option.h"
-#include "launch/steamstub_shell.h"
-#ifdef __APPLE__
 #include "launch/native_launch.h"
-#endif
+#include "launch/steamstub_shell.h"
 
 #include <lucent/log.h>
 #include <lucent/text.h>
@@ -79,19 +77,14 @@ void print_launch_json(const LaunchJson& command,
     std::printf("%s\n", out.c_str());
 }
 
-// A macOS build on macOS, which runs without Wine.
+// This OS's own build (macOS on macOS, Linux on Linux), which runs without Wine.
 bool runs_natively(const content::InstallRecord& record) {
-#ifdef __APPLE__
-    return record.platform.os == "macos";
-#else
-    (void)record;
-    return false;
-#endif
+    return record.platform.os == launch::native_os();
 }
 
-// Only Windows builds run here, under Wine, and on macOS its own builds too.
+// Windows builds run under Wine, and this OS's own builds natively.
 void refuse_foreign_build(const content::InstallRecord& record) {
-    if (record.platform.os != "windows" && !runs_natively(record)) {
+    if (!launch::launches_here(record.platform.os)) {
         throw std::runtime_error("app " + std::to_string(record.app_id) + " is a " +
                                  record.platform.os +
                                  " install, which does not launch on this system");
@@ -201,7 +194,6 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                  option->description, option->executable, option->arguments);
     int status = 0;
     const bool native = runs_natively(*record);
-#ifdef __APPLE__
     if (native) {
         launch::NativeLaunchRequest request{arguments.request.log,
                                             arguments.request.extra_arguments};
@@ -223,9 +215,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
             return 0;
         }
         status = launch::NativeLauncher::run(command);
-    }
-#endif
-    if (!native) {
+    } else {
         launch::WineCommand command =
             launch::WineLauncher(config).prepare(*record, *option, wine_request, redistributables);
         if (arguments.json) {

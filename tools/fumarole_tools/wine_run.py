@@ -1,6 +1,7 @@
-"""Run an installed Windows game with fumarole's steamclient, hidden in a headless Gamescope.
+"""Run an installed game with fumarole's steamclient, hidden in a headless Gamescope.
 
-Asks `fumarole launch <appid> --json` for the Wine command (the app's prefix, staged binaries,
+Asks `fumarole launch <appid> --json` for the command (Wine for a Windows build; for this OS's own
+build `fumarole steam-host`, stopped with SIGTERM), (the app's prefix, staged binaries,
 environment, launch option and the command that stops this launch), runs it inside
 `gamescope --backend headless`, grabs one frame from Gamescope's PipeWire stream after a delay, then
 stops its own game through the launcher's `--stop` and its own Gamescope by PID, syncs the app's
@@ -194,8 +195,18 @@ def cloud_flags(options: argparse.Namespace) -> list[str]:
     return flags + (["--keep", options.keep] if options.keep else [])
 
 
-def stop_own_game(launch: dict, env: dict) -> None:
-    """Ends this run's game only, through its launcher's `--stop` (fumarole-launch.exe)."""
+def stop_own_game(launch: dict, env: dict, gamescope_pid: int) -> None:
+    """Ends this run's game only: through its launcher's `--stop` (fumarole-launch.exe), or for a
+    native build, which has no stop command, with SIGTERM to its `fumarole steam-host`."""
+    if not launch["stop_command"]:
+        host = own_process(gamescope_pid, "fumarole")
+        if host is not None:
+            os.kill(host, signal.SIGTERM)
+            deadline = time.monotonic() + 15
+            while own_process(gamescope_pid, "fumarole") == host and time.monotonic() < deadline:
+                time.sleep(0.5)
+        print(f"stop: SIGTERM to steam-host {host}")
+        return
     result = subprocess.run(launch["stop_command"], env={**env, **launch["env"]},
                             capture_output=True, text=True, check=False, timeout=60)
     said = [line for line in result.stderr.splitlines() if "fumarole-launch" in line]
@@ -255,7 +266,7 @@ def run_together(options: argparse.Namespace, run_dir: Path, env: dict, game_arg
         while time.monotonic() < started + options.stop_first_at:
             time.sleep(1)
         print(f"running before the stop: {[g.poll() is None for g in games]}")
-        stop_own_game(first, env)
+        stop_own_game(first, env, gamescope.pid)
         try:
             games[0].wait(timeout=30)
         except subprocess.TimeoutExpired:
@@ -384,7 +395,7 @@ def main() -> int:
                 print("fumarole launch did not finish after the game ended")
     finally:
         if launch is not None and gamescope.poll() is None:
-            stop_own_game(launch, env)
+            stop_own_game(launch, env, gamescope.pid)
         if gamescope.poll() is None:
             os.killpg(gamescope.pid, signal.SIGTERM)
             try:

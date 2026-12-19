@@ -2,9 +2,10 @@
 
 `fumarole launch <appid> [--os OS] [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
 [--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk, or that the desktop Steam client installed: a Windows
-install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`), or on macOS a
-`macos` install natively with the macOS `steamclient.dylib` (Native macOS games, below). Linux
-installs are refused.
+install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`), or the host's own
+build natively: a `macos` install on macOS with `steamclient.dylib`, a `linux` install on Linux
+with `steamclient.so` (Native games, below). Any other build is refused
+(`launch::launches_here`).
 
 ## Steps
 
@@ -15,8 +16,8 @@ installs are refused.
    StateFlags fully installed, the game in `steamapps/common/<installdir>`). Steam's manifest does
    not name the build's OS, so it is the `oslist` app info gives an installed depot (a Windows
    build Steam installed for Proton is `windows`), else the app's `common/oslist` when it names one
-   OS (Guacamelee's depots name none), else the host's. It must be a `windows` install,
-   or on macOS a `macos` one; its `os` picks the path. Steam need not run.
+   OS (Guacamelee's depots name none), else the host's. It must be a `windows` install or the
+   host's own OS; its `os` picks the path. Steam need not run.
 2. Sign in and read the app's PICS info. `launch_option.*` picks the entry of `config/launch` that
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every
@@ -144,7 +145,20 @@ installs are refused.
                "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","FUMAROLE_LOG_FILE":"Z:\\..."},
         "pending_remote_operations":[]}
 
-## Native macOS games (`native_launch.*`)
+## Native games (`native_launch.*`, `steam_host.*`)
+
+`launch` on an install of the host's own OS runs `<fumarole> steam-host <options> -- <executable>
+<arguments>`; `fumarole steam-host` stands in for the Steam process the game's libsteam_api looks
+for and runs the game as a child in its own process group. A SIGTERM, SIGINT or SIGHUP is passed
+to the group, SIGKILL follows after 5 s, and the host exits with the game's status. The working
+directory is the option's `workingdir`, else the directory holding what the option names. The
+environment is `FUMAROLE_CONFIG_DIR`, `FUMAROLE_DATA_DIR`, `SteamAppId`, `SteamGameId` and
+`FUMAROLE_LOG_FILE` (a host path), plus what the platform adds below. The cloud sync before and
+after is the same as for Wine. `--json` prints the same shape as for Wine with `"os"` the host's,
+an empty `prefix`, an empty `token` and an empty `stop_command`: a SIGTERM to the command's process
+(steam-host) ends the game.
+
+### macOS (`steam_host_macos.cpp`)
 
 A Mac `libsteam_api.dylib` asks the running Steam over the Mach bootstrap service
 `com.valvesoftware.steam.ipctool`, then loads `steamclient.dylib` from the directory of the path
@@ -160,18 +174,12 @@ Steam answers. `fumarole steam-host --steam-dir DIR -- GAME [args]` stands in fo
   - `14`, GetSteamPath: Steam's pid (the host's) at byte 28, `<DIR>/steam_osx` at byte 32. The
     client checks the pid with `kill(pid, 0)` and swaps the last component for
     `steamclient.dylib`. Replies stay within 0x220 bytes, the client's buffer less the trailer.
-- The game runs as a child in its own process group. A SIGTERM, SIGINT or SIGHUP is passed to the
-  group, SIGKILL follows after 5 s, and the host exits with the game's status.
 
-`launch` on a `macos` record runs `<fumarole> steam-host --steam-dir <macos/> -- <executable>
-<arguments>`: `<macos/>` is the directory beside the `fumarole` executable
-(`Config::macos_binaries_dir`, filled by `bootstrap.py` and `tools.fumarole_tools.install`). The
-executable is the launch option's file, or for a `.app` bundle its `CFBundleExecutable`. The
-working directory is the option's `workingdir`, else the directory holding what the option names.
-The environment is `FUMAROLE_CONFIG_DIR`, `FUMAROLE_DATA_DIR`, `SteamAppId`, `SteamGameId`,
-`FUMAROLE_LOG_FILE` (a host path) and `DYLD_LIBRARY_PATH=<macos/>`, which an older libsteam_api with
-no Steam to ask uses to `dlopen("steamclient.dylib")`. The cloud sync before and after is the same
-as for Wine. `--json` prints the same shape with `"os":"macos"` and an empty `prefix`:
+The options are `--steam-dir <macos/>`: `<macos/>` is the directory beside the `fumarole`
+executable (`Config::native_binaries_dir`, filled by `bootstrap.py` and
+`tools.fumarole_tools.install`). The executable is the launch option's file, or for a `.app` bundle
+its `CFBundleExecutable`. The environment adds `DYLD_LIBRARY_PATH=<macos/>`, which an older
+libsteam_api with no Steam to ask uses to `dlopen("steamclient.dylib")`:
 
     {"app_id":357300,"os":"macos","executable":".../Snakebird.app/Contents/MacOS/Snakebird",
      "working_dir":".../Snakebird","prefix":"","log":"...",
@@ -179,9 +187,43 @@ as for Wine. `--json` prints the same shape with `"os":"macos"` and an empty `pr
      "env":{...,"SteamAppId":"357300","DYLD_LIBRARY_PATH":".../macos"},
      "pending_remote_operations":[]}
 
+### Linux (`steam_host_linux.cpp`)
+
+A Linux `libsteam_api.so` (read in Baba Is You's, a 2020s SDK, and Undertale's, SDK 1.3x, with
+Ghidra) finds Steam through `$HOME/.steam`: `SteamAPI_IsSteamRunning` reads the pid in
+`steam.pid` and checks it with `kill(pid, 0)`; `SteamAPI_Init` loads
+`realpath($HOME/.steam/sdk64)/steamclient.so` (`sdk32` in a 32-bit game) and calls
+`CreateInterface`. The older SDK fails when no Steam runs; the newer one only warns and loads the
+library anyway. A real Steam install owns `~/.steam`, and the game would load Valve's client from
+it, so the game gets a home of its own instead:
+
+- The options are `--steam-dir <linux/> --home <data>/linux-home/<appid>`: `<linux/>` is the
+  directory beside the `fumarole` executable holding `linux64/steamclient.so` and
+  `linux32/steamclient.so` (`launch` refuses without the 64-bit one and warns without the 32-bit
+  one).
+- steam-host refuses while that home's `steam.pid` names a live process (another launch of the
+  app). It makes the private home mirror the user's: every entry of `$HOME` but `.steam` is a link
+  to the user's own (links whose target went are removed; files the game made in the private home
+  stay), so saves and settings land where they would under Steam. `.steam` there is fumarole's:
+  `sdk64` -> `<linux/>/linux64`, `sdk32` -> `<linux/>/linux32`, and `steam.pid` holding
+  steam-host's own pid while the game runs, removed after.
+- The game runs with `HOME` set to the private home; nothing else in the environment changes, and
+  the real `~/.steam` is never read or written.
+
+    {"app_id":736260,"os":"linux","executable":".../Baba Is You/run.sh","working_dir":"...",
+     "prefix":"","log":"...",
+     "command":[".../fumarole","steam-host","--steam-dir",".../linux","--home",
+                ".../fumarole/linux-home/736260","--",".../Baba Is You/run.sh"],
+     "env":{...,"SteamAppId":"736260","SteamGameId":"736260","FUMAROLE_LOG_FILE":"..."},
+     "token":"","stop_command":[],"pending_remote_operations":[]}
+
+`installed --json` gives each build `"launchable"`: true when `launch` runs that build on this
+host (a Windows build anywhere fumarole has Wine's path, and the host's own OS), so a consumer
+keys off it rather than off `os`.
+
 A Windows plan also carries `"token"` (the launch's `FUMAROLE_LAUNCH_TOKEN`) and `"stop_command"`
 (`[wine, "C:\\fumarole\\fumarole-launch.exe", "--stop", token]`, run with `env`), which ends that
-game and nothing else. Every `launch --json` line carries `os` (`windows` or `macos`).
+game and nothing else. Every `launch --json` line carries `os` (`windows`, `macos` or `linux`).
 
 ## Games side by side in the shared prefix
 

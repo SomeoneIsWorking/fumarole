@@ -10,6 +10,7 @@
 #include "content/steam_installs.h"
 #include "content/updates.h"
 #include "content/verifier.h"
+#include "launch/native_launch.h"
 
 #include <lucent/log.h>
 #include <lucent/text.h>
@@ -76,7 +77,9 @@ int installed(const Config& config, bool json) {
                ",\"name\":" + lucent::text::json_quote(record.name) +
                ",\"os\":" + lucent::text::json_quote(record.platform.os) +
                ",\"path\":" + lucent::text::json_quote(record.path.string()) + ",\"state\":\"" +
-               state + "\",\"build_id\":" + lucent::text::json_quote(record.build_id) + "}";
+               state + "\",\"build_id\":" + lucent::text::json_quote(record.build_id) +
+               ",\"launchable\":" + (launch::launches_here(record.platform.os) ? "true" : "false") +
+               "}";
     }
     if (json) {
         std::printf("%s]\n", out.c_str());

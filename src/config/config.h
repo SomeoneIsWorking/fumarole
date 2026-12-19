@@ -23,6 +23,10 @@ class Config {
     const std::filesystem::path& data_dir() const {
         return data_dir_;
     }
+    // The user's home (HOME); empty when unset.
+    const std::filesystem::path& home_dir() const {
+        return home_dir_;
+    }
     const std::filesystem::path& scratch_dir() const {
         return scratch_dir_;
     }
@@ -39,9 +43,10 @@ class Config {
     const std::filesystem::path& windows_binaries_dir() const {
         return windows_binaries_dir_;
     }
-    // fumarole's macOS steamclient.dylib: `macos/` beside the running executable.
-    const std::filesystem::path& macos_binaries_dir() const {
-        return macos_binaries_dir_;
+    // fumarole's steamclient for this OS's own game builds, beside the running executable:
+    // `macos/` (steamclient.dylib) or `linux/` (`linux64/` and `linux32/` steamclient.so).
+    const std::filesystem::path& native_binaries_dir() const {
+        return native_binaries_dir_;
     }
     // The login name (USER, else the password database); Wine names the prefix's Windows user
     // after it. Empty on Windows.
@@ -56,11 +61,12 @@ class Config {
   private:
     std::filesystem::path config_dir_;
     std::filesystem::path data_dir_;
+    std::filesystem::path home_dir_;
     std::filesystem::path scratch_dir_;
     std::optional<std::uint32_t> app_id_;
     std::vector<std::filesystem::path> steam_roots_;
     std::filesystem::path windows_binaries_dir_;
-    std::filesystem::path macos_binaries_dir_;
+    std::filesystem::path native_binaries_dir_;
     std::vector<std::filesystem::path> search_path_;
     std::string user_name_;
 };

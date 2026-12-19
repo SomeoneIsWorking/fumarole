@@ -183,10 +183,15 @@ add_library(fumarole_core STATIC
     launch/prefix_session.cpp
     launch/steamstub_shell.cpp
     launch/stop_catcher.cpp
+    launch/process_group.cpp
+    launch/native_launch.cpp
+    launch/steam_host.cpp
 )
 if(APPLE)
-    target_sources(fumarole_core PRIVATE launch/native_launch.cpp)
+    target_sources(fumarole_core PRIVATE launch/steam_host_macos.cpp)
     target_link_libraries(fumarole_core PRIVATE "-framework CoreFoundation")
+else()
+    target_sources(fumarole_core PRIVATE launch/steam_host_linux.cpp)
 endif()
 target_link_libraries(fumarole_core
     PUBLIC fumarole_session

@@ -6,9 +6,7 @@
 #include "cli/launch_command.h"
 #include "cli/prefix_command.h"
 #include "config/config.h"
-#ifdef __APPLE__
-#include "launch/native_launch.h"
-#endif
+#include "launch/steam_host.h"
 
 #include <lucent/log.h>
 
@@ -43,8 +41,8 @@ int usage(std::FILE* out = stderr) {
         "[--keep local|cloud] [-- game arguments]\n"
         "       fumarole prefix start|stop <appid> [--os windows] [--wine WINE] [--wrapper "
         "PROGRAM]\n"
-        "       fumarole steam-host --steam-dir DIR -- GAME [arguments]   (macOS; run by "
-        "launch)\n"
+        "       fumarole steam-host --steam-dir DIR [--home DIR] -- GAME [arguments]   (macOS, "
+        "Linux; run by launch)\n"
         "\n"
         "auth --export prints the stored account (else the desktop Steam client's saved login) "
         "as one\n"
@@ -124,12 +122,14 @@ int run(int argc, char** argv) {
         std::optional<PrefixArguments> arguments = parse_prefix(argc, argv);
         return arguments ? prefix(config, *arguments) : usage();
     }
-#ifdef __APPLE__
-    if (command == "steam-host" && argc >= 6 && std::string_view(argv[2]) == "--steam-dir" &&
-        std::string_view(argv[4]) == "--") {
-        return launch::run_steam_host(argv[3], std::vector<std::string>(argv + 5, argv + argc));
+    if (command == "steam-host") {
+        launch::SteamHostRequest request;
+        if (!launch::parse_steam_host(std::vector<std::string>(argv + 2, argv + argc), request)) {
+            return usage();
+        }
+        request.user_home = config.home_dir();
+        return launch::run_steam_host(request);
     }
-#endif
     if (command == "uninstall") {
         std::optional<BuildArguments> arguments = parse_build(argc, argv, false);
         if (!arguments) {

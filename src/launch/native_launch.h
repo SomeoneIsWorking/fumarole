@@ -8,13 +8,15 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace fumarole::launch {
 
-// Everything needed to start a macOS game with fumarole's steamclient: run `program` (fumarole's
-// own `steam-host`) with `arguments` in `working_dir`, with `environment` set over the caller's.
+// Everything needed to start a game's own build for this OS (macOS, Linux) with fumarole's
+// steamclient: run `program` (fumarole's own `steam-host`) with `arguments` in `working_dir`, with
+// `environment` set over the caller's.
 struct NativeCommand {
     std::uint32_t app_id = 0;
     std::filesystem::path program;
@@ -32,8 +34,14 @@ struct NativeLaunchRequest {
     std::vector<std::string> extra_arguments;
 };
 
-// Builds the command that runs a macOS install's launch option under `fumarole steam-host`, which
-// stands in for the Steam process the game's libsteam_api looks for.
+// The OS whose builds run natively here: "macos" or "linux"; empty on Windows.
+std::string native_os();
+
+// Whether `launch` runs an install of `os` here: Windows builds under Wine, and this OS's own.
+bool launches_here(std::string_view os);
+
+// Builds the command that runs a native install's launch option under `fumarole steam-host`
+// (launch/steam_host.h), which stands in for the Steam process the game's libsteam_api looks for.
 class NativeLauncher {
   public:
     explicit NativeLauncher(const Config& config);
@@ -48,16 +56,7 @@ class NativeLauncher {
   private:
     std::filesystem::path config_dir_;
     std::filesystem::path data_dir_;
-    std::filesystem::path macos_binaries_dir_;
+    std::filesystem::path native_binaries_dir_;
 };
-
-// `fumarole steam-host --steam-dir <dir> -- <game> [arguments]`: answers the Steam path query on
-// `com.valvesoftware.steam.ipctool` with `<dir>` (where steamclient.dylib is), runs the game as a
-// child in its own process group, and returns its exit status. Refuses while Steam is running,
-// since the name is then Steam's and the game would sign in through it.
-int run_steam_host(const std::filesystem::path& steam_dir, const std::vector<std::string>& game);
-
-// The binary a launch option's executable names: itself, or a bundle's CFBundleExecutable.
-std::filesystem::path bundle_executable(const std::filesystem::path& path);
 
 } // namespace fumarole::launch
