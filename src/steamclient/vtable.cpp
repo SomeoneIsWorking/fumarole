@@ -52,6 +52,12 @@ void* FUMAROLE_THISCALL unserved_returning(Interface* self, void* out, Word<I>..
     return out;
 }
 
+// An Itanium i386 class return: the stub must return a class so it pops the hidden pointer.
+template <const InterfaceSpec& Spec, std::size_t Slot> SteamId unserved_by_value(Interface* self) {
+    unserved_call(self, Slot);
+    return SteamId{};
+}
+
 // An x86 slot whose stack words only a 64-bit steam_api showed: a thiscall callee pops its
 // arguments, so a stub cannot return without the count. The rest of the interface still serves an
 // older game whose SDK ends before this slot; a game that does call it stops here, by name.
@@ -69,8 +75,10 @@ void FUMAROLE_THISCALL unknown_shape(Interface* self) {
 
 template <const InterfaceSpec& Spec, std::size_t Slot, std::size_t... I>
 const void* unserved_entry(std::index_sequence<I...> /*words*/) {
-    if constexpr (sizeof(void*) == 4 && Spec.slots[Slot].words < 0) {
+    if constexpr (kCalleePopsArguments && Spec.slots[Slot].words < 0) {
         return reinterpret_cast<const void*>(&unknown_shape<Spec, Slot>);
+    } else if constexpr (Spec.slots[Slot].struct_return && kCalleePopsStructPointer) {
+        return reinterpret_cast<const void*>(&unserved_by_value<Spec, Slot>);
     } else if constexpr (Spec.slots[Slot].struct_return && kHiddenStructReturn) {
         return reinterpret_cast<const void*>(&unserved_returning<Spec, Slot, I...>);
     } else {
@@ -80,7 +88,8 @@ const void* unserved_entry(std::index_sequence<I...> /*words*/) {
 
 template <const InterfaceSpec& Spec, std::size_t... Slot>
 std::vector<const void*> unserved_table(std::index_sequence<Slot...> /*slots*/) {
-    // x64 stubs ignore their arguments; on x86 a slot of unknown shape gets unknown_shape.
+    // Stubs ignore their arguments unless the callee pops them (MSVC x86), where a slot of
+    // unknown shape gets unknown_shape.
     return {unserved_entry<Spec, Slot>(
         std::make_index_sequence<static_cast<std::size_t>(
             std::max(0, Spec.slots[Slot].words - (Spec.slots[Slot].struct_return ? 1 : 0)))>())...};

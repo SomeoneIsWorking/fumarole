@@ -1,6 +1,7 @@
 # Linux builds of games, natively
 
-Status: in progress.
+Status: built 2026-12-19. Baba Is You reaches its title on Fedora (`docs/project-state.md`); games
+made for the Steam Runtime wait on it ([issue](../issues/linux-builds-need-steam-runtime.md)).
 
 Asked 2026-12-19 on the Ally, through openSU's coordinator: fumarole runs only Windows builds on
 Linux, so a Steam game whose installed build is Linux (bit Dungeon II, Shovel Knight 250760,

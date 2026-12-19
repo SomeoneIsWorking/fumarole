@@ -29,7 +29,7 @@ target_link_libraries(fumarole_session
     PUBLIC fumarole_steam_protobufs lucent::lucent
     PRIVATE CURL::libcurl ZLIB::ZLIB)
 
-if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
+if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     if(WIN32)
         target_sources(fumarole_session PRIVATE platform/wine.cpp)
         set(_warnings /W4)
@@ -38,7 +38,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
     endif()
     target_compile_options(fumarole_session PRIVATE ${_warnings})
 
-    if(FUMAROLE_MACOS_STEAMCLIENT)
+    if(FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         set(_steamclient_name steamclient)
     elseif(CMAKE_SIZEOF_VOID_P EQUAL 8)
         set(_steamclient_name steamclient64)
@@ -83,6 +83,32 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
         # A game's view of the friends list through its own steam_api's flat API.
         add_executable(friends_probe probe/friends_probe.cpp)
         target_compile_options(friends_probe PRIVATE ${_warnings})
+    endif()
+
+    if(FUMAROLE_LINUX_STEAMCLIENT)
+        # Export only the Steam entry points, and carry the C++ runtime inside: a game may load
+        # its own zlib, curl or older libstdc++, which must bind to neither these nor ours.
+        set(_exports "${CMAKE_CURRENT_SOURCE_DIR}/steamclient/linux_exports.map")
+        target_link_options(steamclient PRIVATE
+            "LINKER:--version-script=${_exports}" "LINKER:--no-undefined"
+            -static-libstdc++ -static-libgcc)
+        set_target_properties(steamclient PROPERTIES LINK_DEPENDS "${_exports}")
+        target_link_options(steamclient_vtable_check PRIVATE -static-libstdc++ -static-libgcc)
+        # `fumarole launch` points the game's ~/.steam/sdk64 (sdk32) at linux64/ (linux32/) here
+        # (src/launch/steam_host_linux.cpp).
+        set(FUMAROLE_LINUX_STAGE_DIR "" CACHE PATH "The host build's linux/ directory")
+        if(FUMAROLE_LINUX_STAGE_DIR)
+            if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+                set(_linux_stage "${FUMAROLE_LINUX_STAGE_DIR}/linux64")
+            else()
+                set(_linux_stage "${FUMAROLE_LINUX_STAGE_DIR}/linux32")
+            endif()
+            add_custom_command(TARGET steamclient POST_BUILD
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${_linux_stage}"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                        "$<TARGET_FILE:steamclient>" "${_linux_stage}")
+        endif()
+        return()
     endif()
 
     if(FUMAROLE_MACOS_STEAMCLIENT)

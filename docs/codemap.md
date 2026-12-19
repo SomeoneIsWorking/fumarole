@@ -51,7 +51,7 @@
 | `src/content/steam_installs.*` | A game the desktop Steam client installed, read from its libraries, as the record `launch` takes. |
 | `src/content/installer.*` | `install`: licences, app info, the build when no `--os` is given (the recorded one, else the host's where the app ships it, else Windows), depots, keys, manifests, downloads, record; the app's shared depots into their own app's folder. |
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
-| `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine. See `docs/steamclient.md`. |
+| `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine, and the macOS `steamclient.dylib` and Linux `steamclient.so` for native builds (`linux_exports.map`: the .so's exports). See `docs/steamclient.md`. |
 | `src/steamclient/exports.cpp` | DLL boundary: `CreateInterface`, `Steam_BGetCallback`, `Steam_FreeLastCallback`, `Steam_GetAPICallResult`; Steam2's `SteamStartup`, `SteamSetUser`, `SteamIsAppSubscribed`, `SteamBlockingCall`, `SteamCleanup` for the copy staged as `steam.dll`. |
 | `src/steamclient/drm_shim.*` | SteamStub shell inside the game: the genuine steamclient loaded and its `CreateInterface` redirected to fumarole; the game's HKCU on its ActiveProcess view until the DRM calls in. |
 | `src/steamclient/client.*` | `Client`: interface objects by version, pipes, the global user, shutdown. |
@@ -69,7 +69,9 @@
 | `src/launch/steamstub_shell.*` | Which games need the signed steamclient shell (64-bit SteamStub), and where appid 1007's genuine steamclient is installed. |
 | `src/launch/launch_option.*` | The launch option Steam picks from PICS `config/launch` for a platform. See `docs/launch.md`. |
 | `src/launch/wine_launch.*` | `launch` under Wine: staged Windows binaries, environment, command; run and wait, or JSON plan. |
-| `src/launch/native_launch.*` | `launch` for a macOS install: the `steam-host` command (Steam's `ipctool` service answered, the game as a child), `.app` bundle executable. |
+| `src/launch/native_launch.*` | `launch` for an install of the host's own OS (macOS, Linux): the `steam-host` command and environment; which builds launch here (`launches_here`). |
+| `src/launch/steam_host.*`, `steam_host_macos.cpp`, `steam_host_linux.cpp` | `fumarole steam-host`: the stand-in Steam a native game's libsteam_api finds (macOS: the `ipctool` Mach service, `.app` bundle executable; Linux: the game's private home with fumarole's `.steam`, `steam.pid`), the game run as a child. |
+| `src/launch/process_group.*` | A child started in its own process group or working directory, and waited for with stop signals passed on. |
 | `src/launch/prefix_session.*` | `prefix start\|stop`: the shared prefix's Wine session brought up and held (`--hold-prefix`), and ended (`wineserver -k`). |
 | `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
 | `src/content/redistributables.*` | The `installscript.vdf` files of an app's installed shared depots, and the depots it lists that are not installed. See `docs/content.md`. |
@@ -102,11 +104,12 @@
 | `src/cli/launch_command.*` | `launch`: arguments, sign-in and cloud around the game, the SteamStub provision, `--json` plan. |
 | `src/cli/prefix_command.*` | `prefix start\|stop`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |
-| `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd; Windows: zlib, abseil, protobuf, curl) into the shared prefix. |
+| `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd; Windows: zlib, abseil, protobuf, curl; macOS and Linux steamclients: zlib, mbedTLS, abseil, protobuf, curl, Linux's in the podman image) into the shared prefix. |
 | `cmake/toolchains/windows-clang-cl.cmake` | clang-cl + xwin cross toolchain for the Windows trees. |
+| `cmake/toolchains/linux-i386-clang.cmake`, `tools/containers/linux-steamclient/Containerfile` | The Linux steamclient's build image and its 32-bit toolchain. |
 | `tools/fumarole_tools/flat_api.py` | Generates `interface_specs.h` from a Ghidra decompile of a game's `steam_api.dll`. |
 | `tools/fumarole_tools/adapter_specs.py`, `tools/fumarole_tools/ghidra/AdapterVtables.java` | Generates `legacy_sdk_specs.h` from a Ghidra dump of the adapter vtables in Valve's `steamclient.dll`. |
 | `tools/fumarole_tools/interface_scan.py` | Lists the interface versions installed Windows games ask for that the built steamclient does not serve. |
 | `tools/fumarole_tools/friends_probe.py` | Maintainer check: runs `friends_probe.exe` in an installed game's place under `fumarole-launch` and prints the friends it saw. |
-| `tools/fumarole_tools/wine_run.py` | Maintainer check: `fumarole launch --json` run in headless Gamescope, one PipeWire frame, stopped through its own `--stop`; `--alongside` games side by side on one display. |
-| `bootstrap.py`, `run.sh` | Fresh-clone setup: provision, configure, build the host CLI and both Windows trees (which copy their binaries into `build/agent/src/windows`). |
+| `tools/fumarole_tools/wine_run.py` | Maintainer check: `fumarole launch --json` run in headless Gamescope, one PipeWire frame, stopped through its own `--stop` (a native build's steam-host by SIGTERM); `--alongside` games side by side on one display. |
+| `bootstrap.py`, `run.sh` | Fresh-clone setup: provision, configure, build the host CLI, both Windows trees (which copy their binaries into `build/agent/src/windows`) and the host OS's native steamclient (`macos/`, or `linux/linux64` and `linux32`). |

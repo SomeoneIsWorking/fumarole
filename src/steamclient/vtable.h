@@ -19,6 +19,22 @@
 
 namespace fumarole::steamclient {
 
+// Whether a method pops its own stack arguments: MSVC's x86 thiscall does; Itanium's i386 and
+// every 64-bit convention leave them to the caller.
+#if defined(_M_IX86)
+inline constexpr bool kCalleePopsArguments = true;
+#else
+inline constexpr bool kCalleePopsArguments = false;
+#endif
+
+// Whether a class return travels through a hidden pointer the method pops itself: Itanium i386
+// (a Linux game's 32-bit build) returns every class that way, with `ret $4`.
+inline constexpr bool kCalleePopsStructPointer = sizeof(void*) == 4 && !kCalleePopsArguments;
+
+} // namespace fumarole::steamclient
+
+namespace fumarole::steamclient {
+
 // How a method returns a class such as CSteamID. MSVC: through a hidden pointer after `this`,
 // which the method fills and returns. Itanium (macOS x86_64 and arm64, Linux): a trivially
 // copyable class of at most 16 bytes comes back in registers.

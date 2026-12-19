@@ -3,13 +3,15 @@
 Builds the host CLI into build/agent and the Windows steamclient (x86 and x64, with
 fumarole-launch.exe) into build/windows-x86 and build/windows-x64, which copy their binaries into
 build/agent/src/windows for `fumarole launch`. On macOS it also builds steamclient.dylib (universal
-arm64 + x86_64) into build/macos-steamclient, copied into build/agent/src/macos.
+arm64 + x86_64) into build/macos-steamclient, copied into build/agent/src/macos. On Linux it builds
+steamclient.so (x86_64 and i386, in the tools/containers/linux-steamclient podman image) into
+build/linux-steamclient-x86_64 and build/linux-steamclient-i386, copied into
+build/agent/src/linux/linux64 and linux32.
 """
 
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
@@ -20,17 +22,16 @@ ROOT = Path(__file__).resolve().parent
 
 def configure_and_build(build_dir: Path, toolchain: deps.Toolchain, extra: list[str]) -> None:
     prefixes = deps.provision(toolchain, ROOT / "build" / "deps")
-    subprocess.run(
+    toolchain.run(
         [
             "cmake", "-S", str(ROOT), "-B", str(build_dir), "-G", "Ninja",
             "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
             *toolchain.cmake_args(),
             "-DCMAKE_PREFIX_PATH=" + ";".join(str(p) for p in prefixes),
             *extra,
-        ],
-        check=True,
+        ]
     )
-    subprocess.run(["cmake", "--build", str(build_dir)], check=True)
+    toolchain.run(["cmake", "--build", str(build_dir)])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,6 +51,18 @@ def main(argv: list[str] | None = None) -> int:
             toolchain,
             [f"-DFUMAROLE_PROTOC={protoc}", f"-DFUMAROLE_WINDOWS_STAGE_DIR={stage}"],
         )
+    if sys.platform.startswith("linux"):
+        # steamclient.so for games' own Linux builds, 64- and 32-bit, beside the host executable.
+        for arch, toolchain in (("x86_64", deps.LINUX_X64), ("i386", deps.LINUX_I386)):
+            configure_and_build(
+                ROOT / "build" / f"linux-steamclient-{arch}",
+                toolchain,
+                [
+                    "-DFUMAROLE_LINUX_STEAMCLIENT=ON",
+                    f"-DLUCENT_ROOT={deps.LUCENT_ROOT}",
+                    f"-DFUMAROLE_LINUX_STAGE_DIR={ROOT / 'build' / 'agent' / 'src' / 'linux'}",
+                ],
+            )
     if sys.platform == "darwin":
         # steamclient.dylib for games' own macOS builds, beside the host executable too.
         configure_and_build(

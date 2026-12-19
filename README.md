@@ -23,6 +23,10 @@ Windows games under Wine: the Windows trees build `steamclient.dll`, `steamclien
 The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, where
 `fumarole launch` finds them.
 
+Games' own Linux builds: on Linux `./run.sh` also builds `steamclient.so` (x86_64 and i386) in a
+podman image (`tools/containers/linux-steamclient`, built on first use) into
+`build/agent/src/linux`; it needs podman.
+
 ## Use
 
     fumarole auth [--qr PNG]    # QR sign-in with the Steam mobile app; QR PNG in scratch/auth/qr.png or PNG
@@ -49,10 +53,11 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
                                       # fumarole's own or the Steam client's
     fumarole repair <appid> [--json]  # fetch whatever verify finds missing or wrong, then verify
     fumarole uninstall <appid>        # remove an install fumarole made; files the game wrote stay
+    fumarole installed [--json]       # fumarole's installs; --json adds "launchable" (launch runs it here)
     fumarole launch <appid> [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json] [--no-cloud-upload]
                     [--keep local|cloud] [-- ARGS]
-                                # sync the app's cloud, run a Windows install under Wine (or on
-                                # macOS a macOS install natively) with fumarole's steamclient,
+                                # sync the app's cloud, run a Windows install under Wine (or the
+                                # host's own macOS or Linux build natively) with fumarole's steamclient,
                                 # sync again after it exits;
                                 # --json prints the command and environment instead of running it
 
@@ -62,8 +67,9 @@ changes or signs out that client. The refresh token lives in `$XDG_CONFIG_HOME/f
 (mode 0600) and is printed only by `auth --export`, for a pipe into another machine's `auth --import`.
 
 `uv run --frozen python -m tools.fumarole_tools.install` copies the built fumarole and its Windows
-steamclient (and on macOS its `steamclient.dylib`) into `~/.local/libexec/fumarole` and links `~/.local/bin/fumarole`, so openSU finds it and
-lists its Windows installs as Steam games it launches.
+steamclient (and the host's own: `macos/steamclient.dylib`, or `linux/linux64` and `linux32`
+`steamclient.so`) into `~/.local/libexec/fumarole` and links `~/.local/bin/fumarole`, so openSU
+finds it and lists the installs `installed --json` marks `"launchable"` as Steam games it launches.
 
 Installs default to `$XDG_DATA_HOME/fumarole/apps/<installdir>`; records and manifests live beside
 them in `$XDG_DATA_HOME/fumarole` (see `docs/content.md`). `launch` runs every game in one Wine prefix,

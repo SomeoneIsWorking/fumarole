@@ -12,10 +12,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # The macOS steamclient.dylib for games' own macOS builds: a separate universal (arm64 + x86_64)
 # tree that builds only the steamclient, from the pinned prefix like the Windows trees.
 option(FUMAROLE_MACOS_STEAMCLIENT "Build only steamclient.dylib (macOS, universal)" OFF)
+# The Linux steamclient.so for games' own Linux builds: one tree per architecture (x86_64, i386),
+# built in tools/containers/linux-steamclient from the pinned prefix.
+option(FUMAROLE_LINUX_STEAMCLIENT "Build only steamclient.so (Linux)" OFF)
 
-if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT)
-    # The Windows build is the in-process steamclient for games under Wine, the macOS one the same
-    # for macOS builds; their curl and zlib come from the pinned dependency prefix.
+if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
+    # The Windows build is the in-process steamclient for games under Wine, the macOS and Linux
+    # ones the same for those builds; their curl and zlib come from the pinned dependency prefix.
     set(ZLIB_USE_STATIC_LIBS ON)
     find_package(ZLIB REQUIRED)
     find_package(CURL CONFIG REQUIRED)

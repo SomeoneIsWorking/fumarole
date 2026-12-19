@@ -24,21 +24,34 @@ class Dependency:
     cmake_args: tuple[str, ...]
     # Directory of the top-level CMakeLists.txt inside the release tarball.
     source_subdir: str = "."
-    # Extra arguments when building for Windows, and for the macOS steamclient.
+    # Extra arguments when building for Windows, and for the macOS and Linux steamclients.
     windows_args: tuple[str, ...] = ()
     macos_args: tuple[str, ...] = ()
+    linux_args: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Toolchain:
-    """A compiler and target: the host (clang), Windows through clang-cl and xwin, or the macOS
-    steamclient (clang, universal arm64 + x86_64)."""
+    """A compiler and target: the host (clang), Windows through clang-cl and xwin, the macOS
+    steamclient (clang, universal arm64 + x86_64), or the Linux steamclient (clang in the
+    `tools/containers/linux-steamclient` image, x86_64 or i386)."""
 
     # Windows architecture ("x86", "x86_64"), or None for the host.
     windows_arch: str | None = None
     macos_universal: bool = False
+    # Linux steamclient architecture ("x86_64", "i386"), built in the container.
+    linux_arch: str | None = None
+
+    def run(self, command: list[str]) -> None:
+        """Runs a build step for this toolchain: on the host, or inside the Linux build image with
+        the repository, Lucent and the dependency prefixes at their own paths."""
+        if self.linux_arch is not None:
+            command = _in_linux_image(command)
+        subprocess.run(command, check=True)
 
     def tag(self) -> str:
+        if self.linux_arch is not None:
+            return f"linux-{self.linux_arch}-{_linux_image_id()}"
         if self.macos_universal:
             return f"clang{_clang_major(APPLE_CLANGXX)}-macos-universal"
         if self.windows_arch is None:
@@ -46,6 +59,11 @@ class Toolchain:
         return f"clang-cl{_clang_major('clang-cl')}-{self.windows_arch}"
 
     def cmake_args(self) -> list[str]:
+        if self.linux_arch == "i386":
+            toolchain = ROOT / "cmake" / "toolchains" / "linux-i386-clang.cmake"
+            return [f"-DCMAKE_TOOLCHAIN_FILE={toolchain}"]
+        if self.linux_arch is not None:
+            return ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
         if self.macos_universal:
             # Many Mac ports are Intel-only and run under Rosetta; native ones are arm64.
             return [
@@ -78,6 +96,11 @@ HOST = Toolchain()
 MACOS_UNIVERSAL = Toolchain(macos_universal=True)
 WINDOWS_X86 = Toolchain("x86")
 WINDOWS_X64 = Toolchain("x86_64")
+LINUX_X64 = Toolchain(linux_arch="x86_64")
+LINUX_I386 = Toolchain(linux_arch="i386")
+
+LINUX_CONTAINERFILE = ROOT / "tools" / "containers" / "linux-steamclient" / "Containerfile"
+LUCENT_ROOT = Path.home() / "repo" / "lucent"
 
 ABSEIL = Dependency(
     name="abseil-cpp",
@@ -187,6 +210,14 @@ CURL = Dependency(
     windows_args=("-DCURL_USE_SCHANNEL=ON", "-DCURL_STATIC_CRT=ON"),
     # Secure Transport is gone from curl (8.15); mbedTLS builds universal with CMake. Its CA
     # certificates are macOS's bundle.
+    # Every distribution has /etc/ssl/certs/ca-certificates.crt (Fedora links its bundle there).
+    linux_args=(
+        "-DCURL_USE_MBEDTLS=ON",
+        "-DCURL_USE_OPENSSL=OFF",
+        "-DCURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt",
+        "-DCURL_CA_PATH=none",
+        "-DCURL_DISABLE_LDAP=ON",
+    ),
     macos_args=(
         "-DCURL_USE_MBEDTLS=ON",
         "-DCURL_USE_OPENSSL=OFF",
@@ -201,6 +232,42 @@ CURL = Dependency(
 HOST_DEPS = (ABSEIL, PROTOBUF, XZ, ZSTD)
 WINDOWS_DEPS = (ZLIB, ABSEIL, PROTOBUF, CURL)
 MACOS_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL)
+# The Linux steamclient carries its own too, protoc included (it runs in the build image).
+LINUX_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL)
+
+
+def _linux_image_id() -> str:
+    """The build image's tag: the Containerfile's hash, so a changed image rebuilds the prefix."""
+    return hashlib.sha256(LINUX_CONTAINERFILE.read_bytes()).hexdigest()[:12]
+
+
+def _linux_image() -> str:
+    """The Linux build image, built from its Containerfile the first time it is asked for."""
+    if shutil.which("podman") is None:
+        raise SystemExit(
+            "The Linux steamclient builds in a podman image; install podman "
+            "(`sudo dnf install podman` on Fedora, `sudo apt install podman` on Debian/Ubuntu)."
+        )
+    image = f"localhost/fumarole-linux-steamclient:{_linux_image_id()}"
+    exists = subprocess.run(["podman", "image", "exists", image])
+    if exists.returncode != 0:
+        subprocess.run(
+            ["podman", "build", "-t", image, "-f", str(LINUX_CONTAINERFILE),
+             str(LINUX_CONTAINERFILE.parent)],
+            check=True,
+        )
+    return image
+
+
+def _in_linux_image(command: list[str]) -> list[str]:
+    mounts: list[str] = []
+    for path in (ROOT, LUCENT_ROOT, _prefix_base()):
+        path.mkdir(parents=True, exist_ok=True)
+        mounts += ["-v", f"{path}:{path}"]
+    return [
+        "podman", "run", "--rm", "--userns=keep-id", "--security-opt", "label=disable",
+        *mounts, "-w", str(ROOT), _linux_image(), *command,
+    ]
 
 
 def _windows_tools_on_path() -> None:
@@ -246,9 +313,13 @@ def _clang_major(compiler: str) -> str:
     return out.stdout.split("version", 1)[1].split()[0].split(".")[0]
 
 
-def prefix_root(toolchain: Toolchain) -> Path:
+def _prefix_base() -> Path:
     base = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
-    return Path(base) / "fumarole-deps" / toolchain.tag()
+    return Path(base) / "fumarole-deps"
+
+
+def prefix_root(toolchain: Toolchain) -> Path:
+    return _prefix_base() / toolchain.tag()
 
 
 def prefix_of(dep: Dependency, toolchain: Toolchain) -> Path:
@@ -293,11 +364,13 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
     prefix_path = ";".join(str(prefix_of(d, toolchain)) for d in deps if d != dep)
     if toolchain.macos_universal:
         extra = dep.macos_args
+    elif toolchain.linux_arch:
+        extra = dep.linux_args
     elif toolchain.windows_arch:
         extra = dep.windows_args
     else:
         extra = ()
-    subprocess.run(
+    toolchain.run(
         [
             "cmake", "-S", str(source / dep.source_subdir), "-B", str(build_dir), "-G", "Ninja",
             "-DCMAKE_BUILD_TYPE=Release",
@@ -311,11 +384,10 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
             f"-DCMAKE_INSTALL_PREFIX={prefix}",
             *dep.cmake_args,
             *extra,
-        ],
-        check=True,
+        ]
     )
-    subprocess.run(["cmake", "--build", str(build_dir)], check=True)
-    subprocess.run(["cmake", "--install", str(build_dir)], check=True)
+    toolchain.run(["cmake", "--build", str(build_dir)])
+    toolchain.run(["cmake", "--install", str(build_dir)])
     stamp.write_text(dep.sha256 + "\n")
     shutil.rmtree(build_dir)
     shutil.rmtree(source.parent)
@@ -325,6 +397,8 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
 def provision(toolchain: Toolchain, work: Path) -> list[Path]:
     if toolchain.macos_universal:
         deps = MACOS_STEAMCLIENT_DEPS
+    elif toolchain.linux_arch:
+        deps = LINUX_STEAMCLIENT_DEPS
     elif toolchain.windows_arch:
         deps = WINDOWS_DEPS
     else:

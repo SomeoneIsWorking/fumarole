@@ -1,0 +1,8 @@
+# Build environment for the Linux steamclient.so (x86_64 and i386): an older glibc (2.39) than
+# current desktops, so the library loads on any distribution since, and 32-bit multilib.
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        clang lld cmake ninja-build make perl python3 ca-certificates \
+        g++-multilib libc6-dev-i386 \
+    && rm -rf /var/lib/apt/lists/*

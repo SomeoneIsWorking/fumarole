@@ -1,8 +1,9 @@
 # Steamclient (`src/steamclient/`, `src/launcher/`)
 
 fumarole's `steamclient.dll` (x86) and `steamclient64.dll` (x64) load into a Windows game under
-Wine in place of Valve's, and its universal (arm64 + x86_64) `steamclient.dylib` into a game's own
-macOS build (how that game finds it: `docs/launch.md`, Native macOS games). They sign in with fumarole's stored account and answer the game's
+Wine in place of Valve's, its universal (arm64 + x86_64) `steamclient.dylib` into a game's own
+macOS build, and its `steamclient.so` (x86_64 and i386) into a game's own Linux build (how those
+games find it: `docs/launch.md`, Native games). They sign in with fumarole's stored account and answer the game's
 Steamworks calls from Steam's servers. Valve's client is not involved.
 
 ## How a game finds it
@@ -209,6 +210,23 @@ has curl on mbedTLS (curl 8.22 dropped Secure Transport; CA bundle `/etc/ssl/cer
 `CreateInterface` and the `Steam*` entry points are exported, so a game that brings its own zlib or
 curl doesn't bind to the copies inside.
 
+The Linux trees, `build/linux-steamclient-x86_64` and `build/linux-steamclient-i386`
+(`-DFUMAROLE_LINUX_STEAMCLIENT=ON`), build only `steamclient.so` and `steamclient_vtable_check`
+with clang inside the `tools/containers/linux-steamclient` podman image (Ubuntu 24.04: glibc 2.39,
+so the library loads on distributions since, and 32-bit multilib; i386 through
+`cmake/toolchains/linux-i386-clang.cmake`). `deps.py` runs every configure and build step there
+(`Toolchain.run`) with the repository, Lucent and the dependency prefixes mounted at their own
+paths, into `fumarole-deps/linux-<arch>-<Containerfile hash>`: zlib, mbedTLS, abseil, protobuf
+(protoc included, run in the image) and curl on mbedTLS with the CA bundle
+`/etc/ssl/certs/ca-certificates.crt`, which every distribution has. The library carries libstdc++
+and libgcc (`-static-libstdc++ -static-libgcc`) and its version script
+(`src/steamclient/linux_exports.map`) exports only `CreateInterface` and `Steam*`, so a game
+bringing an older libstdc++, its own zlib or curl binds to none of the copies inside. The trees
+copy it to `build/agent/src/linux/linux64` and `linux32`. On i386 Linux (Itanium ABI) methods are
+cdecl and a class comes back through a hidden pointer the callee pops (`ret 4`), so an unserved
+slot that returns a class gets a stub returning `SteamId` by value (`kCalleePopsStructPointer`)
+and no slot stops the game for unknown stack words (`kCalleePopsArguments` is MSVC x86's only).
+
 ## Check it
 
     uv run --frozen python -m tools.fumarole_tools.wine_run 3606890 --seconds 150
@@ -224,6 +242,12 @@ answers. None of the three logs a `not served:` line. Snakebird (357300, x86) is
 `SteamClient017` check. Dust: An Elysian Tail (236090, x86, 2012 SDK) is the `SteamClient012`
 check: the log lists its 13 interfaces, `signed in`, the auth ticket and its stats, and no
 `unknown interface version`; its frame needs Microsoft's .NET and XNA (`docs/issues/dust-needs-xna-redist.md`).
+
+A Linux build: `wine_run 736260 --seconds 45 --no-cloud-upload --keys 15 Return 4 frame` runs Baba
+Is You (x86_64) under steam-host; the run's `wine.log` shows `[S_API] SteamAPI_Init(): Loaded
+'.../linux/linux64/steamclient.so' OK.` and `fumarole.log` `signed in`, `BIsSubscribedApp(736260)
+-> true` and its 18 achievements; `frame_key_1.png` is the title menu. `steamclient_vtable_check`
+in both Linux trees runs natively.
 
 `wine_run` asks `fumarole launch <appid> --json` for the command (`docs/launch.md`), runs it inside
 `gamescope --backend headless` (child `WAYLAND_DISPLAY` empty), saves a frame from Gamescope's
