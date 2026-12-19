@@ -4,12 +4,11 @@
 // it by that name and call its C functions instead: the Steam2 exports at the end.
 #include "config/config.h"
 #include "steamclient/client.h"
+#include "steamclient/drm_shim.h"
 
 #include <lucent/log.h>
 
 #ifdef _WIN32
-#include "steamclient/drm_shim.h"
-
 #include <windows.h>
 #define FUMAROLE_EXPORT extern "C" __declspec(dllexport)
 #else
