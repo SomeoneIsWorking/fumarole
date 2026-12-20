@@ -1,0 +1,27 @@
+---
+id: 16
+title: The SteamStub shell cannot write into the game under GE-Proton through umu
+status: open
+created: 2026-12-20
+---
+
+# The SteamStub shell cannot write into the game under GE-Proton through umu
+
+Seen 2026-12-20 on the Ally through openSU: I Am Fish (1472560), a SteamStub game, never starts.
+`fumarole-launch64.exe` starts it suspended, and in `launcher/process_inject.cpp:inject_dll`
+`VirtualAllocEx` succeeds but `WriteProcessMemory` fails with error 5 (access denied), so the
+launcher ends the game and exits 1; `fumarole launch` still ends 0.
+
+The run: GE-Proton11-19 through umu-run (umu-launcher 1.4.4, steamrt4), with openSU's shared
+session (`fumarole prefix start`) holding the prefix in one pressure-vessel container and the game
+started by a second umu-run. The shell was proven with DMC5 under plain Wine only.
+
+Known so far: Yama `ptrace_scope` is 0 on the Ally and on Fedora, so ptrace policy is not it. The
+session's wineserver runs in its container's own user namespace (NoNewPrivs 1), not the host's; the
+game runs in a second container, likely the reason the write is refused.
+
+Deferred, as the player decided: openSU is dropping umu (openSU plan 375), so this is rechecked
+once games run under Proton without umu, not fixed under umu.
+
+Also wrong: a launch whose launcher exits 1 ends `fumarole launch` with 0, so openSU reports only
+"closed before it showed a window".
