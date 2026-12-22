@@ -1,9 +1,11 @@
 #include "account/session.h"
 
+#include <steammessages_clientserver_2.pb.h>
 #include <steammessages_clientserver_login.pb.h>
 
 #include <lucent/log.h>
 
+#include <algorithm>
 #include <random>
 #include <stdexcept>
 
@@ -14,6 +16,7 @@ namespace {
 constexpr std::uint32_t kPrivateIpMask = 0xBAADF00DU;
 constexpr std::uint64_t kDesktopInstanceSteamId = 0x0110000100000000ULL;
 constexpr auto kLogonTimeout = std::chrono::seconds(30);
+constexpr auto kLicenceTimeout = std::chrono::seconds(30);
 
 // Steam keys a session by its obfuscated private IP (the logon ID) and ends the one a new logon of
 // the same account and ID replaces, so each logon takes its own.
@@ -116,19 +119,43 @@ Session::~Session() {
     }
 }
 
+void Session::receive_licences() {
+    if (licence_packet_.wait_for(kLogonTimeout) != std::future_status::ready) {
+        throw std::runtime_error("Steam sent no licence list");
+    }
+    licences_ = licence_packet_.get().parse<CMsgClientLicenseList>();
+    if (licences_.eresult() != cm::kResultOk) {
+        throw std::runtime_error("licence list carried EResult " +
+                                 std::to_string(licences_.eresult()));
+    }
+    licences_ready_ = true;
+}
+
 const CMsgClientLicenseList& Session::licence_list() {
     if (!licences_ready_) {
-        if (licence_packet_.wait_for(kLogonTimeout) != std::future_status::ready) {
-            throw std::runtime_error("Steam sent no licence list");
-        }
-        licences_ = licence_packet_.get().parse<CMsgClientLicenseList>();
-        if (licences_.eresult() != cm::kResultOk) {
-            throw std::runtime_error("licence list carried EResult " +
-                                     std::to_string(licences_.eresult()));
-        }
-        licences_ready_ = true;
+        receive_licences();
     }
     return licences_;
+}
+
+bool Session::request_free_licence(std::uint32_t app_id) {
+    // The logon's list first, so the next one to arrive is the one with the new licence.
+    static_cast<void>(licence_list());
+    licence_packet_ = client_.expect(cm::EMsg::ClientLicenseList);
+    CMsgClientRequestFreeLicense request;
+    request.add_appids(app_id);
+    const auto response =
+        client_.call(cm::EMsg::ClientRequestFreeLicense, request, kLicenceTimeout)
+            .parse<CMsgClientRequestFreeLicenseResponse>();
+    const bool granted = std::ranges::find(response.granted_appids(), app_id) !=
+                         response.granted_appids().end();
+    lucent::info("session", "free licence for app {}: {} (EResult {}, {} packages)", app_id,
+                 granted ? "granted" : "refused", response.eresult(),
+                 response.granted_packageids_size());
+    if (granted) {
+        receive_licences();
+    }
+    return granted;
 }
 
 std::optional<std::string> Session::take_game_connect_token() {

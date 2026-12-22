@@ -45,6 +45,10 @@ class Session {
     }
     // The account's licence list as Steam sent it after logon.
     const CMsgClientLicenseList& licence_list();
+    // Asks Steam for the free licence of an app given away to every account (a demo, a
+    // free-to-play game), after which `licence_list` holds it. False when Steam grants none: the
+    // app is not free.
+    bool request_free_licence(std::uint32_t app_id);
     // Steam's clock at logon, Unix seconds.
     std::uint32_t server_time_at_logon() const {
         return server_time_at_logon_;
@@ -65,6 +69,9 @@ class Session {
     std::string ip_country();
 
   private:
+    // Waits for the licence list `licence_packet_` promises.
+    void receive_licences();
+
     cm::Client& client_;
     std::uint64_t steam_id_ = 0;
     std::uint32_t cell_id_ = 0;

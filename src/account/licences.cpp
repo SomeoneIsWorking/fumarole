@@ -31,6 +31,17 @@ std::uint32_t to_u32(std::string_view text) {
 } // namespace
 
 Licences::Licences(Session& session) : session_(session), product_info_(session.client()) {
+    resolve();
+}
+
+bool Licences::obtain(std::uint32_t app_id) {
+    if (!owns(app_id) && session_.request_free_licence(app_id)) {
+        resolve();
+    }
+    return owns(app_id);
+}
+
+void Licences::resolve() {
     const CMsgClientLicenseList& list = session_.licence_list();
     std::vector<PackageRequest> requests;
     for (const auto& licence : list.licenses()) {

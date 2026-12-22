@@ -9,7 +9,8 @@ side.
 
 `fumarole install <appid> [--os windows|macos|linux] [--path DIR] [--json]`
 
-1. Licences (`account::Licences`) must grant the app. PICS app info (`account::ProductInfo`) gives
+1. Licences (`account::Licences`) must grant the app; a free app without one gets its free licence
+   first (`obtain`). PICS app info (`account::ProductInfo`) gives
    `depots`, `common/name`, `config/installdir` and `depots/branches/public/buildid`.
 2. Depot choice (`depots.*`): every numeric child of `depots` whose `config/oslist` contains the OS
    (default: the preferred installed build's, see Records, else the host's), whose `config/osarch` is `64` and whose `config/language` is `english`, when

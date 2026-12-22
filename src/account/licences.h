@@ -29,6 +29,8 @@ class Licences {
   public:
     explicit Licences(Session& session);
 
+    // `owns`, after asking Steam for the app's free licence when the account has none.
+    bool obtain(std::uint32_t app_id);
     bool owns(std::uint32_t app_id) const {
         return owned_apps_.contains(app_id);
     }
@@ -46,6 +48,9 @@ class Licences {
     std::vector<AppInfo> describe(std::span<const std::uint32_t> app_ids);
 
   private:
+    // Resolves the session's licence list to the apps and depots it grants.
+    void resolve();
+
     Session& session_;
     ProductInfo product_info_;
     std::set<std::uint32_t> owned_apps_;

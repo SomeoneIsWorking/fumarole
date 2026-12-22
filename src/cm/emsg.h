@@ -44,6 +44,8 @@ enum class EMsg : std::uint16_t {
     ClientRequestEncryptedAppTicketResponse = 5527,
     ClientLBSSetUGC = 5529,
     ClientLBSSetUGCResponse = 5530,
+    ClientRequestFreeLicense = 5572,
+    ClientRequestFreeLicenseResponse = 5573,
     ClientAuthListAck = 5575,
     ClientPICSProductInfoRequest = 8903,
     ClientPICSProductInfoResponse = 8904,

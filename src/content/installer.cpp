@@ -77,9 +77,9 @@ InstallReport Installer::install(const InstallRequest& requested) {
         store_.load(requested.app_id, requested.platform.os);
     InstallRequest request = requested;
     account::Licences licences(session_);
-    if (!licences.owns(request.app_id)) {
+    if (!licences.obtain(request.app_id)) {
         throw std::runtime_error("app " + std::to_string(request.app_id) +
-                                 " is not owned by this account");
+                                 " is not owned by this account and is not free");
     }
     account::ProductInfo product_info(session_.client());
     const kv::Node info = product_info.app(request.app_id);

@@ -46,6 +46,9 @@
   cancelled or not activated are dropped; the rest are resolved to app ids from the `appids` of
   their PICS package info (binary KeyValues after a 4-byte prefix), using each licence's access
   token.
+- Free licences: `Licences::obtain` asks for an app the account has no licence for with
+  `ClientRequestFreeLicense` (EMsg 5572/5573). Steam grants it for a demo or a free-to-play game
+  and sends the licence list again; for any other app `granted_appids` is empty.
 - Session extras: `ClientAccountInfo` gives the persona name and IP country; the logon response's
   `rtime32_server_time` anchors Steam's clock; game connect tokens are kept up to
   `max_tokens_to_keep`, oldest dropped. The logon language (`kClientLanguage`, "english") also
