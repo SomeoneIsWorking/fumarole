@@ -105,6 +105,7 @@ std::vector<CheckedInstall> check(account::Session& session, const account::Lice
         return {};
     }
     std::vector<std::uint32_t> ids;
+    ids.reserve(installs.own.size() + installs.steam.size());
     for (const content::InstallRecord& record : installs.own) {
         ids.push_back(record.app_id);
     }
