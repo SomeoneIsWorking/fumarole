@@ -6,7 +6,7 @@ symptom: a game's steam_api asks for a version fumarole does not serve, logs "un
 state_items: "Interface versions the installed games ask for"
 tags: steamclient, interfaces
 created: 2026-12-16
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Installed games asked for interface versions the steamclient did not serve
@@ -60,3 +60,8 @@ run.
 `SteamGameServer013`, `SteamNetworkingSockets008`, `SteamNetworkingUtils003`. All seven are in
 `legacy_sdk_specs.h` now, from the same adapter tables, and the game reaches its main menu. A game
 installed later can still ask for an unserved version, so the scan is run again after an install.
+
+2026-12-24: Binary Domain (203750) logged `unknown interface version SteamFriends011` and also carries
+`STEAMUSERSTATS_INTERFACE_VERSION010`. Both come from the same adapter tables: 63 and 41 slots, none
+without its words. `SteamFriends011` slot 24 (`ActivateGameOverlayToStore` with one argument, which Valve
+reshapes) and slot 35 are stubs. `steamclient_vtable_check.exe` builds all 142 versions on x86 and x64.
