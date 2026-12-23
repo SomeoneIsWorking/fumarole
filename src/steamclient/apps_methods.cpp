@@ -37,6 +37,44 @@ const char* FUMAROLE_THISCALL current_game_language(Interface* /*self*/) {
     return account::kClientLanguage;
 }
 
+// Comma-separated API language names, as Steam gives them; never null, since callers split it.
+const char* FUMAROLE_THISCALL available_game_languages(Interface* self) {
+    std::string languages = self->client->connection().app_info_value("depots/baselanguages");
+    if (languages.empty()) {
+        languages = account::kClientLanguage;
+    }
+    if (self->client->first_call("GetAvailableGameLanguages")) {
+        lucent::info("steamclient", "GetAvailableGameLanguages() -> {}", languages);
+    }
+    return self->client->kept(std::move(languages));
+}
+
+// A DLC is installed in its game's directory. The answer is the path's length.
+std::uint32_t FUMAROLE_THISCALL app_install_dir(Interface* self, AppId app, char* folder,
+                                                std::uint32_t size) {
+    Client& client = *self->client;
+    const std::string& directory = client.app_install_dir();
+    const bool installed = app == client.app_id() || client.connection().owns_dlc(app);
+    if (client.first_call("GetAppInstallDir " + std::to_string(app))) {
+        lucent::info("steamclient", "GetAppInstallDir({}) -> {}", app,
+                     installed ? directory : "not installed here");
+    }
+    if (folder != nullptr && size > 0) {
+        folder[0] = '\0';
+    }
+    if (!installed || directory.empty()) {
+        return 0;
+    }
+    if (folder != nullptr && size > 0) {
+        folder[directory.copy(folder, size - 1)] = '\0';
+    }
+    return static_cast<std::uint32_t>(directory.size());
+}
+
+int FUMAROLE_THISCALL app_build_id(Interface* self) {
+    return static_cast<int>(self->client->app_build_id());
+}
+
 // fumarole installs the public branch only.
 bool FUMAROLE_THISCALL current_beta_name(Interface* /*self*/, char* name, int size) {
     if (name != nullptr && size > 0) {
@@ -101,7 +139,10 @@ std::vector<ServedMethod> apps_methods() {
         serve("BIsDlcInstalled", &is_dlc_installed),
         serve("BIsLowViolence", &is_low_violence),
         serve("GetCurrentGameLanguage", &current_game_language),
+        serve("GetAvailableGameLanguages", &available_game_languages),
         serve("GetCurrentBetaName", &current_beta_name),
+        serve("GetAppInstallDir", &app_install_dir),
+        serve("GetAppBuildId", &app_build_id),
         serve_returning<&app_owner>("GetAppOwner"),
         serve("GetDLCCount", &dlc_count),
         serve("BGetDLCDataByIndex", &dlc_data_by_index),

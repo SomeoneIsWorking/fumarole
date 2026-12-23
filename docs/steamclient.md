@@ -45,6 +45,8 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
 - `FUMAROLE_DATA_DIR`: the host's fumarole data dir, mapped the same way; it holds the app's user
   data folder and local cloud store (`docs/cloud.md`). Without it: Lucent's data directory in the
   prefix.
+- `FUMAROLE_APP_INSTALL_DIR`, `FUMAROLE_APP_BUILD_ID`: the running app's install directory as the
+  game sees it and its installed build id, for ISteamApps. Without them: empty and 0.
 - `FUMAROLE_LOG_FILE`: where the DLL logs (a Windows path, e.g. `Z:\...`). fumarole's Lucent reads
   its own names (`FUMAROLE_LOG_FILE`, `FUMAROLE_DEBUG`), so another Lucent user in the game's
   process, such as a mod loader, keeps its own `LUCENT_LOG_FILE`.
@@ -130,12 +132,13 @@ off Windows, as Valve's headers do on Mac and Linux. Every other slot is a gener
   pops the slot's words, logs `not served: ISteamX::Method (version)` once, counts, and returns
   0/false/null (a zeroed struct for struct returns). `BShutdownIfAllPipesClosed` lists the counts.
   A served name a version lacks (a removed accessor) is skipped.
-- Served: ISteamClient (pipes, user, all accessors, hooks accepted); ISteamUser (`GetHSteamUser`,
+- Served: ISteamClient (pipes, the global and the game server user, all accessors, hooks accepted); ISteamUser (`GetHSteamUser`,
   `BLoggedOn`, `GetSteamID`, `GetAuthSessionTicket`, `CancelAuthTicket`,
   `RequestEncryptedAppTicket`, `GetEncryptedAppTicket`, `GetUserDataFolder` =
   `<data>/userdata/<appid>/local`, `GetVoiceOptimalSampleRate` = 0, no voice); ISteamApps
   (`BIsSubscribed`, `BIsSubscribedApp`, `BIsDlcInstalled` = owned, `BIsLowViolence` = false,
-  `GetCurrentGameLanguage`, `GetCurrentBetaName` = public, `GetAppOwner`, `GetDLCCount` and
+  `GetCurrentGameLanguage`, `GetAvailableGameLanguages` from app info `depots/baselanguages`,
+  `GetAppInstallDir` and `GetAppBuildId` from the launch, `GetCurrentBetaName` = public, `GetAppOwner`, `GetDLCCount` and
   `BGetDLCDataByIndex` from `account::app_dlc`); ISteamUtils (`GetAppID`, time, IP country,
   universe, UI language, API call results, `RunFrame`, `IsSteamRunningOnSteamDeck` = false);
   ISteamFriends (`GetPersonaName`; the friends list from `account::Friends`, the
@@ -157,6 +160,13 @@ off Windows, as Valve's headers do on Mac and Linux. Every other slot is a gener
   `docs/stats.md`);
   ISteamRemoteStorage (file write, read, async, streams, exists, size, timestamp, count, names,
   quota from app info `ufs/quota`, cloud enabled when that quota is set; `docs/cloud.md`).
+- Served as an offline server: ISteamGameServer 011 to 015. A game that runs its own server in its
+  process gets a second user from `CreateLocalUser`, on a pipe with its own callback queue.
+  `InitGameServer` succeeds and the server's settings are taken; `LogOn` and `LogOnAnonymous` post
+  `SteamServerConnectFailure_t` (102, no connection, not retrying) to that queue, `BLoggedOn` is
+  false, `GetSteamID` is 0, `BeginAuthSession` finds every ticket invalid and
+  `UserHasLicenseForApp` answers not authenticated. Other players cannot join through Steam. Of
+  009 only the methods with these names are served.
 - Served as not available, with the documented values: ISteamNetworking `AllowP2PPacketRelay` =
   true (always true); ISteamNetworkingUtils `CheckPingDataUpToDate` = false (no ping data);
   ISteamController/ISteamInput `RunFrame` (nothing to poll; games read controllers from the OS);
@@ -170,7 +180,9 @@ off Windows, as Valve's headers do on Mac and Linux. Every other slot is a gener
 `Callbacks` queue and the `Connection`. `Connection` reads the stored account, then on a worker
 thread connects to a CM, logs on (`account::Session`), resolves licences, and posts
 `SteamServersConnected_t` (101), or `SteamServerConnectFailure_t` (102) on failure. Ownership
-answers wait up to 90 s for sign-in; not signed in means not owned. Encrypted app tickets run on
+answers wait up to 90 s for sign-in; not signed in means not owned. What Steam said the account
+owns is still answered after the game shut Steam down. A game that starts Steam again in the same
+process is not signed in a second time. Encrypted app tickets run on
 the worker and complete their `SteamAPICall_t` with `EncryptedAppTicketResponse_t` (154) plus
 `SteamAPICallCompleted_t` (703). Auth session tickets (`account::AuthTickets`) are a game connect
 token, a 24-byte session header and the app ownership ticket; the token and header are registered

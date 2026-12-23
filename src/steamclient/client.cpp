@@ -9,13 +9,16 @@ namespace fumarole::steamclient {
 namespace {
 
 constexpr HSteamUser kGlobalUser = 1;
+constexpr HSteamUser kGameServerUser = 2;
 
 } // namespace
 
 Client::Client(const Config& config)
-    : app_id_(config.app_id().value_or(0)), started_(std::chrono::steady_clock::now()),
-      callbacks_(kGlobalUser), user_data_(config.data_dir(), app_id_),
-      cloud_store_(user_data_.remote_dir()), connection_(config, callbacks_) {
+    : app_id_(config.app_id().value_or(0)), app_install_dir_(config.app_install_dir()),
+      app_build_id_(config.app_build_id()), started_(std::chrono::steady_clock::now()),
+      callbacks_(kGlobalUser), game_server_callbacks_(kGameServerUser),
+      user_data_(config.data_dir(), app_id_), cloud_store_(user_data_.remote_dir()),
+      connection_(config, callbacks_) {
     lucent::info("steamclient", "fumarole steamclient loaded for app {}", app_id_);
     if (app_id_ == 0) {
         lucent::error("steamclient", "no app id: SteamAppId and SteamGameId are unset");
@@ -59,6 +62,9 @@ HSteamPipe Client::create_pipe() {
 
 bool Client::release_pipe(HSteamPipe pipe) {
     std::lock_guard lock(mutex_);
+    if (pipe == game_server_pipe_) {
+        game_server_pipe_ = 0;
+    }
     return pipes_.erase(pipe) > 0;
 }
 
@@ -69,6 +75,24 @@ HSteamUser Client::connect_global_user(HSteamPipe pipe) {
     }
     user_connected_ = true;
     return kGlobalUser;
+}
+
+HSteamUser Client::create_game_server_user(HSteamPipe& pipe) {
+    if (pipe == 0) {
+        pipe = create_pipe();
+    }
+    std::lock_guard lock(mutex_);
+    if (!pipes_.contains(pipe)) {
+        return 0;
+    }
+    game_server_pipe_ = pipe;
+    lucent::info("steamclient", "game server user on pipe {}", pipe);
+    return kGameServerUser;
+}
+
+Callbacks& Client::callbacks_of(HSteamPipe pipe) {
+    std::lock_guard lock(mutex_);
+    return pipe != 0 && pipe == game_server_pipe_ ? game_server_callbacks_ : callbacks_;
 }
 
 void Client::release_user(HSteamPipe /*pipe*/, HSteamUser user) {

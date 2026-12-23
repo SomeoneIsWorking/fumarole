@@ -290,6 +290,8 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     command.environment.insert(command.environment.end(),
                                {{"SteamAppId", std::to_string(record.app_id)},
                                 {kLogFileVariable, wine_drive_path(command.log)},
+                                {kAppInstallDirVariable, wine_drive_path(record.path)},
+                                {kAppBuildIdVariable, record.build_id},
                                 {kLaunchTokenVariable, command.token}});
     if (!redistributables.scripts.empty()) {
         std::string scripts;

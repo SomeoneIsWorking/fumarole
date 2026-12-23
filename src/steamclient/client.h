@@ -37,12 +37,23 @@ class Client {
     bool release_pipe(HSteamPipe pipe);
     // The one global user (signing in started when the client was created).
     HSteamUser connect_global_user(HSteamPipe pipe);
+    // The game's own server in this process: a user on `pipe`, with its own callbacks. A `pipe` of
+    // 0 is given a new one.
+    HSteamUser create_game_server_user(HSteamPipe& pipe);
     void release_user(HSteamPipe pipe, HSteamUser user);
     // Signs out and reports gaps once every pipe is released.
     bool shut_down_if_all_pipes_closed();
 
     AppId app_id() const {
         return app_id_;
+    }
+    // The running app's install directory, as the game sees it, and its build id; empty and 0 when
+    // the launch did not say.
+    const std::string& app_install_dir() const {
+        return app_install_dir_;
+    }
+    std::uint32_t app_build_id() const {
+        return app_build_id_;
     }
     // Persona name and IP country as C strings that stay valid until they change.
     const char* persona_name();
@@ -53,6 +64,11 @@ class Client {
     Callbacks& callbacks() {
         return callbacks_;
     }
+    Callbacks& game_server_callbacks() {
+        return game_server_callbacks_;
+    }
+    // The queue the game pumps through `pipe`.
+    Callbacks& callbacks_of(HSteamPipe pipe);
     GapLog& gaps() {
         return gaps_;
     }
@@ -80,8 +96,11 @@ class Client {
     };
 
     AppId app_id_ = 0;
+    std::string app_install_dir_;
+    std::uint32_t app_build_id_ = 0;
     std::chrono::steady_clock::time_point started_;
     Callbacks callbacks_;
+    Callbacks game_server_callbacks_;
     GapLog gaps_;
     userdata::AppUserData user_data_;
     cloud::LocalStore cloud_store_;
@@ -91,6 +110,7 @@ class Client {
     std::map<std::string, std::unique_ptr<Instance>, std::less<>> instances_;
     std::set<HSteamPipe> pipes_;
     HSteamPipe next_pipe_ = 1;
+    HSteamPipe game_server_pipe_ = 0;
     bool user_connected_ = false;
     bool shut_down_ = false;
     std::set<std::string, std::less<>> seen_calls_;

@@ -45,6 +45,9 @@ std::vector<ServedMethod> served_methods(const InterfaceSpec& spec) {
     if (family == "ISteamInput") {
         return input_methods();
     }
+    if (family == "ISteamGameServer") {
+        return game_server_methods();
+    }
     if (family == "ISteamInventory") {
         return inventory_methods();
     }

@@ -31,6 +31,8 @@ namespace {
 #ifdef _WIN32
 std::unique_ptr<Client> client_instance;
 #else
+// Out of memory while the library loads ends the process either way.
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 std::unique_ptr<Client>& client_instance = *new std::unique_ptr<Client>;
 #endif
 std::mutex client_mutex;
@@ -70,18 +72,17 @@ FUMAROLE_EXPORT void* CreateInterface(const char* version, int* return_code) {
     return object;
 }
 
-FUMAROLE_EXPORT bool Steam_BGetCallback(HSteamPipe /*pipe*/, CallbackMsg* message,
-                                        std::int32_t* call) {
+FUMAROLE_EXPORT bool Steam_BGetCallback(HSteamPipe pipe, CallbackMsg* message, std::int32_t* call) {
     fumarole::steamclient::Client* client = fumarole::steamclient::existing_client();
     if (call != nullptr) {
         *call = 0;
     }
-    return client != nullptr && message != nullptr && client->callbacks().next(message);
+    return client != nullptr && message != nullptr && client->callbacks_of(pipe).next(message);
 }
 
-FUMAROLE_EXPORT void Steam_FreeLastCallback(HSteamPipe /*pipe*/) {
+FUMAROLE_EXPORT void Steam_FreeLastCallback(HSteamPipe pipe) {
     if (fumarole::steamclient::Client* client = fumarole::steamclient::existing_client()) {
-        client->callbacks().free_last();
+        client->callbacks_of(pipe).free_last();
     }
 }
 

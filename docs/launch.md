@@ -101,7 +101,8 @@ with `steamclient.so` (Native games, below). Any other build is refused
      from the host's.
    - Environment over the caller's: `WINEPREFIX`, `WINEDLLOVERRIDES`, `FUMAROLE_CONFIG_DIR` (the
      host config dir with the stored account), `FUMAROLE_DATA_DIR` (the host data dir with the
-     app's user data and cloud store), `SteamAppId`, `FUMAROLE_LOG_FILE` (the steamclient's log as a
+     app's user data and cloud store), `SteamAppId`, `FUMAROLE_APP_INSTALL_DIR` and
+     `FUMAROLE_APP_BUILD_ID` (for ISteamApps), `FUMAROLE_LOG_FILE` (the steamclient's log as a
      `Z:` path; default `<data>/logs/<appid>.log`), `PROTON_DISABLE_LSTEAMCLIENT=1` (a Proton build's
      loader otherwise treats any `steamclient(64).dll` as its front for a running Steam and sends its
      imports to `ntdll`, so Valve's own, which the SteamStub shell loads, fails with error 998), and
@@ -158,8 +159,8 @@ with `steamclient.so` (Native games, below). Any other build is refused
 for and runs the game as a child in its own process group. A SIGTERM, SIGINT or SIGHUP is passed
 to the group, SIGKILL follows after 5 s, and the host exits with the game's status. The working
 directory is the option's `workingdir`, else the directory holding what the option names. The
-environment is `FUMAROLE_CONFIG_DIR`, `FUMAROLE_DATA_DIR`, `SteamAppId`, `SteamGameId` and
-`FUMAROLE_LOG_FILE` (a host path), plus what the platform adds below. The cloud sync before and
+environment is `FUMAROLE_CONFIG_DIR`, `FUMAROLE_DATA_DIR`, `SteamAppId`, `SteamGameId`,
+`FUMAROLE_APP_INSTALL_DIR`, `FUMAROLE_APP_BUILD_ID` and `FUMAROLE_LOG_FILE` (host paths), plus what the platform adds below. The cloud sync before and
 after is the same as for Wine. `--json` prints the same shape as for Wine with `"os"` the host's,
 an empty `prefix`, an empty `token` and an empty `stop_command`: a SIGTERM to the command's process
 (steam-host) ends the game.

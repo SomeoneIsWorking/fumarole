@@ -1,6 +1,8 @@
 #include "steamclient/client.h"
 #include "steamclient/served.h"
 
+#include <lucent/log.h>
+
 // ISteamClient: pipes, the global user, and the other interfaces by version string.
 namespace fumarole::steamclient {
 
@@ -16,6 +18,19 @@ bool FUMAROLE_THISCALL release_steam_pipe(Interface* self, HSteamPipe pipe) {
 
 HSteamUser FUMAROLE_THISCALL connect_to_global_user(Interface* self, HSteamPipe pipe) {
     return self->client->connect_global_user(pipe);
+}
+
+// EAccountType's game server, with an account of its own or anonymous.
+constexpr int kAccountTypeGameServer = 3;
+constexpr int kAccountTypeAnonymousGameServer = 4;
+
+HSteamUser FUMAROLE_THISCALL create_local_user(Interface* self, HSteamPipe* pipe, int type) {
+    if (pipe == nullptr ||
+        (type != kAccountTypeGameServer && type != kAccountTypeAnonymousGameServer)) {
+        lucent::warn("steamclient", "CreateLocalUser: no user of account type {}", type);
+        return 0;
+    }
+    return self->client->create_game_server_user(*pipe);
 }
 
 void FUMAROLE_THISCALL release_user(Interface* self, HSteamPipe pipe, HSteamUser user) {
@@ -58,6 +73,7 @@ std::vector<ServedMethod> client_methods() {
         serve("CreateSteamPipe", &create_steam_pipe),
         serve("BReleaseSteamPipe", &release_steam_pipe),
         serve("ConnectToGlobalUser", &connect_to_global_user),
+        serve("CreateLocalUser", &create_local_user),
         serve("ReleaseUser", &release_user),
         serve("GetISteamUtils", &pipe_interface),
         serve("SetLocalIPBinding", &set_local_ip_binding),

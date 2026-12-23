@@ -57,7 +57,7 @@ class Connection {
     // The stored account's steam id, then the logged-on one.
     std::uint64_t steam_id();
 
-    // Ownership from the licence list; false if not signed in.
+    // Ownership from the licence list, still known after `stop`; false if sign-in never succeeded.
     bool owns(AppId app);
     std::size_t active_licences();
     std::string persona_name();
@@ -75,8 +75,10 @@ class Connection {
     IssuedAuthTicket issue_auth_ticket(AppId app, const std::string& remote_identity);
     void cancel_auth_ticket(HAuthTicket handle);
 
-    // The running app's DLC from its app info and the licences; empty if not signed in.
+    // The running app's DLC from its app info and the licences, known as long as `owns` is.
     std::vector<account::Dlc> dlc();
+    // Whether `app` is one of the running app's DLC and the account owns it.
+    bool owns_dlc(AppId app);
     // A value from the running app's PICS app info ("ufs/quota"); empty if absent.
     std::string app_info_value(std::string_view keys);
 
@@ -108,9 +110,14 @@ class Connection {
         std::unique_ptr<account::Tickets> tickets;
         std::unique_ptr<account::AuthTickets> auth_tickets;
         kv::Node app_info;
-        std::vector<account::Dlc> dlc;
         std::unique_ptr<stats::UserStats> user_stats;
         std::unique_ptr<stats::Leaderboards> leaderboards;
+    };
+    // What the account owns, as Steam said at sign-in.
+    struct Ownership {
+        std::set<AppId> apps;
+        std::size_t active_licences = 0;
+        std::vector<account::Dlc> dlc;
     };
     enum class State : std::uint8_t { SigningIn, SignedIn, Failed, Stopped };
 
@@ -128,6 +135,7 @@ class Connection {
     State state_ = State::SigningIn;
     std::uint64_t stored_steam_id_ = 0;
     std::unique_ptr<Account> account_;
+    Ownership ownership_;
     std::chrono::steady_clock::time_point signed_in_at_;
     std::deque<std::function<void()>> tasks_;
     std::optional<std::string> encrypted_ticket_;

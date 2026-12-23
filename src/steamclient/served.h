@@ -20,6 +20,7 @@ std::vector<ServedMethod> controller_methods();
 std::vector<ServedMethod> input_methods();
 std::vector<ServedMethod> inventory_methods();
 std::vector<ServedMethod> apps_methods();
+std::vector<ServedMethod> game_server_methods();
 std::vector<ServedMethod> utils_methods();
 std::vector<ServedMethod> friends_methods();
 std::vector<ServedMethod> app_ticket_methods();

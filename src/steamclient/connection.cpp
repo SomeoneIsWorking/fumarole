@@ -4,6 +4,8 @@
 
 #include <lucent/log.h>
 
+#include <algorithm>
+
 namespace fumarole::steamclient {
 
 namespace {
@@ -31,6 +33,7 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
     stored_steam_id_ = sign_in->account().steam_id;
     worker_ = std::thread([this, sign_in = std::move(*sign_in)]() mutable {
         auto signed_in = std::make_unique<Account>();
+        Ownership ownership;
         try {
             lucent::info("steamclient", "signing in with fumarole's stored account");
             signed_in->personas = std::make_unique<account::Personas>(signed_in->client);
@@ -49,6 +52,8 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
             });
             signed_in->session = std::make_unique<account::Session>(signed_in->client, sign_in);
             signed_in->licences = std::make_unique<account::Licences>(*signed_in->session);
+            ownership.apps = signed_in->licences->owned_apps();
+            ownership.active_licences = signed_in->licences->active_packages();
             signed_in->tickets = std::make_unique<account::Tickets>(*signed_in->session);
             signed_in->auth_tickets =
                 std::make_unique<account::AuthTickets>(*signed_in->session, *signed_in->tickets);
@@ -61,7 +66,7 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
             if (app_id_ != 0) {
                 account::ProductInfo product_info(signed_in->client);
                 signed_in->app_info = product_info.app(app_id_);
-                signed_in->dlc =
+                ownership.dlc =
                     account::app_dlc(product_info, signed_in->app_info, *signed_in->licences);
                 signed_in->user_stats = std::make_unique<stats::UserStats>(
                     signed_in->client, app_id_, signed_in->session->steam_id());
@@ -81,6 +86,10 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
         }
         {
             std::lock_guard lock(mutex_);
+            ownership_ = std::move(ownership);
+            if (state_ == State::Stopped) {
+                return;
+            }
             account_ = std::move(signed_in);
             signed_in_at_ = std::chrono::steady_clock::now();
             state_ = State::SignedIn;
@@ -172,16 +181,14 @@ std::uint64_t Connection::steam_id() {
 }
 
 bool Connection::owns(AppId app) {
-    if (!wait_signed_in()) {
-        return false;
-    }
+    wait_signed_in();
     std::lock_guard lock(mutex_);
-    return account_ && account_->licences->owns(app);
+    return ownership_.apps.contains(app);
 }
 
 std::size_t Connection::active_licences() {
     std::lock_guard lock(mutex_);
-    return account_ ? account_->licences->active_packages() : 0;
+    return ownership_.active_licences;
 }
 
 std::string Connection::persona_name() {
@@ -299,11 +306,15 @@ void Connection::cancel_auth_ticket(HAuthTicket handle) {
 }
 
 std::vector<account::Dlc> Connection::dlc() {
-    if (!wait_signed_in()) {
-        return {};
-    }
+    wait_signed_in();
     std::lock_guard lock(mutex_);
-    return account_ ? account_->dlc : std::vector<account::Dlc>();
+    return ownership_.dlc;
+}
+
+bool Connection::owns_dlc(AppId app) {
+    return std::ranges::any_of(dlc(), [app](const account::Dlc& entry) {
+        return entry.app_id == app && entry.owned;
+    });
 }
 
 std::string Connection::app_info_value(std::string_view keys) {

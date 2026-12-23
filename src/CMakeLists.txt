@@ -60,6 +60,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         steamclient/apps_methods.cpp
         steamclient/utils_methods.cpp
         steamclient/friends_methods.cpp
+        steamclient/game_server_methods.cpp
         steamclient/app_ticket_methods.cpp
         steamclient/user_stats_methods.cpp
         steamclient/leaderboard_methods.cpp

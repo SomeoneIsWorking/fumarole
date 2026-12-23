@@ -1,5 +1,7 @@
 #include "config/config.h"
 
+#include "launch/launcher_contract.h"
+
 #ifdef _WIN32
 #include "platform/wine.h"
 #endif
@@ -21,15 +23,24 @@ namespace fumarole {
 
 namespace {
 
-std::optional<std::uint32_t> parse_app_id(const std::string& text) {
+// A whole decimal number above 0.
+std::optional<std::uint64_t> parse_number(const std::string& text) {
     std::uint64_t value = 0;
     const auto* end = text.data() + text.size();
     auto [ptr, ec] = std::from_chars(text.data(), end, value);
     if (text.empty() || ec != std::errc() || ptr != end || value == 0) {
         return std::nullopt;
     }
+    return value;
+}
+
+std::optional<std::uint32_t> parse_app_id(const std::string& text) {
+    const std::optional<std::uint64_t> value = parse_number(text);
+    if (!value) {
+        return std::nullopt;
+    }
     // SteamGameId is a 64-bit game id whose low 24 bits are the app id.
-    return static_cast<std::uint32_t>(value & 0xFFFFFFU);
+    return static_cast<std::uint32_t>(*value & 0xFFFFFFU);
 }
 
 // A directory variable as given; under Wine a host path is mapped onto Wine's drives.
@@ -117,6 +128,10 @@ Config Config::from_environment() {
     if (!config.app_id_) {
         config.app_id_ = parse_app_id(lucent::config::text("SteamGameId"));
     }
+
+    config.app_install_dir_ = lucent::config::text(launch::kAppInstallDirVariable);
+    config.app_build_id_ = static_cast<std::uint32_t>(
+        parse_number(lucent::config::text(launch::kAppBuildIdVariable)).value_or(0));
 
     if (std::optional<std::filesystem::path> executable = lucent::platform::executable_path()) {
         config.windows_binaries_dir_ = executable->parent_path() / "windows";

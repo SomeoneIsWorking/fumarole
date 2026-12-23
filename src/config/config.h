@@ -34,6 +34,14 @@ class Config {
     std::optional<std::uint32_t> app_id() const {
         return app_id_;
     }
+    // The hosted game's install directory as the game sees it, and its build id; empty and 0 when
+    // the launch did not say.
+    const std::string& app_install_dir() const {
+        return app_install_dir_;
+    }
+    std::uint32_t app_build_id() const {
+        return app_build_id_;
+    }
     // Candidate desktop Steam client roots on this machine, most preferred first; none on Windows.
     const std::vector<std::filesystem::path>& steam_roots() const {
         return steam_roots_;
@@ -64,6 +72,8 @@ class Config {
     std::filesystem::path home_dir_;
     std::filesystem::path scratch_dir_;
     std::optional<std::uint32_t> app_id_;
+    std::string app_install_dir_;
+    std::uint32_t app_build_id_ = 0;
     std::vector<std::filesystem::path> steam_roots_;
     std::filesystem::path windows_binaries_dir_;
     std::filesystem::path native_binaries_dir_;

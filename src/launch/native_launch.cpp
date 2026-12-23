@@ -93,6 +93,8 @@ NativeCommand NativeLauncher::prepare(const content::InstallRecord& record,
         {"SteamAppId", app},
         {"SteamGameId", app},
         {kLogFileVariable, command.log.string()},
+        {kAppInstallDirVariable, std::filesystem::absolute(record.path).string()},
+        {kAppBuildIdVariable, record.build_id},
     };
     command.environment.insert(command.environment.end(), host.environment.begin(),
                                host.environment.end());

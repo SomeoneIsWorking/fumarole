@@ -18,6 +18,11 @@ inline constexpr const char* kSteamClient64Name = "fumarole-steamclient64.dll";
 inline constexpr const wchar_t* kSteamClientNameW = L"fumarole-steamclient.dll";
 inline constexpr const wchar_t* kSteamClient64NameW = L"fumarole-steamclient64.dll";
 
+// The running app's install directory, as the game sees it, and its build id, which the steamclient
+// answers ISteamApps with.
+inline constexpr const char* kAppInstallDirVariable = "FUMAROLE_APP_INSTALL_DIR";
+inline constexpr const char* kAppBuildIdVariable = "FUMAROLE_APP_BUILD_ID";
+
 // The install scripts to run before the game: Windows paths alternating script, then its
 // %INSTALLDIR%, separated by '|' (no Windows path holds one).
 inline constexpr const char* kInstallScriptsVariable = "FUMAROLE_INSTALL_SCRIPTS";
