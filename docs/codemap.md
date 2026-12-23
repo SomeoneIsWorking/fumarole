@@ -77,7 +77,7 @@
 | `src/content/redistributables.*` | The `installscript.vdf` files of an app's installed shared depots, and the depots it lists that are not installed. See `docs/content.md`. |
 | `src/launch/launcher_contract.h` | What the host and `fumarole-launch.exe` agree on: staged binary names, the install scripts variable. |
 | `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), folding in the old per-app prefixes, its own copies of linked system files, whether it holds Microsoft's mscoree and whether a Wine build will update it. |
-| `src/launch/prefix_update.*` | A prefix with Microsoft's mscoree updated for a new Wine build with mscoree off. |
+| `src/launch/prefix_update.*` | A prefix set up for a new Wine build in a session of its own, with mscoree off when it is Microsoft's. |
 | `src/launch/wine_file_marker.*` | Whether a PE file is Wine's own (builtin or placeholder); shared by the host and fumarole-launch. |
 | `src/launcher/main.cpp` | `fumarole-launch.exe`: runs the install scripts, writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits for it or its stop; `--stop <token>`; `--hold-prefix`. |
 | `src/launcher/launch_job.*` | One launch's job object (`KILL_ON_JOB_CLOSE`), its stop event and lifetime mutex by token, `--stop`. |

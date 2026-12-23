@@ -101,7 +101,10 @@ with `steamclient.so` (Native games, below). Any other build is refused
    - Environment over the caller's: `WINEPREFIX`, `WINEDLLOVERRIDES`, `FUMAROLE_CONFIG_DIR` (the
      host config dir with the stored account), `FUMAROLE_DATA_DIR` (the host data dir with the
      app's user data and cloud store), `SteamAppId`, `FUMAROLE_LOG_FILE` (the steamclient's log as a
-     `Z:` path; default `<data>/logs/<appid>.log`), and `WINEDLLPATH=<runner>/lib/vkd3d` when the
+     `Z:` path; default `<data>/logs/<appid>.log`), `PROTON_DISABLE_LSTEAMCLIENT=1` (a Proton build's
+     loader otherwise treats any `steamclient(64).dll` as its front for a running Steam and sends its
+     imports to `ntdll`, so Valve's own, which the SteamStub shell loads, fails with error 998), and
+     `WINEDLLPATH=<runner>/lib/vkd3d` when the
      runner is a Proton build: its wined3d imports vkd3d from there, and Wine's prefix update copies
      into `system32` only the DLLs on its search path, so without it every Direct3D game fails to
      load `wined3d.dll`.
@@ -124,15 +127,17 @@ with `steamclient.so` (Native games, below). Any other build is refused
      it first and the game starts. The same defect shows on Windows.
    - Prefix update (`prefix_update.*`): Wine updates a prefix on the first start of a Wine build it
      was not last updated for (`.update-timestamp` against the mtime of the build's `wine.inf`,
-     `WinePrefix::needs_update`). That update registers `mscoree` from `rundll32`. Microsoft's
-     shows a .NET dialog there, and the update, and so the game, waits on it. So when the prefix
-     holds Microsoft's `mscoree` (`WinePrefix::has_microsoft_mscoree`) and needs an update, the host
-     runs `wine wineboot -u` itself with the command's environment and `mscoree=` added to
-     `WINEDLLOVERRIDES`, and `mscorsvw.exe=d` so .NET's native image services, which the session
-     starts and which cannot load without `mscoree`, raise no runtime box. It then waits for that Wine session to end (`wineserver -w`), so no
-     service keeps `mscoree` off. This happens in `prepare`, so a `--json` caller gets an updated
-     prefix too. With wine-mono, Wine's own update runs, since registering its `mscoree` updates
-     wine-mono.
+     `WinePrefix::needs_update`). Wine's session starts its drivers before that update has written
+     them, so the session that does it has no controllers. The host therefore runs `wine wineboot`
+     itself first, with the command's environment, and waits for that Wine session to end
+     (`wineserver -w`). Without `-u`: the start updates the prefix already, and `-u` would do it
+     twice. Under a wrapper (umu-run) the wrapper sets the prefix up instead, except for the next case.
+   - Microsoft's `mscoree` in the prefix (`WinePrefix::has_microsoft_mscoree`): the update registers
+     `mscoree` from `rundll32`, where Microsoft's shows a .NET dialog and waits. The host's update
+     then adds `mscoree=` to `WINEDLLOVERRIDES`, and `mscorsvw.exe=d` so .NET's native image
+     services, which the session starts and which cannot load without `mscoree`, raise no runtime
+     box. With wine-mono `mscoree` stays on, since registering it updates wine-mono. All of this
+     happens in `prepare`, so a `--json` caller gets an updated prefix too.
 4. Without `--json` Wine runs as a child in that directory with that environment and the host waits
    for it; then it signs in again as the launch's client instance, syncs the cloud (no uploads or
    deletes with `--no-cloud-upload`) and signals the exit sync, also after a crash. `launch` exits

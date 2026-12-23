@@ -13,7 +13,7 @@ services (`mscorsvw.exe`), and with `mscoree` off each fails to load and raises 
 `wineboot -u` itself, once after a runner's `wine.inf` changes (`WinePrefix::needs_update` follows
 Wine's own stamp), not on every launch.
 
-Fix: `update_prefix_without_mscoree` also disables `mscorsvw.exe` for the update's session
+Fix: `update_prefix` (then `update_prefix_without_mscoree`) also disables `mscorsvw.exe` for the update's session
 (`mscorsvw.exe=d`), so the services do not start there; the game's own session runs them with
 `mscoree` on as before. Shown on the Mac 2026-12-08 by mac-rc (fumarole 8c5aff5, the runner's
 `wine.inf` touched, Dust run in a Wine virtual desktop off the player's screen): the update logged,

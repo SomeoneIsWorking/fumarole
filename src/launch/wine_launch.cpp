@@ -218,6 +218,9 @@ WineCommand WineLauncher::prefix_command(const WineLaunchRequest& request) const
         // game (Celeste) is an IL-only binary that needs mscoree, and the runner's own wine-mono
         // installs without a prompt.
         {"WINEDLLOVERRIDES", "mshtml="},
+        // Proton's Wine loads any steamclient(64).dll as a front for a running Steam, with its
+        // imports sent to ntdll; the SteamStub shell needs Valve's own to load as it is.
+        {"PROTON_DISABLE_LSTEAMCLIENT", "1"},
         {"FUMAROLE_CONFIG_DIR", std::filesystem::absolute(config_dir_).string()},
         {"FUMAROLE_DATA_DIR", std::filesystem::absolute(data_dir_).string()},
     };
@@ -246,9 +249,10 @@ void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_fil
     if (owns_system_files) {
         prefix.own_system_files();
     }
-    // With wine-mono, Wine's own update must run: registering its mscoree updates wine-mono.
-    if (prefix.has_microsoft_mscoree() && prefix.needs_update(command.wine)) {
-        update_prefix_without_mscoree(command);
+    // A wrapper's own setup does more than Wine's, but would stop at Microsoft's mscoree.
+    const bool microsoft_mscoree = prefix.has_microsoft_mscoree();
+    if (prefix.needs_update(command.wine) && (microsoft_mscoree || !command.wrapper)) {
+        update_prefix(command, microsoft_mscoree);
     }
 }
 

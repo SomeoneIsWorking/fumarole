@@ -4,9 +4,10 @@
 
 namespace fumarole::launch {
 
-// Updates `command`'s prefix for its Wine build before the game starts, with mscoree disabled.
-// Wine's own update registers mscoree from rundll32; Microsoft's shows a dialog there and the
-// update waits on it. Waits for the update's Wine session to end so no process keeps the setting.
-void update_prefix_without_mscoree(const WineCommand& command);
+// Sets `command`'s prefix up for its Wine build before the game starts, and waits for that Wine
+// session to end: Wine starts its drivers before the setup has written them, so the session that
+// does it has no controllers. With `microsoft_mscoree` in the prefix, mscoree is off meanwhile:
+// Wine's setup registers it from rundll32, where Microsoft's shows a dialog and waits.
+void update_prefix(const WineCommand& command, bool microsoft_mscoree);
 
 } // namespace fumarole::launch
