@@ -200,9 +200,11 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::St
                              manifest_.depot_id(), static_cast<double>(written) / kMegabyte,
                              static_cast<double>(total) / kMegabyte, rate / kMegabyte);
             }
-            if (meanwhile && !ended) {
+            if (meanwhile) {
                 lock.unlock();
-                ended = !meanwhile();
+                if (!meanwhile()) {
+                    ended = true;
+                }
                 lock.lock();
             }
         }

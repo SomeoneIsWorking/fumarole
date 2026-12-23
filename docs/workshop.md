@@ -58,7 +58,8 @@ each other.
 line on stdin is a command as a JSON array of words, `["search","294100","--text","map"]`. Commands are
 answered in order, each but `stop` with exactly one `items`, `changed` or `error` line, also while items
 download. `sync`, `subscribe` and `unsubscribe` answer `changed` once Steam has the change; the folder
-follows by itself, and its `progress` and `synced` lines come between the answers. A change made during
+follows by itself, and its `progress` and `synced` lines come between the answers. A `stop` lets the pieces that are on their way arrive first, which
+takes some seconds on a slow line; commands are answered meanwhile. A change made during
 a sync gets a round of its own after it; unsubscribing from the item that is downloading ends that
 download at once.
 
@@ -66,7 +67,7 @@ A session ends at end of input, after the syncs it still has, with status 0; or 
 Steam's connection is lost: start a new one then.
 
 Exit status: 0 done, 1 failed, 2 wrong arguments, 75 Steam refuses sign-ins for now (wait), 77 the
-sign-in has ended (`docs/account.md`). `sync` exits 0 with failed items listed in `synced`, and 1 when
+sign-in has ended (`docs/account.md`) or there is none. `sync` exits 0 with failed items listed in `synced`, and 1 when
 `synced` has an `error`.
 
 ### `items`

@@ -3,6 +3,7 @@
 #include "account/logon_refusal.h"
 #include "account/session.h"
 #include "account/stored_sign_in.h"
+#include "account/token_store.h"
 #include "cli/arguments.h"
 #include "cm/client.h"
 #include "workshop/item_sync.h"
@@ -245,6 +246,10 @@ class WorkshopCommands {
 
     Steam& steam() {
         if (!steam_) {
+            // Either way the player has to sign in, so both end with the one status.
+            if (!account::TokenStore(config_.config_dir()).load()) {
+                throw account::SignInEnded("Not signed in to Steam. Sign in to Steam first.");
+            }
             const account::StoredSignIn sign_in(config_.config_dir());
             steam_ = std::make_unique<Steam>(sign_in);
         }
