@@ -39,6 +39,7 @@ macOS Wine.
 | Inventory item definitions | missing: answered as not available |
 | `fumarole install` (depot choice, keys, request codes, manifests, parallel chunks, flags, resume) | verified: Snakebird (357300) Windows depot, 188 files byte-identical to Valve's install of the same manifest; Terraria (105600) Windows depot, 16017 files, interrupted and resumed (1495 chunks kept); about 4 MiB/s fetched on a ~5 MiB/s line |
 | `fumarole verify` | verified: 0 missing / 0 wrong on both; a flipped byte is reported and the next `install` refetches one chunk |
+| Steam's library shared with the desktop client (`install --library`, `move`, `libraries`, Steam's manifests written) | partial: on a made-up Steam with copies of real games, moves killed at many points, manifests, uninstall and the refusals while Steam runs hold (2026-12-24); no install or update from Steam into a real library yet, and the Steam client has not read a manifest fumarole wrote ([plan](plans/share-steams-library.md)) |
 | CDN auth tokens (403 from third-party CDNs) | missing: fails with the 403 |
 | Shared-install redistributables (`sharedinstall` depots fetched; their install scripts run before the game) | verified on Fedora, GE-Proton11-16: Dust (236090) from a new prefix gets DirectX, Microsoft .NET 4.0 and XNA 4.0 and reaches its title screen; Celeste (504230) still reaches its title in that prefix (.NET 4.6.2 added) |
 | Beta branches, encrypted branch manifests | missing |

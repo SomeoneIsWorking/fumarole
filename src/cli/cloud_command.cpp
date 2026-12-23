@@ -4,6 +4,7 @@
 #include "account/session.h"
 #include "account/stored_sign_in.h"
 #include "cli/arguments.h"
+#include "cli/installs_here.h"
 #include "cloud/cloud_backup.h"
 #include "cloud/cloud_service.h"
 #include "cm/client.h"
@@ -65,7 +66,7 @@ int cloud_files(const Config& config, const CloudArguments& arguments) {
     }
     kv::Node info = account::ProductInfo(client).app(arguments.app_id);
     AppCloud cloud(config, session, arguments.app_id, info,
-                   content::InstallStore(config.data_dir()).load(arguments.app_id, arguments.os));
+                   installs_here(config).load(arguments.app_id, arguments.os));
     cloud::SyncReport report = cloud.sync(arguments.request, arguments.exited);
     if (!report.conflicts.empty()) {
         if (arguments.json) {

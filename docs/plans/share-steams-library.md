@@ -3,6 +3,7 @@ id: 31
 title: fumarole installs into Steam's library, and the two see each other's games
 status: in-progress
 created: 2026-12-24
+updated: 2026-12-24
 ---
 
 # fumarole installs into Steam's library, and the two see each other's games
@@ -38,3 +39,25 @@ folder of its own in the home drive, where Steam does not see them. On the user'
 On Fedora: I Am Fish and Hello Neighbor in `/mnt/Boy/SteamLibrary` start through fumarole; with the Steam client started
 afterwards, both are listed as installed with nothing to download; a small game installed by fumarole likewise, and
 uninstalled again leaves the library as it was.
+
+## Progress
+
+2026-12-24: fumarole's side is built ([content.md](../content.md), Steam's libraries, `move`): `install --library`,
+`libraries --default`, `move`, `uninstall` and `update` of either client's install, Steam's manifest written and
+withdrawn around every change, exit status 69 while Steam runs and has the game. Shown on a made-up Steam with copies of
+Zuma's Revenge and Snakebird, without signing in: moves across drives killed at many points and finished by a rerun, the
+build Steam would not keep put beside, uninstall leaving the library as it was (`tests/steam_library_test.cpp` covers the
+same rules with a made-up game).
+
+Found while building it:
+
+- Steam's manifest names no OS. Which build Steam keeps comes from `config.vdf`'s and Valve's Proton mappings, so a
+  build is Steam's only where those agree.
+- Another OS's build needs a folder name of its own: `common/<installdir> (<os>)`.
+- Steam's own library is the one in its folder, so `/mnt/Boy/SteamLibrary` becomes the default through
+  `fumarole libraries --default`.
+- fumarole's depot choice took Steam China's depots too ([issue 32](../issues/steam-china-depot-installed.md)).
+
+Open: a real download into a library; the Steam client reading a manifest fumarole wrote with nothing to download (the
+shared redistributables it lists stay in fumarole's own folder, so Steam may fetch those); the Proof above on the user's
+library; openSU's side.

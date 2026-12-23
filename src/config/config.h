@@ -14,7 +14,8 @@ class Config {
     static Config from_environment();
 
     // FUMAROLE_CONFIG_DIR (a host path under Wine), else $XDG_CONFIG_HOME/fumarole (POSIX) or
-    // %APPDATA%\fumarole (Windows). Holds the stored account.
+    // %APPDATA%\fumarole (Windows). Holds the stored account and the
+    // chosen library.
     const std::filesystem::path& config_dir() const {
         return config_dir_;
     }
@@ -45,6 +46,10 @@ class Config {
     // Candidate desktop Steam client roots on this machine, most preferred first; none on Windows.
     const std::vector<std::filesystem::path>& steam_roots() const {
         return steam_roots_;
+    }
+    // The file naming the Steam library new installs go to (`fumarole libraries --default`).
+    std::filesystem::path library_choice() const {
+        return config_dir_ / "library";
     }
     // fumarole's Windows binaries (steamclient DLLs, fumarole-launch.exe): `windows/` beside the
     // running executable.

@@ -10,6 +10,7 @@
 #include "cli/prefix_command.h"
 #include "cli/workshop_command.h"
 #include "config/config.h"
+#include "content/steam_libraries.h"
 #include "launch/steam_host.h"
 
 #include <lucent/log.h>
@@ -27,6 +28,9 @@ namespace fumarole::cli {
 // Exit status when Steam refuses the stored sign-in for now: sysexits' "try again later", which a
 // launched game's own status is unlikely to be.
 constexpr int kSignInsRefusedStatus = 75;
+// Exit status when a running Steam client has the install in memory, so nothing was changed:
+// sysexits' "unavailable".
+constexpr int kSteamRunningStatus = 69;
 // Exit status when only signing in again helps: sysexits' "no permission".
 constexpr int kSignInEndedStatus = 77;
 
@@ -40,7 +44,9 @@ int usage(std::FILE* out = stderr) {
         "web-session | ticket <appid> | stats <appid>\n"
         "       fumarole cloud <appid> [--no-cloud-upload] [--keep local|cloud] [--exited] "
         "[--json] | --backup DIR\n"
-        "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
+        "       fumarole install <appid> [--os windows|macos|linux] [--library DIR | "
+        "--path DIR] [--json]\n"
+        "       fumarole move <appid> [--os OS] --library DIR [--json] | libraries [--default DIR] "
         "[--json]\n"
         "       fumarole library --json\n"
         "       fumarole updates [--json] | update <appid> [--os OS] [--json]\n"
@@ -73,8 +79,12 @@ int usage(std::FILE* out = stderr) {
         "auth --status prints the stored account's name and exits 0, offline; with none it exits "
         "1.\n"
         "Each OS's build of a game is its own install. Without --os, uninstall removes every "
-        "build;\n"
-        "the others take the host's OS build, else Windows, else the one installed.\n"
+        "build\nfumarole has; the others take the host's OS build, else Windows, else the one "
+        "installed.\n"
+        "install puts a new game in a Steam library: --library's, else the one libraries --default "
+        "chose,\nelse Steam's own. A build Steam would keep there is Steam's install too.\n"
+        "Exit status 69: Steam is running and has the install in memory; close it and try "
+        "again.\n"
         "Exit status 75: Steam refuses the stored sign-in for now; try again later. 77: it ran out "
         "or "
         "has been\n"
@@ -142,6 +152,14 @@ int run(int argc, char** argv) {
         std::optional<InstallArguments> arguments = parse_install(argc, argv);
         return arguments ? install(config, *arguments) : usage();
     }
+    if (command == "move") {
+        std::optional<MoveArguments> arguments = parse_move(argc, argv);
+        return arguments ? move(config, *arguments) : usage();
+    }
+    if (command == "libraries") {
+        std::optional<LibrariesArguments> arguments = parse_libraries(argc, argv);
+        return arguments ? libraries(config, *arguments) : usage();
+    }
     if (command == "launch") {
         std::optional<LaunchArguments> arguments = parse_launch(argc, argv);
         return arguments ? launch_app(config, *arguments) : usage();
@@ -207,6 +225,9 @@ int main(int argc, char** argv) {
     } catch (const fumarole::account::SignInEnded& ended) {
         lucent::error("fumarole", "{}", ended.what());
         return fumarole::cli::kSignInEndedStatus;
+    } catch (const fumarole::content::SteamRunning& running) {
+        lucent::error("fumarole", "{}", running.what());
+        return fumarole::cli::kSteamRunningStatus;
     } catch (const std::exception& failure) {
         lucent::error("fumarole", "{}", failure.what());
         return 1;

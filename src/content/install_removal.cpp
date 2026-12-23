@@ -1,6 +1,7 @@
 #include "content/install_removal.h"
 
 #include "content/manifest.h"
+#include "fs/folder_copy.h"
 #include "fs/relative_path.h"
 
 #include <lucent/log.h>
@@ -10,30 +11,45 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fumarole::content {
 
 namespace {
 
-void remove_build(const InstallStore& store, const InstallRecord& record) {
-    std::vector<std::filesystem::path> directories;
-    std::size_t removed = 0;
+// Every depot's manifest; a depot of an unfinished build may have none, and then no files either.
+std::vector<Manifest> manifests_of(const InstallStore& store, const InstallRecord& record) {
+    std::vector<Manifest> manifests;
     for (const InstalledDepot& depot : record.depots) {
         std::optional<Manifest> manifest = store.load_manifest(depot.depot_id, depot.manifest_id);
-        if (!manifest) {
-            lucent::warn("install", "app {}: no manifest {} for depot {}; its {} files stay",
-                         record.app_id, depot.manifest_id, depot.depot_id, record.platform.os);
-            continue;
+        if (manifest) {
+            manifests.push_back(std::move(*manifest));
+        } else if (record.complete) {
+            throw std::runtime_error("manifest " + std::to_string(depot.manifest_id) +
+                                     " of depot " + std::to_string(depot.depot_id) +
+                                     " is not saved, so its files are not known");
         }
-        for (const FileMapping& file : manifest->files()) {
-            std::filesystem::path path = record.path / fs::relative_path(file.filename());
+    }
+    return manifests;
+}
+
+void remove_files(const InstallRecord& record, const std::vector<Manifest>& manifests) {
+    std::vector<std::filesystem::path> directories;
+    std::size_t removed = 0;
+    for (const Manifest& manifest : manifests) {
+        for (const FileMapping& file : manifest.files()) {
+            const std::filesystem::path relative = fs::relative_path(file.filename());
+            for (std::filesystem::path parent = relative.parent_path(); !parent.empty();
+                 parent = parent.parent_path()) {
+                directories.push_back(record.path / parent);
+            }
             if ((file.flags() & kFileFlagDirectory) != 0) {
-                directories.push_back(path);
+                directories.push_back(record.path / relative);
                 continue;
             }
             std::error_code error;
-            if (std::filesystem::remove(path, error)) {
+            if (std::filesystem::remove(record.path / relative, error)) {
                 ++removed;
             }
         }
@@ -42,48 +58,43 @@ void remove_build(const InstallStore& store, const InstallRecord& record) {
     std::ranges::sort(directories, [](const auto& a, const auto& b) {
         return a.native().size() > b.native().size();
     });
+    directories.push_back(record.path);
     for (const std::filesystem::path& directory : directories) {
         std::error_code error;
-        if (std::filesystem::is_empty(directory, error)) {
+        if (std::filesystem::is_empty(directory, error) && !error) {
             std::filesystem::remove(directory, error);
         }
     }
-    lucent::info("uninstall", "app {}: removed the {} build's {} files from {}", record.app_id,
-                 record.platform.os, removed, record.path.string());
-}
-
-void remove(const InstallStore& store, const InstallRecord& record) {
-    if (std::filesystem::exists(record.path)) {
-        remove_build(store, record);
-        std::error_code error;
-        if (std::filesystem::is_empty(record.path, error)) {
-            std::filesystem::remove(record.path, error);
-        } else {
-            lucent::info("uninstall", "app {}: {} keeps files the build did not install",
-                         record.app_id, record.path.string());
-        }
-    }
-    store.forget(record.app_id, record.platform.os);
-    lucent::info("uninstall", "app {}: {} build uninstalled", record.app_id, record.platform.os);
+    lucent::info("uninstall", "app {}: removed the {} build's {} files from {}{}", record.app_id,
+                 record.platform.os, removed, record.path.string(),
+                 std::filesystem::exists(record.path) ? ", which keeps files it did not install"
+                                                      : "");
 }
 
 } // namespace
 
-void uninstall(const InstallStore& store, std::uint32_t app_id, std::string_view os) {
-    std::vector<InstallRecord> records;
-    if (os.empty()) {
-        records = store.builds(app_id);
-    } else if (std::optional<InstallRecord> record = store.load(app_id, os)) {
-        records.push_back(std::move(*record));
+void uninstall(const Installs& installs, InstallRecord record) {
+    const InstallStore& store = installs.store();
+    const SteamLibraries& libraries = installs.libraries();
+    const auto lock = store.lock(record.app_id);
+    if (!libraries.holds_other_build(record)) {
+        libraries.check_idle(record.app_id, record.path);
+        const std::vector<Manifest> manifests = manifests_of(store, record);
+        // Unfinished from here, so an uninstall stopped midway can be run again.
+        record.complete = false;
+        store.save(record);
+        libraries.withdraw(record.app_id, record.path);
+        for (const std::filesystem::path& other : {record.moving_to, record.moved_from}) {
+            if (!other.empty() && !same_folder(other, record.path)) {
+                fs::remove_copied(other, record.path);
+            }
+        }
+        if (std::filesystem::exists(record.path)) {
+            remove_files(record, manifests);
+        }
     }
-    if (records.empty()) {
-        throw std::runtime_error("app " + std::to_string(app_id) + " has no " +
-                                 (os.empty() ? std::string() : std::string(os) + " ") +
-                                 "build installed by fumarole");
-    }
-    for (const InstallRecord& record : records) {
-        remove(store, record);
-    }
+    store.forget(record.app_id, record.platform.os);
+    lucent::info("uninstall", "app {}: {} build uninstalled", record.app_id, record.platform.os);
 }
 
 } // namespace fumarole::content

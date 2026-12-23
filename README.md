@@ -42,7 +42,7 @@ podman image (`tools/containers/linux-steamclient`, built on first use) into
                                 # sync the app's Steam Cloud with this machine both ways
     fumarole cloud <appid> --backup DIR
                                 # copy the app's whole Steam Cloud into DIR, read-only
-    fumarole install <appid> [--os windows|macos|linux] [--path DIR] [--json]
+    fumarole install <appid> [--os windows|macos|linux] [--library DIR | --path DIR] [--json]
                                 # download the app's depots for that OS (default: this one); rerun to resume;
                                 # --json prints a progress line a second, then the installed record
     fumarole library --json     # list and updates together, from one sign-in
@@ -53,7 +53,12 @@ podman image (`tools/containers/linux-steamclient`, built on first use) into
     fumarole verify <appid> [--json]  # check an install's sizes and SHA-1 against its manifests,
                                       # fumarole's own or the Steam client's
     fumarole repair <appid> [--json]  # fetch whatever verify finds missing or wrong, then verify
-    fumarole uninstall <appid>        # remove an install fumarole made; files the game wrote stay
+    fumarole move <appid> [--os OS] --library DIR [--json]
+                                # take an install to another Steam library; rerun to finish a stopped move
+    fumarole libraries [--default DIR] [--json]
+                                # the Steam libraries here; --default sets where new installs go
+    fumarole uninstall <appid> [--os OS]
+                                # remove an install and Steam's record of it; files the game wrote stay
     fumarole installed [--json]       # fumarole's installs; --json adds "launchable" (launch runs it here)
     fumarole launch <appid> [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json] [--no-cloud-upload]
                     [--keep local|cloud] [-- ARGS]
@@ -72,8 +77,14 @@ steamclient (and the host's own: `macos/steamclient.dylib`, or `linux/linux64` a
 `steamclient.so`) into `~/.local/libexec/fumarole` and links `~/.local/bin/fumarole`, so openSU
 finds it and lists the installs `installed --json` marks `"launchable"` as Steam games it launches.
 
-Installs default to `$XDG_DATA_HOME/fumarole/apps/<installdir>`; records and manifests live beside
-them in `$XDG_DATA_HOME/fumarole` (see `docs/content.md`). `launch` runs every game in one Wine prefix,
+Installs go to the desktop Steam client's library: the one `--library` names, else the one
+`fumarole libraries --default` chose, else Steam's own. There they are Steam's installs too: it lists
+them, and either client updates, moves or uninstalls them. A build Steam would replace with another
+system's (the Windows build of a game with a Linux one, unless Steam is set to run it with Proton) goes to
+a folder of its own beside it, which Steam does not list. While Steam runs, a game it has is not changed:
+the command exits 69 and says to close Steam; a new game shows at Steam's next start. Without Steam,
+installs go to `$XDG_DATA_HOME/fumarole/apps/<os>/<installdir>`. Records and manifests live in
+`$XDG_DATA_HOME/fumarole` (see `docs/content.md`). `launch` runs every game in one Wine prefix,
 `$XDG_DATA_HOME/fumarole/prefix`, and keeps the steamclient's log in `logs/<appid>.log`
 (see `docs/launch.md`). Per-app user data, `ISteamRemoteStorage` files and cloud backups live in
 `userdata/<appid>`; Auto-Cloud saves live in the shared prefix. Like Steam, fumarole uploads a game's

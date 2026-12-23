@@ -4,7 +4,7 @@
 |---|---|
 | `src/config/` | `Config`: the one reader of the environment (config, data and scratch dirs, launched app id, PATH, the Windows binaries beside the executable). |
 | `src/platform/wine.*` | Windows builds: a host path mapped onto Wine's drives (`wine_get_dos_file_name`). |
-| `src/kv/` | Valve KeyValues tree; text (VDF) and binary parsers. |
+| `src/kv/` | Valve KeyValues tree; text (VDF) and binary parsers; numbers in it. |
 | `src/crypto/symmetric.*` | Steam's symmetric decryption (ECB-wrapped IV, AES-256-CBC/PKCS7): saved login token, manifest names, depot chunks. |
 | `src/net/http_client.*` | Plain HTTP(S) GET over one reusable libcurl handle (CM directory, content servers). |
 | `src/cm/web_socket.*` | WebSocket transport over libcurl, whole binary messages. |
@@ -49,7 +49,7 @@
 | `src/cloud/launch_record.*` | The client instance that signalled a launch, kept for the exit sync. |
 | `src/cloud/local_store.*` | The ISteamRemoteStorage files of the local store, local writes only. |
 | `src/fs/atomic_file.*` | Whole-file replace through a synced temp file and rename (POSIX and Windows). |
-| `src/content/platform.*` | `Platform` (oslist, osarch, language), the host OS, and whether an app info entry's `config` targets a platform. |
+| `src/content/platform.*` | `Platform` (oslist, osarch, language), the host OS, whether an oslist names an OS, and whether an app info entry's `config` targets a platform. |
 | `src/content/depots.*` | Depot choice from PICS app info for an OS/arch/language and the account's licences. See `docs/content.md`. |
 | `src/content/content_service.*` | CM side of downloads: depot keys, manifest request codes, content server list. |
 | `src/content/cdn.*` | Content server pool and per-thread HTTP fetch of manifests and chunks with failover. |
@@ -61,8 +61,14 @@
 | `src/fs/file_lock.*` | An exclusive lock on a file, held while the object lives. |
 | `src/fs/read_file.*` | A whole file's bytes. |
 | `src/content/manifest_fetch.*` | A depot's manifest from the content servers, by its gid. |
-| `src/content/install_removal.*` | `uninstall`: one build's files and record, or every build's. |
-| `src/content/steam_installs.*` | A game the desktop Steam client installed, read from its libraries, as the record `launch` takes. |
+| `src/content/installs.*` | The machine's installs: fumarole's records joined with Steam's manifests; what Steam's manifest of a build needs from app info. |
+| `src/content/install_removal.*` | `uninstall`: one build's files, Steam's manifest of it and its record. |
+| `src/content/install_move.*` | `move`: an install into another Steam library, resumable. |
+| `src/content/install_progress.h` | The progress an install or a move reports. |
+| `src/content/steam_installs.*` | Steam's `appmanifest_<appid>.acf`: read as an install or a record, and composed for a build. |
+| `src/content/steam_libraries.*` | The desktop Steam client's libraries: the default one, which build Steam keeps, where a build goes, and its manifests written and removed. See `docs/content.md`. |
+| `src/content/steam_client.*` | Whether the desktop Steam client runs. |
+| `src/fs/folder_copy.*` | A folder copied file by file, synced and compared, and the old one removed (POSIX). |
 | `src/content/installer.*` | `install`: licences, app info, the build when no `--os` is given (the recorded one, else the host's where the app ships it, else Windows), depots, keys, manifests, downloads, record; the app's shared depots into their own app's folder. |
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
 | `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine, and the macOS `steamclient.dylib` and Linux `steamclient.so` for native builds (`linux_exports.map`: the .so's exports). See `docs/steamclient.md`. |
@@ -118,7 +124,8 @@
 | `src/cli/arguments.*` | Argument words every command shares: app id, build OS. |
 | `src/cli/account_commands.*` | `auth` (`--from-steam`, `--qr`, `--export`, `--import`, `--status`), `web-session`, `ticket`, `stats`. |
 | `src/cli/cloud_command.*` | `cloud`: arguments, sync or backup, the conflict exit status. |
-| `src/cli/install_commands.*` | `installed`, `install`, `update`, `verify`, `repair`, `uninstall`. |
+| `src/cli/install_commands.*` | `installed`, `install`, `update`, `verify`, `repair`, `move`, `uninstall`, `libraries`. |
+| `src/cli/installs_here.*` | This machine's `Installs` from the config, and one install with the facts and manifests a command needs. |
 | `src/cli/library_command.*` | `list`, `updates`, and `library`, both in one logon. |
 | `src/cli/friends_command.*` | `friends session`: friends, their changes and messages as JSON lines. See `docs/friends.md`. |
 | `src/cli/session_input.*` | A session's commands from stdin, read on a thread, and its output lines. |

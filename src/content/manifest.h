@@ -16,6 +16,7 @@ namespace fumarole::content {
 inline constexpr std::uint32_t kFileFlagReadOnly = 0x8;
 inline constexpr std::uint32_t kFileFlagExecutable = 0x20;
 inline constexpr std::uint32_t kFileFlagDirectory = 0x40;
+inline constexpr std::uint32_t kFileFlagInstallScript = 0x100;
 inline constexpr std::uint32_t kFileFlagSymlink = 0x200;
 
 using FileMapping = ContentManifestPayload::FileMapping;

@@ -6,10 +6,11 @@
 #include "account/stored_sign_in.h"
 #include "cli/arguments.h"
 #include "cli/cloud_command.h"
+#include "cli/installs_here.h"
 #include "cm/client.h"
 #include "content/installer.h"
+#include "content/installs.h"
 #include "content/redistributables.h"
-#include "content/steam_installs.h"
 #include "launch/launch_option.h"
 #include "launch/native_launch.h"
 #include "launch/steamstub_shell.h"
@@ -136,17 +137,18 @@ void record_workshop(const Config& config, account::Session& session, std::uint3
 } // namespace
 
 int launch_app(const Config& config, const LaunchArguments& arguments) {
-    content::InstallStore store(config.data_dir());
-    std::optional<content::InstallRecord> record = store.load(arguments.app_id, arguments.os);
+    const content::Installs installs = installs_here(config);
+    const content::InstallStore& store = installs.store();
+    std::optional<content::InstallRecord> record = installs.load(arguments.app_id, arguments.os);
     // A game Steam installed runs from Steam's library when fumarole has no install of its own.
     std::optional<content::SteamInstall> steam_install;
-    if (!record && !arguments.os.empty() && !store.builds(arguments.app_id).empty()) {
+    if (!record && !arguments.os.empty() && !installs.builds(arguments.app_id).empty()) {
         throw std::runtime_error("app " + std::to_string(arguments.app_id) + " has no " +
                                  arguments.os + " build installed by fumarole");
     }
     if (!record) {
-        steam_install = content::find_steam_install(arguments.app_id, config.steam_roots());
-        if (!steam_install) {
+        steam_install = installs.libraries().find(arguments.app_id);
+        if (!steam_install || !steam_install->fully_installed()) {
             throw std::runtime_error("app " + std::to_string(arguments.app_id) +
                                      " is installed by neither fumarole nor Steam");
         }
@@ -188,10 +190,11 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                              "app {}: SteamStub game; installing Valve's signed steamclient "
                              "(appid {})",
                              arguments.app_id, launch::kSteamworksRedistAppId);
-                content::Installer installer(session, store, config.data_dir() / "apps");
+                content::Installer installer(session, installs, config.data_dir() / "apps");
                 content::InstallRequest redist;
                 redist.app_id = launch::kSteamworksRedistAppId;
                 redist.platform.os = "windows";
+                redist.for_fumarole = true;
                 installer.install(redist);
                 genuine = launch::genuine_steamclient_dir(store);
             }

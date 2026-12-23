@@ -207,6 +207,7 @@ endif()
 
 add_library(fumarole_core STATIC
     crypto/sha1.cpp
+    fs/folder_copy.cpp
     cloud/save_locations.cpp
     cloud/cloud_paths.cpp
     cloud/cloud_service.cpp
@@ -218,11 +219,15 @@ add_library(fumarole_core STATIC
     account/steam_login.cpp
     content/platform.cpp
     content/depots.cpp
+    content/install_move.cpp
     content/install_removal.cpp
     content/install_store.cpp
     content/installer.cpp
+    content/installs.cpp
     content/redistributables.cpp
+    content/steam_client.cpp
     content/steam_installs.cpp
+    content/steam_libraries.cpp
     content/updates.cpp
     content/verifier.cpp
     launch/launch_option.cpp
@@ -256,6 +261,7 @@ target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 
 add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp
     cli/account_commands.cpp cli/cloud_command.cpp cli/install_commands.cpp cli/launch_command.cpp
+    cli/installs_here.cpp
     cli/library_command.cpp
     cli/prefix_command.cpp cli/workshop_command.cpp cli/friends_command.cpp cli/session_input.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)

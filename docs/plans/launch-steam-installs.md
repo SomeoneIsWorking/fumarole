@@ -10,8 +10,8 @@ had installed it:
 
 `fumarole launch <appid>` runs a game Steam installed as it runs its own: found through Steam's
 libraries (`libraryfolders.vdf`, `steamapps/appmanifest_<appid>.acf`, `common/<installdir>`), with
-fumarole's steamclient and the player's Wine, Steam not running. Steam's files are only read;
-fumarole writes no record into Steam's library and never changes the install.
+fumarole's steamclient and the player's Wine, Steam not running. A launch only reads Steam's files;
+installing, updating and moving in Steam's library is [plan 31](share-steams-library.md).
 
 Built: `content/steam_installs.*`. Shown with The Big Catch: Tacklebox (2985610), which Steam
 installed here as its Windows build on another drive: `fumarole launch 2985610 --json` resolves

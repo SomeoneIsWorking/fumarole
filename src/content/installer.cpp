@@ -23,34 +23,91 @@ constexpr unsigned kDownloadWorkers = 16;
 // The host's build where the app ships one, else Windows, else the first system it names.
 std::string default_os(const kv::Node& info) {
     const std::string systems = account::app_oslist(info);
-    const auto names = [&systems](std::string_view os) {
-        for (std::size_t start = 0; start <= systems.size();) {
-            const std::size_t end = std::min(systems.find(',', start), systems.size());
-            if (std::string_view(systems).substr(start, end - start) == os) {
-                return true;
-            }
-            start = end + 1;
-        }
-        return false;
-    };
     for (const std::string& os : {host_os(), std::string("windows")}) {
-        if (names(os)) {
+        if (names_os(systems, os)) {
             return os;
         }
     }
     return systems.substr(0, systems.find(','));
 }
 
+InstalledDepot installed_depot(const DepotChoice& depot) {
+    return {.depot_id = depot.depot_id, .manifest_id = depot.manifest_id, .size = depot.size};
+}
+
+// The beta branch Steam's install follows; empty for the public one.
+std::string_view beta_branch(const kv::Node& steam_state) {
+    const std::string_view branch = steam_state.text("UserConfig/BetaKey");
+    return branch == "public" ? std::string_view() : branch;
+}
+
 } // namespace
 
-Installer::Installer(account::Session& session, const InstallStore& store,
+Installer::Installer(account::Session& session, const Installs& installs,
                      std::filesystem::path apps_root)
-    : session_(session), store_(store), apps_root_(std::move(apps_root)) {
+    : session_(session), installs_(installs), store_(installs.store()),
+      apps_root_(std::move(apps_root)) {
+}
+
+std::optional<InstallRecord> Installer::installed(const InstallRequest& request,
+                                                  const kv::Node& app_info) const {
+    std::optional<InstallRecord> record = installs_.load(request.app_id, request.platform.os);
+    if (!record && !request.for_fumarole) {
+        record = installs_.steams(request.app_id, request.platform.os, app_info);
+    }
+    if (!record && request.only_installed) {
+        throw std::runtime_error("app " + std::to_string(request.app_id) + " has no " +
+                                 (request.platform.os.empty() ? "" : request.platform.os + " ") +
+                                 "build installed");
+    }
+    return record;
+}
+
+std::filesystem::path Installer::folder_for(const InstallRequest& request,
+                                            const InstallRecord& record,
+                                            const std::optional<InstallRecord>& previous,
+                                            const kv::Node& app_info) const {
+    if (request.path) {
+        std::filesystem::path path = std::filesystem::absolute(*request.path);
+        if (previous && previous->in_steam() && !same_folder(previous->path, path)) {
+            throw std::runtime_error("app " + std::to_string(request.app_id) +
+                                     " is already installed in Steam's library at " +
+                                     previous->path.string());
+        }
+        return path;
+    }
+    if (previous) {
+        if (request.library && installs_.libraries().holding(previous->path) !=
+                                   installs_.libraries().resolve(*request.library)) {
+            lucent::info("install", "app {} stays at {}; `fumarole move` takes it elsewhere",
+                         request.app_id, previous->path.string());
+        }
+        return previous->path;
+    }
+    const std::optional<std::filesystem::path> shared =
+        request.for_fumarole ? std::nullopt : installs_.libraries().place(record, request.library);
+    return shared ? *shared : default_path(app_info, record.platform.os);
+}
+
+void Installer::check_folder(const InstallRecord& record) const {
+    installs_.libraries().check_idle(record.app_id, record.path);
+    installs_.libraries().check_folder(record);
+    for (const InstallRecord& other : installs_.builds(record.app_id)) {
+        if (other.platform.os != record.platform.os && same_folder(other.path, record.path)) {
+            throw std::runtime_error(record.path.string() + " holds the " + other.platform.os +
+                                     " build");
+        }
+    }
+    if (const std::string_view branch = beta_branch(record.steam_state); !branch.empty()) {
+        throw std::runtime_error("Steam has app " + std::to_string(record.app_id) +
+                                 " on its beta branch " + std::string(branch) +
+                                 "; fumarole installs the public one only");
+    }
 }
 
 InstallReport Installer::install(const InstallRequest& requested) {
-    const std::optional<InstallRecord> previous =
-        store_.load(requested.app_id, requested.platform.os);
+    const auto lock = store_.lock(requested.app_id);
+    const SteamLibraries& libraries = installs_.libraries();
     InstallRequest request = requested;
     account::Licences licences(session_);
     if (!licences.obtain(request.app_id)) {
@@ -59,8 +116,11 @@ InstallReport Installer::install(const InstallRequest& requested) {
     }
     account::ProductInfo product_info(session_.client());
     const kv::Node info = product_info.app(request.app_id);
-    if (request.platform.os.empty()) {
-        request.platform.os = previous ? previous->platform.os : default_os(info);
+    const std::optional<InstallRecord> previous = installed(request, info);
+    if (previous) {
+        request.platform = previous->platform;
+    } else if (request.platform.os.empty()) {
+        request.platform.os = default_os(info);
     }
 
     std::vector<DepotChoice> depots = select_depots(info, request.platform, licences);
@@ -70,24 +130,26 @@ InstallReport Installer::install(const InstallRequest& requested) {
                                  request.platform.language);
     }
 
-    InstallRecord record;
+    // Steam's view of the install and a move under way outlive the build.
+    InstallRecord record = previous.value_or(InstallRecord{});
     record.app_id = request.app_id;
     record.name = info.text("common/name");
     record.platform = request.platform;
     record.build_id = info.text("depots/branches/public/buildid");
-    if (request.path) {
-        record.path = std::filesystem::absolute(*request.path);
-    } else if (previous) {
-        record.path = previous->path;
-    } else {
-        record.path = default_path(info, request.platform.os);
-    }
+    record.depots.clear();
     for (const DepotChoice& depot : depots) {
-        record.depots.push_back({depot.depot_id, depot.manifest_id, depot.size});
+        record.depots.push_back(installed_depot(depot));
     }
+    installs_.describe(record, info, session_);
+    record.path = folder_for(request, record, previous, info);
+    if (!record.in_steam()) {
+        record.steam_state = libraries.state_at(record.app_id, record.path);
+    }
+    check_folder(record);
     record.complete = false;
     std::filesystem::create_directories(record.path);
     store_.save(record);
+    libraries.withdraw(record.app_id, record.path);
     lucent::info("install", "app {}: {} depots for {}/{} into {}{}", request.app_id, depots.size(),
                  request.platform.os, request.platform.arch, record.path.string(),
                  previous && !previous->complete ? " (resuming)" : "");
@@ -98,6 +160,7 @@ InstallReport Installer::install(const InstallRequest& requested) {
     install_shared(info, request, licences);
     report.seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    report.steam = libraries.publish(record, installs_.install_scripts(record));
     record.complete = true;
     store_.save(record);
     report.record = std::move(record);
@@ -114,7 +177,7 @@ void Installer::store_manifests(const InstallRecord& record, const kv::Node& app
     std::optional<ContentService> service;
     std::optional<ServerPool> servers;
     for (const InstalledDepot& installed : record.depots) {
-        if (store_.load_manifest(installed.depot_id, installed.manifest_id)) {
+        if (store_.has_manifest(installed.depot_id, installed.manifest_id)) {
             continue;
         }
         if (!service || !servers) {
@@ -209,7 +272,7 @@ void Installer::install_shared(const kv::Node& app_info, const InstallRequest& r
             std::erase_if(record.depots, [&](const InstalledDepot& installed) {
                 return installed.depot_id == depot.depot_id;
             });
-            record.depots.push_back({depot.depot_id, depot.manifest_id, depot.size});
+            record.depots.push_back(installed_depot(depot));
         }
         record.complete = false;
         std::filesystem::create_directories(record.path);

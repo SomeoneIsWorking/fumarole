@@ -4,9 +4,9 @@
 #include "account/product_info.h"
 #include "account/session.h"
 #include "account/stored_sign_in.h"
+#include "cli/installs_here.h"
 #include "cm/client.h"
-#include "content/install_store.h"
-#include "content/steam_installs.h"
+#include "content/installs.h"
 #include "content/updates.h"
 #include "launch/launch_option.h"
 
@@ -15,7 +15,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <filesystem>
 #include <map>
 #include <string>
 #include <string_view>
@@ -26,8 +25,7 @@ namespace fumarole::cli {
 
 namespace {
 
-// The installs on disk, fumarole's and the desktop Steam client's. A Steam install fumarole has
-// updated is fumarole's record.
+// The finished installs, fumarole's records and those only the desktop Steam client has.
 struct Installs {
     std::vector<content::InstallRecord> own;
     std::vector<content::SteamInstall> steam;
@@ -46,13 +44,6 @@ struct CheckedInstall {
     // The launch options Steam asks the player to pick from.
     std::vector<launch::LaunchOption> options;
 };
-
-// Whether two install folders are the same, however each is spelt.
-bool same_folder(const std::filesystem::path& a, const std::filesystem::path& b) {
-    std::error_code error;
-    return std::filesystem::weakly_canonical(a, error) ==
-           std::filesystem::weakly_canonical(b, error);
-}
 
 std::vector<account::AppInfo> owned_games(account::Licences& licences) {
     std::vector<account::AppInfo> games = licences.describe(
@@ -85,16 +76,11 @@ std::string owned_json(const std::vector<account::AppInfo>& games) {
     return out + "]";
 }
 
-Installs installs_here(const Config& config) {
-    Installs installs{content::InstallStore(config.data_dir()).all(),
-                      content::steam_installs(config.steam_roots())};
+Installs finished_installs(const Config& config) {
+    const content::Installs here = installs_here(config);
+    Installs installs{here.all(), here.steam_only()};
     std::erase_if(installs.own, [](const content::InstallRecord& record) {
         return !record.complete;
-    });
-    std::erase_if(installs.steam, [&installs](const content::SteamInstall& install) {
-        return std::ranges::any_of(installs.own, [&install](const content::InstallRecord& known) {
-            return known.app_id == install.app_id && same_folder(known.path, install.path);
-        });
     });
     return installs;
 }
@@ -179,7 +165,7 @@ int list(const Config& config, bool json) {
 }
 
 int updates(const Config& config, bool json) {
-    Installs installs = installs_here(config);
+    Installs installs = finished_installs(config);
     std::vector<CheckedInstall> checked;
     // Nothing installed is nothing to ask Steam about, so no logon.
     if (!installs.empty()) {
@@ -208,7 +194,7 @@ int library(const Config& config) {
     account::Session session(client, sign_in);
     account::Licences licences(session);
     const std::string owned = owned_json(owned_games(licences));
-    const std::string behind = updates_json(check(session, licences, installs_here(config)));
+    const std::string behind = updates_json(check(session, licences, finished_installs(config)));
     std::printf("{\"owned\":%s,\"updates\":%s}\n", owned.c_str(), behind.c_str());
     return 0;
 }

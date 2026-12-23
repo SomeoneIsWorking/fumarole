@@ -1,20 +1,21 @@
 # Content (`src/content/`)
 
 Owns downloading an app's depots from Steam's content servers into an install directory, the
-record of what is installed, and checking an install against it. Each OS's build of an app is its
+record of what is installed, checking an install against it, and sharing the desktop Steam client's
+libraries (see Steam's libraries). Each OS's build of an app is its
 own install, with its own record and folder; a game can have its Windows and macOS builds side by
 side.
 
 ## install
 
-`fumarole install <appid> [--os windows|macos|linux] [--path DIR] [--json]`
+`fumarole install <appid> [--os windows|macos|linux] [--library DIR | --path DIR] [--json]`
 
 1. Licences (`account::Licences`) must grant the app; a free app without one gets its free licence
    first (`obtain`). PICS app info (`account::ProductInfo`) gives
    `depots`, `common/name`, `config/installdir` and `depots/branches/public/buildid`.
 2. Depot choice (`depots.*`): every numeric child of `depots` whose `config/oslist` contains the OS
    (default: the preferred installed build's, see Records, else the host's), whose `config/osarch` is `64` and whose `config/language` is `english`, when
-   those keys are present; `lowviolence` depots are skipped. Depots with `sharedinstall`
+   those keys are present; `lowviolence` depots and those of Steam China (`config/realm`) are skipped. Depots with `sharedinstall`
    (Steamworks redistributables such as 228990/229000) are not the game's: see step 8. A depot must appear in an active licence's package `depotids`
    (or `appids`). The manifest is `manifests/public/gid` (or the branch's value in older app info);
    `depotfromapp` names the app whose keys cover the depot.
@@ -58,6 +59,74 @@ Resume: the install record is written with state `installing` before any downloa
 chunk whose range is inside it and whose bytes pass the Adler-32 check is kept; only the rest is
 fetched. The same pass repairs a damaged file.
 
+Where it goes: `--path`; else where the build already is, as fumarole's install or Steam's; else its
+place in the Steam library `--library` names, the one `fumarole libraries --default DIR` chose
+(`<config dir>/library`), or Steam's own first. Without Steam it is `<data>/apps/<os>/<installdir>`.
+What fumarole installs for itself (shared depots, the signed steamclient of appid 1007) always goes
+under `<data>/apps`. One command at a time works on an app (`installed/<appid>.lock`).
+
+## Steam's libraries
+
+`steam_libraries.*` owns them; `steam_installs.*` reads and composes Steam's manifest,
+`steamapps/appmanifest_<appid>.acf`; `installs.*` joins fumarole's records with Steam's.
+
+**Which build is Steam's.** Steam's manifest names no OS: only its depot ids tell a Windows build from
+a Linux one. Which one Steam downloads on Linux is decided outside it: by the player's tool for the app
+(`config/config.vdf`, `CompatToolMapping/<appid>/name`), else Valve's
+(`extended/app_mappings/<appid>/tool` in the app info of 891390), else the native build where there is
+one. A Proton tool means the Windows build. (Read 2026-12-24 from the 46 manifests of a Fedora desktop:
+Borderlands 2 has its Windows depots by the player's choice and Hollow Knight by Valve's, and neither
+manifest differs from a native one in any key.) `SteamLibraries::keeps` applies this: the build Steam has
+installed, else the one it would download.
+
+- A build Steam keeps goes to `common/<installdir>` and gets Steam's manifest: one install, both
+  clients' own.
+- Any other goes to `common/<installdir> (<os>)` beside it, with no manifest, so neither client writes
+  over the other's.
+
+**The manifest** (`app_state`) has the keys Steam writes for a finished install, without those about its
+last download: the shape Steam's own have when `DownloadType` is 0. `installdir` is app info's
+`config/installdir`; `SizeOnDisk` the depots' sum; `SharedDepots` the app's `sharedinstall` depots for
+the OS; `InstallScripts` the first file of each depot flagged `0x100`; `LastOwner` the account. An
+earlier manifest's `LastPlayed`, `LastOwner`, `UserConfig` and update settings are kept, and its
+language is the one fumarole installs. The record holds what the manifest needs (`steam` block) and the
+manifest itself (`AppState` block).
+
+**Order.** An install or update saves its record as `installing`, removes the manifest, changes the
+files, writes the manifest (whole, by rename), then marks the record `installed`. Stopped in between, no
+manifest is there for Steam to act on, and the next run goes on.
+
+**While Steam runs** (`steam_client.*`: a process of this user whose program is `steam`), an install it
+has a manifest of is not changed: the command exits 69 with nothing touched. A game new to Steam gets
+its manifest at once, and Steam reads it at its next start. An install Steam has not finished
+downloading, or follows a beta branch of, is refused too.
+
+**Seen by the other.** A record whose install Steam updated reads as Steam's manifest has it. One whose
+manifest is gone, or is now another OS's build, is no longer listed. A record on a drive that is not
+there stays as it was.
+
+## move
+
+`fumarole move <appid> [--os OS] --library DIR [--json]` (`install_move.*`) takes a finished install,
+fumarole's or Steam's, to another library.
+
+1. The target must not be another app's folder, or Steam's other build. If something is there already,
+   every file the install has must be missing or the same; else nothing is changed.
+2. On one drive the folder is renamed. Across drives the record notes `movingto`; each file is written
+   beside its place, synced, read back and compared, then named; a file already there is compared and
+   kept. The old folder must still be as it was at the start, else the move stops there.
+3. Steam's old manifest goes, the new one is written, and the record points at the copy with the old
+   folder as `movedfrom`.
+4. The old folder's files that the copy has are removed; anything else in it stays.
+
+Stopped anywhere, the folder the record names is whole, and the same command finishes the move. Moving
+an install to where it is only gives it Steam's manifest.
+
+## libraries
+
+`fumarole libraries [--default DIR] [--json]` lists the Steam libraries that are there, with free space
+and the default for new installs, which `--default` sets.
+
 ## Records
 
 Under the data directory (`$XDG_DATA_HOME/fumarole` on Linux, Lucent's user-data directory on
@@ -65,17 +134,20 @@ macOS): `installed/<appid>/<os>.vdf`, one per build (KeyValues: appid, name, pat
 language, buildid, state `installing`/`installed`, depots with manifest gid and size), and
 `manifests/<depot>_<gid>.manifest` (the manifest with clear names, same sectioned format). Opening
 the store moves a record of the older one-build layout, `installed/<appid>.vdf`, to its OS's name;
-its folder stays. A new build's folder is `<data>/apps/<os>/<installdir>`.
+its folder stays.
 
 A command given no `--os` takes the app's preferred build: the host's OS if installed, else Windows,
-else the first recorded (`InstallStore::load`).
+else the first recorded (`preferred_build`).
 
 ## installed
 
-`fumarole installed [--json]` lists every recorded build from the store alone, with no network and
-no account (`InstallStore::all`), by appid, then OS. Text: `appid os state path`, tab-separated.
-JSON: one array of `{"app_id","name","os","path","state","build_id"}`, `state` being `installed`
-or `installing`. Front ends list installs with it rather than reading `installed/`. Painted Wall (5bccd42e) reads only this output; the JSON fields are a contract with it, so
+`fumarole installed [--json]` lists every build fumarole has a record of, as Steam's manifests on
+this machine say it is now, with no network and no account (`Installs::all`), by appid, then OS. A game
+in both clients' records is one entry. Installs only Steam has a record of are not in it: their OS is not
+known without app info; `updates --json` has them. Text: `appid os state path`, tab-separated.
+JSON: one array of `{"app_id","name","os","path","state","build_id","launchable","library","steam"}`, `state` being
+`installed` or `installing`, `library` the Steam library the folder is in (`""` outside them) and
+`steam` whether it is Steam's install too. Front ends list installs with it rather than reading `installed/`. Painted Wall (5bccd42e) reads only this output; the JSON fields are a contract with it, so
 any change goes to its agent before it lands.
 
 ## verify
@@ -87,11 +159,16 @@ files by size). Exit status 0 only when nothing is missing or wrong and the inst
 ## uninstall
 
 `fumarole uninstall <appid> [--os OS]` removes the files the build's manifests list and the
-directories left empty (`install_removal`), then the build's folder when nothing else is in it,
-then its record. Without `--os` every build goes. Files the game wrote there (saves) stay, and the
-folder with them. The manifests stay. A build fumarole did not install is refused.
+directories left empty (`install_removal`), then the build's folder when nothing else is in it, Steam's
+manifest of it and its record. Steam's `compatdata`, `workshop` and other games stay. Without `--os`
+every build fumarole has goes; where it has none, Steam's install does. Files the game wrote there (saves) stay, and the
+folder with them. fumarole's saved manifests stay. Manifests it lacks (a build Steam installed or updated) are fetched
+first, which signs in.
 
 ## Check it
+
+`build/agent/tests/steam_library_test DIR` runs the library rules, uninstall and moves killed at many
+points on a made-up Steam under DIR.
 
 `fumarole install 357300 --os windows --path scratch/install/Snakebird` logs the depot, chunks to
 fetch and MiB/s every 5 s; `fumarole verify 357300` reports `0 missing, 0 wrong`. Interrupt an
