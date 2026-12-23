@@ -11,12 +11,14 @@
 | `src/cm/directory.*` | CM server list from `ISteamDirectory/GetCMListForConnect`. |
 | `src/cm/client.*` | CM connection: protobuf framing, `CMsgMulti`, jobs, service calls, heartbeat. See `docs/cm.md`. |
 | `src/cm/emsg.h` | EMsg ids and protocol constants. |
-| `src/account/token_store.*` | Stored account name, steam id and refresh token (0600 file); the account as `auth --export`'s JSON line and back. |
+| `src/account/token_store.*` | Stored account name, steam id and refresh token (0600 file), and when Steam first refused them; the account as `auth --export`'s JSON line and back. |
 | `src/account/qr_image.*` | QR code PNG writer. |
 | `src/account/qr_sign_in.*` | IAuthentication QR sign-in flow. See `docs/account.md`. |
 | `src/account/steam_login.*` | Reuses the desktop Steam client's saved login (loginusers.vdf most-recent account, local.vdf ConnectCache token). See `docs/account.md`. |
 | `src/account/session.*` | Refresh-token logon, licence list, the free licence of a free app and game connect tokens. |
-| `src/account/logon_refusal.*` | What a refused logon means: the stored sign-in refused for now, or a refusal. `tests/logon_refusal_test.cpp` checks it. |
+| `src/account/logon_refusal.*` | The refusals: `LogonRefused` with its EResult, `SignInsRefused` (wait), `SignInEnded` (sign in again). |
+| `src/account/refresh_token.*` | A refresh token's own expiry, from its `exp` claim. |
+| `src/account/stored_sign_in.*` | The stored sign-in for a logon: none, run out, accepted, or refused for now or for too long. `tests/logon_refusal_test.cpp` checks it. |
 | `src/account/web_login.*` | The account's Steam web login (`steamLoginSecure`) from its refresh token, for `fumarole web-session`. See `docs/account.md`. |
 | `src/account/product_info.*` | PICS product info: app and package KeyValues, app access tokens. |
 | `src/account/licences.*` | Licences to owned app and depot ids (package info); app names; the systems an app ships for (`app_oslist`: its `common/oslist`, else its depots', else Windows). |
@@ -98,10 +100,10 @@
 | `src/cli/app_cloud.*` | One app's cloud for the CLI: paths composed from config, prefix and install; launch/exit signals and sync. |
 | `src/cli/main.cpp` | `fumarole` CLI entry point: usage and the dispatch of each command to its owner below; nothing else. |
 | `src/cli/arguments.*` | Argument words every command shares: app id, build OS. |
-| `src/cli/signed_in_account.*` | The stored account, or the "run `fumarole auth`" refusal. |
-| `src/cli/account_commands.*` | `auth` (`--from-steam`, `--qr`, `--export`, `--import`, `--status`), `list`, `web-session`, `ticket`, `stats`. |
+| `src/cli/account_commands.*` | `auth` (`--from-steam`, `--qr`, `--export`, `--import`, `--status`), `web-session`, `ticket`, `stats`. |
 | `src/cli/cloud_command.*` | `cloud`: arguments, sync or backup, the conflict exit status. |
-| `src/cli/install_commands.*` | `installed`, `install`, `updates`, `update`, `verify`, `repair`, `uninstall`. |
+| `src/cli/install_commands.*` | `installed`, `install`, `update`, `verify`, `repair`, `uninstall`. |
+| `src/cli/library_command.*` | `list`, `updates`, and `library`, both in one logon. |
 | `src/cli/launch_command.*` | `launch`: arguments, sign-in and cloud around the game, the SteamStub provision, `--json` plan. |
 | `src/cli/prefix_command.*` | `prefix start\|stop`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |

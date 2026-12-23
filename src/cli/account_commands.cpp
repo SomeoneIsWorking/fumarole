@@ -4,10 +4,10 @@
 #include "account/qr_sign_in.h"
 #include "account/session.h"
 #include "account/steam_login.h"
+#include "account/stored_sign_in.h"
 #include "account/tickets.h"
 #include "account/token_store.h"
 #include "account/web_login.h"
-#include "cli/signed_in_account.h"
 #include "cm/client.h"
 #include "stats/user_stats.h"
 
@@ -21,7 +21,6 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
-#include <vector>
 
 namespace fumarole::cli {
 
@@ -86,50 +85,12 @@ int import_account(const Config& config) {
     return keep_signed_in(config, account::account_from_json(text));
 }
 
-int list(const Config& config, bool json) {
-    account::TokenStore store(config.config_dir());
-    cm::Client client;
-    account::Session session(client, stored_or_throw(store));
-    account::Licences licences(session);
-    std::vector<std::uint32_t> ids(licences.owned_apps().begin(), licences.owned_apps().end());
-    std::string out = "[";
-    for (const account::AppInfo& app : licences.describe(ids)) {
-        if (app.type != "Game" && app.type != "game") {
-            continue;
-        }
-        if (!json) {
-            std::printf("%u\t%s\n", app.app_id, app.name.c_str());
-            continue;
-        }
-        out += (out.size() == 1 ? "" : ",");
-        out += "{\"app_id\":" + std::to_string(app.app_id) +
-               ",\"name\":" + lucent::text::json_quote(app.name) + ",\"os\":[";
-        std::string_view oslist = app.oslist;
-        bool first = true;
-        while (!oslist.empty()) {
-            std::size_t comma = oslist.find(',');
-            std::string_view os = oslist.substr(0, comma);
-            if (!os.empty()) {
-                out += (first ? "" : ",") + lucent::text::json_quote(os);
-                first = false;
-            }
-            oslist = comma == std::string_view::npos ? "" : oslist.substr(comma + 1);
-        }
-        out += "]}";
-    }
-    if (json) {
-        std::printf("%s]\n", out.c_str());
-    }
-    return 0;
-}
-
 // Prints the account's web login as JSON for a caller that signs in to a site through Steam.
 int web_session(const Config& config) {
-    account::TokenStore store(config.config_dir());
-    account::StoredAccount stored = stored_or_throw(store);
+    const account::StoredSignIn sign_in(config.config_dir());
     cm::Client client;
-    account::Session session(client, stored);
-    account::WebLogin login = account::web_login(session, stored);
+    account::Session session(client, sign_in);
+    account::WebLogin login = account::web_login(session, sign_in.account());
     std::printf("{\"steamid\":\"%s\",\"steamLoginSecure\":%s}\n",
                 std::to_string(login.steam_id).c_str(),
                 lucent::text::json_quote(login.login_secure).c_str());
@@ -137,9 +98,9 @@ int web_session(const Config& config) {
 }
 
 int ticket(const Config& config, std::uint32_t app_id) {
-    account::TokenStore store(config.config_dir());
+    const account::StoredSignIn sign_in(config.config_dir());
     cm::Client client;
-    account::Session session(client, stored_or_throw(store));
+    account::Session session(client, sign_in);
     account::Licences licences(session);
     lucent::info("ticket", "app {} owned per licence list: {}", app_id,
                  licences.owns(app_id) ? "yes" : "no");
@@ -172,9 +133,9 @@ int ticket(const Config& config, std::uint32_t app_id) {
 
 // Read-only: the account's stats and achievements for an app as Steam holds them.
 int stats(const Config& config, std::uint32_t app_id) {
-    account::TokenStore tokens(config.config_dir());
+    const account::StoredSignIn sign_in(config.config_dir());
     cm::Client client;
-    account::Session session(client, stored_or_throw(tokens));
+    account::Session session(client, sign_in);
     stats::UserStats user_stats(client, app_id, session.steam_id());
     int eresult = user_stats.load();
     if (eresult != cm::kResultOk) {

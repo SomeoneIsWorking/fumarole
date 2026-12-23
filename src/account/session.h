@@ -1,5 +1,6 @@
 #pragma once
 
+#include "account/stored_sign_in.h"
 #include "account/token_store.h"
 #include "cm/client.h"
 
@@ -28,8 +29,10 @@ inline constexpr int kOsTypeLinuxUnknown = -203;
 class Session {
   public:
     // `client_instance_id` asks to continue an earlier logon's client instance (0: a new one).
-    // Throws `SignInsRefused` or `LogonRefused` (`account/logon_refusal.h`) when Steam refuses.
+    // Throws `LogonRefused` when Steam refuses.
     Session(cm::Client& client, const StoredAccount& account, std::uint64_t client_instance_id = 0);
+    // With the stored sign-in, which gets Steam's answer; throws as `StoredSignIn::refused` does.
+    Session(cm::Client& client, const StoredSignIn& sign_in, std::uint64_t client_instance_id = 0);
     ~Session();
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;

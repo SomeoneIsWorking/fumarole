@@ -13,7 +13,7 @@
 namespace fumarole::account {
 
 TokenStore::TokenStore(std::filesystem::path config_dir)
-    : dir_(std::move(config_dir)), path_(dir_ / "account") {
+    : dir_(std::move(config_dir)), path_(dir_ / "account"), refused_since_(dir_ / "refused-since") {
 }
 
 std::optional<StoredAccount> TokenStore::load() const {
@@ -41,7 +41,6 @@ std::optional<StoredAccount> TokenStore::load() const {
     if (account.account_name.empty() || account.refresh_token.empty()) {
         throw std::runtime_error(path_.string() + " is incomplete; sign in again");
     }
-    account.accepted = true;
     return account;
 }
 
@@ -54,6 +53,25 @@ void TokenStore::save(const StoredAccount& account) const {
          << "steam_id=" << account.steam_id << '\n'
          << "refresh_token=" << account.refresh_token << '\n';
     fs::write_file_atomically(path_, text.str(), fs::kPrivateFile);
+    clear_refused_since();
+}
+
+std::optional<std::chrono::sys_seconds> TokenStore::refused_since() const {
+    std::ifstream in(refused_since_);
+    std::int64_t seconds = 0;
+    if (!(in >> seconds)) {
+        return std::nullopt;
+    }
+    return std::chrono::sys_seconds(std::chrono::seconds(seconds));
+}
+
+void TokenStore::save_refused_since(std::chrono::sys_seconds since) const {
+    fs::write_file_atomically(
+        refused_since_, std::to_string(since.time_since_epoch().count()) + '\n', fs::kPrivateFile);
+}
+
+void TokenStore::clear_refused_since() const {
+    std::filesystem::remove(refused_since_);
 }
 
 std::string account_json(const StoredAccount& account) {
@@ -72,7 +90,7 @@ StoredAccount account_from_json(std::string_view text) {
         token->string() == nullptr || name->string()->empty() || token->string()->empty()) {
         throw std::runtime_error("the sign-in given is not an account `auth --export` printed");
     }
-    StoredAccount account{*name->string(), 0, *token->string(), false};
+    StoredAccount account{*name->string(), 0, *token->string()};
     if (id != nullptr && id->string() != nullptr) {
         const std::string& digits = *id->string();
         auto [end, ec] =

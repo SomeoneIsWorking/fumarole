@@ -2,9 +2,8 @@
 
 #include "account/product_info.h"
 #include "account/session.h"
-#include "account/token_store.h"
+#include "account/stored_sign_in.h"
 #include "cli/arguments.h"
-#include "cli/signed_in_account.h"
 #include "cloud/cloud_backup.h"
 #include "cloud/cloud_service.h"
 #include "cm/client.h"
@@ -48,7 +47,7 @@ std::optional<CloudArguments> parse_cloud(int argc, char** argv) {
 }
 
 int cloud_files(const Config& config, const CloudArguments& arguments) {
-    account::TokenStore tokens(config.config_dir());
+    const account::StoredSignIn sign_in(config.config_dir());
     cm::Client client;
     // After the game, continue the client instance that signalled its launch.
     std::uint64_t instance =
@@ -58,7 +57,7 @@ int cloud_files(const Config& config, const CloudArguments& arguments) {
                   .load()
                   .value_or(0)
             : 0;
-    account::Session session(client, stored_or_throw(tokens), instance);
+    account::Session session(client, sign_in, instance);
     if (arguments.backup) {
         cloud::CloudService service(session);
         cloud::back_up(service, arguments.app_id, *arguments.backup);

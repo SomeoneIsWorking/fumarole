@@ -45,6 +45,7 @@ podman image (`tools/containers/linux-steamclient`, built on first use) into
     fumarole install <appid> [--os windows|macos|linux] [--path DIR] [--json]
                                 # download the app's depots for that OS (default: this one); rerun to resume;
                                 # --json prints a progress line a second, then the installed record
+    fumarole library --json     # list and updates together, from one sign-in
     fumarole updates [--json]   # each install, fumarole's and the Steam client's, against Steam's public
                                 # branch: build, latest build and whether it needs an update
     fumarole update <appid> [--os OS] [--json]

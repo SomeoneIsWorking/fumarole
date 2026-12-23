@@ -9,7 +9,7 @@ macOS Wine.
 | CM connection over WebSocket (directory, hello, protobuf framing, multi, jobs) | verified: connects and answers unauthenticated service calls |
 | QR sign-in (BeginAuthSessionViaQR, poll) | partial: QR written; waiting on approval |
 | Sign-in from the desktop client's saved login (`auth --from-steam`) | verified: recovers the refresh token from local.vdf and logs on |
-| Refresh-token logon, licence list | verified: logs on, 448 licences resolved to owned apps. Steam refusing the stored sign-in for a while is told apart (exit 75), in a test only (`docs/issues/many-logons-refused.md`) |
+| Refresh-token logon, licence list | verified: logs on, 448 licences resolved to owned apps. Steam refusing the stored sign-in for a while (exit 75) and a sign-in that ran out or was refused for a day (exit 77) are told apart, in a test only; `library --json` is not yet run against Steam (`docs/issues/many-logons-refused.md`) |
 | `fumarole list` | verified: 406 owned games (Half-Life 2, Team Fortress 2, Dota 2, Terraria, ...) |
 | Ownership answers to a game (`BIsDlcInstalled`, `BIsSubscribedApp`) | verified: Vampire Survivors and Upload Labs ask per DLC; answers follow the licence list (owned DLC true, others false) |
 | App ownership tickets | verified: well-formed, steam id and app id match, future expiry |

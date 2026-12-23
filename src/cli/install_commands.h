@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 
-// `installed`, `install`, `updates`, `update`, `verify`, `repair` and `uninstall`: the builds on
+// `installed`, `install`, `update`, `verify`, `repair` and `uninstall`: the builds on
 // disk.
 namespace fumarole::cli {
 
@@ -29,7 +29,6 @@ std::optional<BuildArguments> parse_build(int argc, char** argv, bool json_allow
 
 int installed(const Config& config, bool json);
 int install(const Config& config, const InstallArguments& arguments);
-int updates(const Config& config, bool json);
 int update(const Config& config, const BuildArguments& arguments);
 int verify(const Config& config, const BuildArguments& arguments);
 int repair(const Config& config, const BuildArguments& arguments);

@@ -11,6 +11,8 @@ add_library(fumarole_session STATIC
     cm/client.cpp
     account/token_store.cpp
     account/logon_refusal.cpp
+    account/refresh_token.cpp
+    account/stored_sign_in.cpp
     account/session.cpp
     account/product_info.cpp
     account/licences.cpp
@@ -227,8 +229,9 @@ target_link_libraries(fumarole_core
 target_compile_options(fumarole_session PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 
-add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp cli/signed_in_account.cpp
+add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp
     cli/account_commands.cpp cli/cloud_command.cpp cli/install_commands.cpp cli/launch_command.cpp
+    cli/library_command.cpp
     cli/prefix_command.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)
 target_compile_options(fumarole PRIVATE -Wall -Wextra)

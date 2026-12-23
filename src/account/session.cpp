@@ -88,7 +88,7 @@ Session::Session(cm::Client& client, const StoredAccount& account, std::uint64_t
     }
     cm::Packet packet = response.get();
     auto body = packet.parse<CMsgClientLogonResponse>();
-    check_logon(body.eresult(), body.eresult_extended(), account);
+    check_logon(body.eresult(), body.eresult_extended());
     steam_id_ = packet.header.steamid();
     cell_id_ = body.cell_id();
     server_time_at_logon_ = body.rtime32_server_time();
@@ -105,6 +105,13 @@ Session::Session(cm::Client& client, const StoredAccount& account, std::uint64_t
                         : body.heartbeat_seconds();
     client_.start_heartbeat(std::chrono::seconds(std::max(heartbeat, 5)));
     lucent::info("session", "logged on, heartbeat {} s", heartbeat);
+}
+
+Session::Session(cm::Client& client, const StoredSignIn& sign_in, std::uint64_t client_instance_id)
+try : Session(client, sign_in.account(), client_instance_id) {
+    sign_in.accepted();
+} catch (const LogonRefused& refusal) {
+    sign_in.refused(refusal);
 }
 
 Session::~Session() {

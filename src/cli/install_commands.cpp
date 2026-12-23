@@ -2,13 +2,11 @@
 
 #include "account/product_info.h"
 #include "account/session.h"
-#include "account/token_store.h"
+#include "account/stored_sign_in.h"
 #include "cli/arguments.h"
-#include "cli/signed_in_account.h"
 #include "cm/client.h"
 #include "content/install_removal.h"
 #include "content/steam_installs.h"
-#include "content/updates.h"
 #include "content/verifier.h"
 #include "launch/native_launch.h"
 
@@ -18,7 +16,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
-#include <map>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -53,13 +50,6 @@ void print_install_json(const content::InstallReport& report) {
     std::printf("%s\n", out.c_str());
 }
 
-// Whether two install folders are the same, however each is spelt.
-bool same_folder(const std::filesystem::path& a, const std::filesystem::path& b) {
-    std::error_code error;
-    return std::filesystem::weakly_canonical(a, error) ==
-           std::filesystem::weakly_canonical(b, error);
-}
-
 } // namespace
 
 // `installed`: every build fumarole recorded, from the store alone (no network, no account).
@@ -88,9 +78,9 @@ int installed(const Config& config, bool json) {
 }
 
 int install(const Config& config, const InstallArguments& arguments) {
-    account::TokenStore tokens(config.config_dir());
+    const account::StoredSignIn sign_in(config.config_dir());
     cm::Client client;
-    account::Session session(client, stored_or_throw(tokens));
+    account::Session session(client, sign_in);
     content::InstallStore store(config.data_dir());
     content::Installer installer(session, store, config.data_dir() / "apps");
     content::InstallRequest request = arguments.request;
@@ -121,83 +111,6 @@ int install(const Config& config, const InstallArguments& arguments) {
     return 0;
 }
 
-// `updates`: each install, fumarole's and the desktop Steam client's, checked against the public
-// branch on Steam's servers. A Steam install fumarole has updated is fumarole's record.
-int updates(const Config& config, bool json) {
-    struct Checked {
-        content::InstallRecord record;
-        const char* source;
-    };
-    std::vector<Checked> checked;
-    for (content::InstallRecord& record : content::InstallStore(config.data_dir()).all()) {
-        if (record.complete) {
-            checked.push_back({std::move(record), "fumarole"});
-        }
-    }
-    std::vector<content::SteamInstall> steam = content::steam_installs(config.steam_roots());
-    std::erase_if(steam, [&checked](const content::SteamInstall& install) {
-        return std::ranges::any_of(checked, [&install](const Checked& known) {
-            return known.record.app_id == install.app_id &&
-                   same_folder(known.record.path, install.path);
-        });
-    });
-    std::vector<std::uint32_t> ids;
-    for (const Checked& known : checked) {
-        ids.push_back(known.record.app_id);
-    }
-    for (const content::SteamInstall& install : steam) {
-        ids.push_back(install.app_id);
-    }
-    std::ranges::sort(ids);
-    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
-    // Nothing installed is nothing to ask Steam about, so no logon.
-    if (ids.empty()) {
-        if (json) {
-            std::printf("[]\n");
-        }
-        return 0;
-    }
-    account::TokenStore tokens(config.config_dir());
-    cm::Client client;
-    account::Session session(client, stored_or_throw(tokens));
-    const std::map<std::uint32_t, kv::Node> infos =
-        account::ProductInfo(session.client()).apps(ids);
-    for (const content::SteamInstall& install : steam) {
-        const auto info = infos.find(install.app_id);
-        if (info != infos.end()) {
-            checked.push_back({content::record_of(install, info->second), "steam"});
-        }
-    }
-    std::string out = "[";
-    for (const Checked& known : checked) {
-        const content::InstallRecord& record = known.record;
-        const auto info = infos.find(record.app_id);
-        if (info == infos.end()) {
-            continue;
-        }
-        const std::string latest = content::latest_build(info->second);
-        const bool behind = content::behind(record.depots, info->second);
-        if (!json) {
-            std::printf("%u\t%s\t%s\t%s\t%s\t%s\n", record.app_id, record.platform.os.c_str(),
-                        known.source, behind ? "update" : "current", latest.c_str(),
-                        record.path.string().c_str());
-            continue;
-        }
-        out += (out.size() == 1 ? "" : ",");
-        out += "{\"app_id\":" + std::to_string(record.app_id) +
-               ",\"name\":" + lucent::text::json_quote(record.name) +
-               ",\"os\":" + lucent::text::json_quote(record.platform.os) +
-               ",\"path\":" + lucent::text::json_quote(record.path.string()) + ",\"source\":\"" +
-               known.source + "\",\"build_id\":" + lucent::text::json_quote(record.build_id) +
-               ",\"latest_build_id\":" + lucent::text::json_quote(latest) +
-               ",\"update\":" + (behind ? "true" : "false") + "}";
-    }
-    if (json) {
-        std::printf("%s]\n", out.c_str());
-    }
-    return 0;
-}
-
 // `update`: brings an installed build up to the public branch where it is, fumarole's install of it
 // (the `--os` build, else the preferred one) or else the desktop Steam client's, fetching only what
 // changed. A Steam client's install is fumarole's record from then on.
@@ -212,9 +125,9 @@ int update(const Config& config, const BuildArguments& arguments) {
         request.path = record->path;
     } else if (std::optional<content::SteamInstall> steam =
                    content::find_steam_install(arguments.app_id, config.steam_roots())) {
-        account::TokenStore tokens(config.config_dir());
+        const account::StoredSignIn sign_in(config.config_dir());
         cm::Client client;
-        account::Session session(client, stored_or_throw(tokens));
+        account::Session session(client, sign_in);
         const kv::Node info = account::ProductInfo(session.client()).app(arguments.app_id);
         request.platform.os = content::record_of(*steam, info).platform.os;
         request.path = steam->path;
@@ -238,9 +151,9 @@ int verify(const Config& config, const BuildArguments& arguments) {
                                      (arguments.os.empty() ? "" : arguments.os + " ") +
                                      "build installed by fumarole or Steam");
         }
-        account::TokenStore tokens(config.config_dir());
+        const account::StoredSignIn sign_in(config.config_dir());
         cm::Client client;
-        account::Session session(client, stored_or_throw(tokens));
+        account::Session session(client, sign_in);
         const kv::Node info = account::ProductInfo(session.client()).app(app_id);
         record = content::record_of(*steam, info);
         content::Installer(session, store, config.data_dir() / "apps")

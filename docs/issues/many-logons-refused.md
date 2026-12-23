@@ -34,15 +34,15 @@ openSU's calls (its `src/`):
 
 | Call | Caller | Logons |
 | --- | --- | --- |
-| `list --json` | `library/steam.cpp:Provider::listOwned`, at start and the player's refresh | 1 |
-| `updates --json` | `library/steam.cpp:Provider::markUpdates`, at start, refresh, a changed install and every 30 min of listing | 1 |
+| `library --json` | `library/steam.cpp:Provider::askLibrary`, at start and the player's refresh; `list` and `updates` before plan 18's step 2 | 1, was 2 |
+| `updates --json` | `library/steam.cpp:Provider::markUpdates`, for a changed install and every 30 min of listing | 1 |
 | `launch` | `launch/handoff.cpp:Handoff::beginScope` | 3 |
 | `install` (updates too) | `app/fumarole_install_job.cpp` | 1 |
 | `web-session` | `app/steamgriddb_account.cpp`, on Connect SteamGridDB | 1 |
 | `auth --qr`, `--from-steam`, `--import` | `app/fumarole_sign_in.cpp` | 1 |
 | `prefix start`/`stop`, `installed`, `auth --status`, `auth --export`, `uninstall` | `library/wine.cpp`, `library/fumarole_installs.cpp`, `app/uninstall_job.cpp` | 0 |
 
-A hidden test run starts openSU and one game: 2 + 3 = 5 logons, so 113 is about 22 runs. openSU
+A hidden test run starts openSU and one game: 2 + 3 = 5 logons then, so 113 is about 22 runs; 4 now. openSU
 runs no `cloud` or `launch --json` of its own.
 
 While Steam refused, openSU asked again every 2 minutes and at every other listing, with `list` and then
@@ -50,22 +50,28 @@ While Steam refused, openSU asked again every 2 minutes and at every other listi
 
 ## Done
 
-- `account/logon_refusal.*:check_logon` tells the two refusals apart. Only a sign-in Steam accepted is
-  ever stored, so EResult 5 for the stored one is `SignInsRefused`: "Steam is refusing sign-ins for
-  now. Try again later.", exit status 75. The stored sign-in is not touched. For a new one it stays
-  "logon refused with EResult 5".
+- `account/stored_sign_in.*` says what Steam's answer means for the stored sign-in, which Steam accepted
+  once or it would not be stored. EResult 5 is "Steam is refusing sign-ins for now. Try again later.",
+  exit status 75. For a sign-in that is not stored yet it stays "logon refused with EResult 5".
+- The wait is no dead end. The time of the first refusal is kept beside the account (`refused-since`)
+  and removed by an accepted logon or a new sign-in. After 24 hours the words are "Steam has refused this
+  sign-in since <time>. Sign in to Steam again.", exit status 77. The 24 hours is a choice, not something
+  measured: the one refusal seen lasted 20 to 100 minutes.
+- A refresh token whose own `exp` has passed (`account/refresh_token.*`) is "sign in again", exit 77,
+  before any connection.
+- None of these changes the stored sign-in; it stays until a new one is accepted.
 - openSU shows those words for a launch, an install, a listing and Connect SteamGridDB, keeps the
-  games listed, and asks again after 30 minutes or at the player's refresh (openSU issue 431).
-- `updates` with nothing installed logs on no more.
-
-A launch still makes 3 logons: none can go without sharing a session across the game's run, which is
-[plan 18](../plans/fewer-logons-per-launch.md) and waits for a decision.
+  games listed, offers the new sign-in on 77, and asks again after 30 minutes or at the player's
+  refresh (openSU issue 431).
+- `library --json` answers `list` and `updates` in one logon, and openSU's start uses it
+  ([plan 18](../plans/fewer-logons-per-launch.md), step 2). `updates` with nothing installed logs on no
+  more.
 
 ## Left
 
-- Plan 18.
-- The refusal seen in the product: only made-up accounts and stand-ins have shown it. How Steam
-  answers a stored sign-in that ran out or was revoked is not known; if that is EResult 5 as well, the
-  player is told to wait when a new sign-in is what helps.
+- Plan 18's step 1: a launch still makes 3 logons.
+- The refusals and `library` seen in the product: only made-up tokens and stand-ins have shown them.
+- How Steam answers a revoked sign-in is not known. With EResult 5 the player is told to wait for the
+  first 24 hours.
 
 Until then test runs that log on are few and spaced (openSU `docs/plans/hidden-game-runs.md`).

@@ -3,10 +3,9 @@
 #include "account/licences.h"
 #include "account/product_info.h"
 #include "account/session.h"
-#include "account/token_store.h"
+#include "account/stored_sign_in.h"
 #include "cli/arguments.h"
 #include "cli/cloud_command.h"
-#include "cli/signed_in_account.h"
 #include "cm/client.h"
 #include "content/installer.h"
 #include "content/redistributables.h"
@@ -117,9 +116,9 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     content::Redistributables redistributables;
     launch::WineLaunchRequest wine_request = arguments.request;
     {
-        account::TokenStore tokens(config.config_dir());
+        const account::StoredSignIn sign_in(config.config_dir());
         cm::Client client;
-        account::Session session(client, stored_or_throw(tokens));
+        account::Session session(client, sign_in);
         account::Licences licences(session);
         kv::Node info = account::ProductInfo(client).app(arguments.app_id);
         if (steam_install) {

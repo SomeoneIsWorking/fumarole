@@ -1,6 +1,6 @@
 #include "steamclient/connection.h"
 
-#include "account/token_store.h"
+#include "account/stored_sign_in.h"
 
 #include <lucent/log.h>
 
@@ -17,22 +17,19 @@ constexpr auto kFriendsListTimeout = std::chrono::seconds(10);
 
 Connection::Connection(const Config& config, Callbacks& callbacks)
     : callbacks_(callbacks), app_id_(config.app_id().value_or(0)) {
-    std::optional<account::StoredAccount> stored;
+    std::optional<account::StoredSignIn> sign_in;
     try {
-        stored = account::TokenStore(config.config_dir()).load();
+        sign_in.emplace(config.config_dir());
     } catch (const std::exception& failure) {
-        lucent::error("steamclient", "stored account unreadable: {}", failure.what());
-    }
-    if (!stored) {
-        lucent::error("steamclient", "no fumarole account in {}; run `fumarole auth` first",
-                      config.config_dir().string());
+        lucent::error("steamclient", "no usable fumarole account in {}: {}",
+                      config.config_dir().string(), failure.what());
         state_ = State::Failed;
-        SteamServerConnectFailurePayload failure{cm::kResultFail, false};
-        callbacks_.post(kSteamServerConnectFailure, failure);
+        SteamServerConnectFailurePayload payload{cm::kResultFail, false};
+        callbacks_.post(kSteamServerConnectFailure, payload);
         return;
     }
-    stored_steam_id_ = stored->steam_id;
-    worker_ = std::thread([this, account = std::move(*stored)]() mutable {
+    stored_steam_id_ = sign_in->account().steam_id;
+    worker_ = std::thread([this, sign_in = std::move(*sign_in)]() mutable {
         auto signed_in = std::make_unique<Account>();
         try {
             lucent::info("steamclient", "signing in with fumarole's stored account");
@@ -50,7 +47,7 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
                                     steam_id, static_cast<std::int32_t>(
                                                   account::kPersonaChangeRelationshipChanged)});
             });
-            signed_in->session = std::make_unique<account::Session>(signed_in->client, account);
+            signed_in->session = std::make_unique<account::Session>(signed_in->client, sign_in);
             signed_in->licences = std::make_unique<account::Licences>(*signed_in->session);
             signed_in->tickets = std::make_unique<account::Tickets>(*signed_in->session);
             signed_in->auth_tickets =

@@ -5,6 +5,7 @@
 #include "cli/cloud_command.h"
 #include "cli/install_commands.h"
 #include "cli/launch_command.h"
+#include "cli/library_command.h"
 #include "cli/prefix_command.h"
 #include "config/config.h"
 #include "launch/steam_host.h"
@@ -24,6 +25,8 @@ namespace fumarole::cli {
 // Exit status when Steam refuses the stored sign-in for now: sysexits' "try again later", which a
 // launched game's own status is unlikely to be.
 constexpr int kSignInsRefusedStatus = 75;
+// Exit status when only signing in again helps: sysexits' "no permission".
+constexpr int kSignInEndedStatus = 77;
 
 namespace {
 
@@ -37,6 +40,7 @@ int usage(std::FILE* out = stderr) {
         "[--json] | --backup DIR\n"
         "       fumarole install <appid> [--os windows|macos|linux] [--path DIR] "
         "[--json]\n"
+        "       fumarole library --json\n"
         "       fumarole updates [--json] | update <appid> [--os OS] [--json]\n"
         "       fumarole verify <appid> [--os OS] [--json] | repair <appid> [--os OS] [--json]\n"
         "       fumarole uninstall <appid> [--os OS]\n"
@@ -54,12 +58,17 @@ int usage(std::FILE* out = stderr) {
         "JSON line on stdout, a secret; auth --import reads that line on stdin, logs on with it "
         "and\n"
         "stores it. Both exit non-zero with a message on stderr when there is no account.\n"
+        "library --json prints what list and updates do, from one sign-in: "
+        "{\"owned\":[...],\"updates\":[...]}.\n"
         "auth --status prints the stored account's name and exits 0, offline; with none it exits "
         "1.\n"
         "Each OS's build of a game is its own install. Without --os, uninstall removes every "
         "build;\n"
         "the others take the host's OS build, else Windows, else the one installed.\n"
-        "Exit status 75: Steam refuses the stored sign-in for now; try again later.\n");
+        "Exit status 75: Steam refuses the stored sign-in for now; try again later. 77: it ran out "
+        "or "
+        "has been\n"
+        "refused for a day; sign in again.\n");
     return out == stderr ? 2 : 0;
 }
 
@@ -96,6 +105,9 @@ int run(int argc, char** argv) {
     }
     if (command == "list" && (argc == 2 || (argc == 3 && std::string_view(argv[2]) == "--json"))) {
         return list(config, argc == 3);
+    }
+    if (command == "library" && argc == 3 && std::string_view(argv[2]) == "--json") {
+        return library(config);
     }
     if (command == "installed" &&
         (argc == 2 || (argc == 3 && std::string_view(argv[2]) == "--json"))) {
@@ -172,6 +184,9 @@ int main(int argc, char** argv) {
     } catch (const fumarole::account::SignInsRefused& refused) {
         lucent::error("fumarole", "{}", refused.what());
         return fumarole::cli::kSignInsRefusedStatus;
+    } catch (const fumarole::account::SignInEnded& ended) {
+        lucent::error("fumarole", "{}", ended.what());
+        return fumarole::cli::kSignInEndedStatus;
     } catch (const std::exception& failure) {
         lucent::error("fumarole", "{}", failure.what());
         return 1;

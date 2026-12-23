@@ -1,25 +1,36 @@
 #pragma once
 
 #include <stdexcept>
+#include <string>
 
 namespace fumarole::account {
 
-struct StoredAccount;
-
-// Steam refused a logon.
+// Steam refused a logon, with its EResult.
 class LogonRefused : public std::runtime_error {
   public:
-    using std::runtime_error::runtime_error;
+    LogonRefused(int eresult, int extended);
+    int eresult() const {
+        return eresult_;
+    }
+
+  private:
+    int eresult_;
 };
 
-// Steam refused a sign-in it accepted before, as it does for a while after many logons: waiting
-// helps, signing in again does not.
-class SignInsRefused : public LogonRefused {
+// Steam refuses the stored sign-in for a while, as it does after many logons: waiting helps,
+// signing in again does not.
+class SignInsRefused : public std::runtime_error {
   public:
     SignInsRefused();
 };
 
-// Throws what a logon response with `eresult` means for `account`; nothing when Steam accepted it.
-void check_logon(int eresult, int extended, const StoredAccount& account);
+// The stored sign-in is of no more use, and only signing in again helps.
+class SignInEnded : public std::runtime_error {
+  public:
+    using std::runtime_error::runtime_error;
+};
+
+// Throws `LogonRefused` unless a logon response's `eresult` accepts it.
+void check_logon(int eresult, int extended);
 
 } // namespace fumarole::account
