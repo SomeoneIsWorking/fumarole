@@ -42,6 +42,11 @@
   header. The response's steam id and session id stamp every later header. Each logon sends a
   logon ID of its own (a random obfuscated private IP), since Steam ends a session of the account
   whose logon ID a new logon repeats; so a game's session, `list` and `updates` run side by side.
+- A refused logon (`logon_refusal.*`): EResult 5 for the stored sign-in is Steam refusing for a while
+  after many logons (`docs/issues/many-logons-refused.md`), since only a sign-in Steam accepted is stored
+  (`StoredAccount::accepted`). It throws `SignInsRefused`, whose words say to try later, and the CLI
+  exits 75. Any other refusal, or that of a new sign-in, is `LogonRefused` with the EResult, exit 1.
+  Neither changes the stored sign-in.
 - Licences: Steam sends `ClientLicenseList` after logon. Licences flagged pending, expired,
   cancelled or not activated are dropped; the rest are resolved to app ids from the `appids` of
   their PICS package info (binary KeyValues after a 4-byte prefix), using each licence's access

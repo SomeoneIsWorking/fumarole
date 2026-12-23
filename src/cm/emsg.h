@@ -62,6 +62,7 @@ inline constexpr std::uint64_t kNoJob = ~0ULL;
 // EResult values the client branches on.
 inline constexpr int kResultOk = 1;
 inline constexpr int kResultFail = 2;
+inline constexpr int kResultInvalidPassword = 5;
 inline constexpr int kResultFileNotFound = 9;
 inline constexpr int kResultAccessDenied = 15;
 inline constexpr int kResultExpired = 27;

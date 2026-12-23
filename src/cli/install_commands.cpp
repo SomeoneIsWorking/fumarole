@@ -150,6 +150,13 @@ int updates(const Config& config, bool json) {
     }
     std::ranges::sort(ids);
     ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    // Nothing installed is nothing to ask Steam about, so no logon.
+    if (ids.empty()) {
+        if (json) {
+            std::printf("[]\n");
+        }
+        return 0;
+    }
     account::TokenStore tokens(config.config_dir());
     cm::Client client;
     account::Session session(client, stored_or_throw(tokens));

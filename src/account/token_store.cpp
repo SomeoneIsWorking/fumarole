@@ -41,6 +41,7 @@ std::optional<StoredAccount> TokenStore::load() const {
     if (account.account_name.empty() || account.refresh_token.empty()) {
         throw std::runtime_error(path_.string() + " is incomplete; sign in again");
     }
+    account.accepted = true;
     return account;
 }
 
@@ -71,7 +72,7 @@ StoredAccount account_from_json(std::string_view text) {
         token->string() == nullptr || name->string()->empty() || token->string()->empty()) {
         throw std::runtime_error("the sign-in given is not an account `auth --export` printed");
     }
-    StoredAccount account{*name->string(), 0, *token->string()};
+    StoredAccount account{*name->string(), 0, *token->string(), false};
     if (id != nullptr && id->string() != nullptr) {
         const std::string& digits = *id->string();
         auto [end, ec] =

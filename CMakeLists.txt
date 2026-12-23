@@ -81,3 +81,7 @@ add_subdirectory("${LUCENT_ROOT}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
 include(cmake/SteamProtobufs.cmake)
 
 add_subdirectory(src)
+if(NOT WIN32 AND NOT FUMAROLE_MACOS_STEAMCLIENT AND NOT FUMAROLE_LINUX_STEAMCLIENT)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

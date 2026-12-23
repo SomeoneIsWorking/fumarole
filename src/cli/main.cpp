@@ -1,4 +1,5 @@
 // `fumarole`: the CLI's entry point, which reads the command and hands it to its owner.
+#include "account/logon_refusal.h"
 #include "cli/account_commands.h"
 #include "cli/arguments.h"
 #include "cli/cloud_command.h"
@@ -19,6 +20,10 @@
 #include <vector>
 
 namespace fumarole::cli {
+
+// Exit status when Steam refuses the stored sign-in for now: sysexits' "try again later", which a
+// launched game's own status is unlikely to be.
+constexpr int kSignInsRefusedStatus = 75;
 
 namespace {
 
@@ -53,7 +58,8 @@ int usage(std::FILE* out = stderr) {
         "1.\n"
         "Each OS's build of a game is its own install. Without --os, uninstall removes every "
         "build;\n"
-        "the others take the host's OS build, else Windows, else the one installed.\n");
+        "the others take the host's OS build, else Windows, else the one installed.\n"
+        "Exit status 75: Steam refuses the stored sign-in for now; try again later.\n");
     return out == stderr ? 2 : 0;
 }
 
@@ -163,6 +169,9 @@ int run(int argc, char** argv) {
 int main(int argc, char** argv) {
     try {
         return fumarole::cli::run(argc, argv);
+    } catch (const fumarole::account::SignInsRefused& refused) {
+        lucent::error("fumarole", "{}", refused.what());
+        return fumarole::cli::kSignInsRefusedStatus;
     } catch (const std::exception& failure) {
         lucent::error("fumarole", "{}", failure.what());
         return 1;

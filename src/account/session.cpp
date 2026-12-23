@@ -1,5 +1,7 @@
 #include "account/session.h"
 
+#include "account/logon_refusal.h"
+
 #include <steammessages_clientserver_2.pb.h>
 #include <steammessages_clientserver_login.pb.h>
 
@@ -86,10 +88,7 @@ Session::Session(cm::Client& client, const StoredAccount& account, std::uint64_t
     }
     cm::Packet packet = response.get();
     auto body = packet.parse<CMsgClientLogonResponse>();
-    if (body.eresult() != cm::kResultOk) {
-        throw std::runtime_error("logon refused with EResult " + std::to_string(body.eresult()) +
-                                 " (extended " + std::to_string(body.eresult_extended()) + ")");
-    }
+    check_logon(body.eresult(), body.eresult_extended(), account);
     steam_id_ = packet.header.steamid();
     cell_id_ = body.cell_id();
     server_time_at_logon_ = body.rtime32_server_time();

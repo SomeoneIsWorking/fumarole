@@ -12,6 +12,8 @@ struct StoredAccount {
     std::string account_name;
     std::uint64_t steam_id = 0;
     std::string refresh_token;
+    // Steam accepted this sign-in before: only one it accepted is stored.
+    bool accepted = false;
 };
 
 // The signed-in account's refresh token, kept in the user's config dir with mode 0600.

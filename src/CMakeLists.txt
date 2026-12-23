@@ -10,6 +10,7 @@ add_library(fumarole_session STATIC
     cm/directory.cpp
     cm/client.cpp
     account/token_store.cpp
+    account/logon_refusal.cpp
     account/session.cpp
     account/product_info.cpp
     account/licences.cpp
