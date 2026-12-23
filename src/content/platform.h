@@ -4,6 +4,7 @@
 #include "kv/key_values.h"
 
 #include <string>
+#include <string_view>
 
 namespace fumarole::content {
 
@@ -17,8 +18,12 @@ struct Platform {
 // The host OS in Steam's oslist spelling.
 std::string host_os();
 
+// Whether Steam's comma-separated `oslist` names `os`.
+bool names_os(std::string_view oslist, std::string_view os);
+
 // Whether an app info entry with a `config` block (a depot, a launch option) applies to `platform`:
-// its oslist must contain the OS and its osarch equal the arch, when those keys are present.
+// its oslist must contain the OS and its osarch equal the arch, when those keys are present. Steam
+// China's (`realm`) apply to nobody here.
 bool targets(const kv::Node& entry, const Platform& platform);
 
 } // namespace fumarole::content
