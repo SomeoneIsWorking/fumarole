@@ -30,7 +30,8 @@ Shown on Fedora against Steam 2026-12-23: the commands, both kinds of item, and 
 (`tools/fumarole_tools/workshop_probe.py`) on a game's own `libsteam_api.so`.
 
 A session answers while items download and can stop them, so a page and its downloads need one sign-in. Shown without
-Steam: commands answered in order, `installed`, `stop`, which answers for every sync it drops, and the end of input; still to show with a real download.
+Steam: commands answered in order, `installed`, `stop`, which answers for every sync it drops, and the end of input; still to
+show with a real download.
 
 Hello Neighbor asked for its 2 items itself on 2026-12-23 (hidden run `20261223-123803`): `SendQueryUGCRequest` gave it both
 from Steam, `GetItemState` said installed and `GetItemInstallInfo` gave each one's folder. The run had no sound device and

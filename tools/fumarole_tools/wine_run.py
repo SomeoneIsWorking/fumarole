@@ -372,15 +372,10 @@ def main() -> int:
         run_key_steps(options.keys, gamescope, run_dir)
         while time.monotonic() < deadline and gamescope.poll() is None:
             time.sleep(1)
-        node = gamescope_node(gamescope.pid)
         if gamescope.poll() is not None:
             print(f"gamescope exited early with {gamescope.returncode}")
-        elif node is None:
-            print("no gamescope PipeWire node")
         else:
-            frame = run_dir / "frame.png"
-            capture_frame(node, frame)
-            print(f"frame {frame}")
+            frame_now(gamescope.pid, run_dir / "frame.png")
         if options.quit_keys and gamescope.poll() is None:
             send_keys(gamescope_display(gamescope.pid), options.quit_keys)
             quit_deadline = time.monotonic() + 30
