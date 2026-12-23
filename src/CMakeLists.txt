@@ -20,6 +20,8 @@ add_library(fumarole_session STATIC
     account/auth_tickets.cpp
     account/dlc.cpp
     account/friends.cpp
+    account/game_join.cpp
+    account/messages.cpp
     account/personas.cpp
     account/web_login.cpp
     stats/stats_files.cpp
@@ -255,6 +257,6 @@ target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp
     cli/account_commands.cpp cli/cloud_command.cpp cli/install_commands.cpp cli/launch_command.cpp
     cli/library_command.cpp
-    cli/prefix_command.cpp cli/workshop_command.cpp)
+    cli/prefix_command.cpp cli/workshop_command.cpp cli/friends_command.cpp cli/session_input.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)
 target_compile_options(fumarole PRIVATE -Wall -Wextra)

@@ -17,3 +17,8 @@ add_executable(stats_files_test stats_files_test.cpp)
 target_link_libraries(stats_files_test PRIVATE fumarole_session)
 target_compile_options(stats_files_test PRIVATE -Wall -Wextra)
 add_test(NAME stats_files COMMAND stats_files_test "${CMAKE_CURRENT_BINARY_DIR}/stats-files")
+
+add_executable(game_join_test game_join_test.cpp)
+target_link_libraries(game_join_test PRIVATE fumarole_session)
+target_compile_options(game_join_test PRIVATE -Wall -Wextra)
+add_test(NAME game_join COMMAND game_join_test)

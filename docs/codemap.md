@@ -27,8 +27,10 @@
 | `src/fs/relative_path.*` | A Steam-given file name (`\` or `/` separated) as a safe relative path: manifest entries, cloud files. |
 | `src/crypto/sha1.*` | SHA-1 of bytes and files. |
 | `src/crypto/hex.*` | Lower-case hex of digests. |
-| `src/account/personas.*` | Other users' personas (name, state, game played): `ClientRequestFriendData` asked, `ClientPersonaState` kept, EPersonaChange flags of each change. |
+| `src/account/personas.*` | Other users' personas (name, picture, state, game played, rich presence, last seen): `ClientRequestFriendData` asked, `ClientPersonaState` kept, EPersonaChange flags of each change. |
 | `src/account/friends.*` | The account's friends list from `ClientFriendsList` (full and incremental), each individual with its EFriendRelationship; asks the friends' personas. |
+| `src/account/game_join.*` | The app a user plays and the command line that joins them, from their persona. |
+| `src/account/messages.*` | Messages with friends over Steam's `FriendMessages` service. |
 | `src/account/dlc.*` | An app's DLC from PICS `extended/listofdlc`: names, release state, ownership. |
 | `src/stats/user_stats.*` | The account's stats and achievements for an app: schema, values, store. See `docs/stats.md`. |
 | `src/stats/stats_files.*` | An app's schema and values kept under the data dir as Steam's client keeps them. |
@@ -118,6 +120,8 @@
 | `src/cli/cloud_command.*` | `cloud`: arguments, sync or backup, the conflict exit status. |
 | `src/cli/install_commands.*` | `installed`, `install`, `update`, `verify`, `repair`, `uninstall`. |
 | `src/cli/library_command.*` | `list`, `updates`, and `library`, both in one logon. |
+| `src/cli/friends_command.*` | `friends session`: friends, their changes and messages as JSON lines. See `docs/friends.md`. |
+| `src/cli/session_input.*` | A session's commands from stdin, read on a thread, and its output lines. |
 | `src/cli/workshop_command.*` | `workshop`: its commands, their JSON, and the session that answers many on one sign-in. |
 | `src/cli/launch_command.*` | `launch`: arguments, sign-in and cloud around the game, the SteamStub provision, `--json` plan. |
 | `src/cli/prefix_command.*` | `prefix start\|stop`. |

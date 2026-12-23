@@ -3,6 +3,7 @@
 #include "cli/account_commands.h"
 #include "cli/arguments.h"
 #include "cli/cloud_command.h"
+#include "cli/friends_command.h"
 #include "cli/install_commands.h"
 #include "cli/launch_command.h"
 #include "cli/library_command.h"
@@ -53,6 +54,7 @@ int usage(std::FILE* out = stderr) {
         "       fumarole workshop list|installed|sync <appid> | search <appid> [--text TEXT] "
         "[--tag TAG]... [--sort ORDER] [--page N] [--count N] | item <id>... | "
         "subscribe|unsubscribe <appid> <id>... | session\n"
+        "       fumarole friends session [--as online|away|invisible]\n"
         "       fumarole prefix start|stop <appid> [--os windows] [--wine WINE] [--wrapper "
         "PROGRAM]\n"
         "       fumarole steam-host --steam-dir DIR [--home DIR] -- GAME [arguments]   (macOS, "
@@ -67,6 +69,7 @@ int usage(std::FILE* out = stderr) {
         "{\"owned\":[...],\"updates\":[...]}.\n"
         "workshop prints JSON lines; workshop session reads commands, each a JSON array of words, "
         "on stdin\nand answers them from one sign-in (docs/workshop.md).\n"
+        "friends session does the same for the friends list and messages (docs/friends.md).\n"
         "auth --status prints the stored account's name and exits 0, offline; with none it exits "
         "1.\n"
         "Each OS's build of a game is its own install. Without --os, uninstall removes every "
@@ -150,6 +153,11 @@ int run(int argc, char** argv) {
     if (command == "workshop") {
         const std::optional<int> status =
             workshop(config, std::vector<std::string>(argv + 2, argv + argc));
+        return status ? *status : usage();
+    }
+    if (command == "friends") {
+        const std::optional<int> status =
+            friends(config, std::vector<std::string>(argv + 2, argv + argc));
         return status ? *status : usage();
     }
     if (command == "steam-host") {

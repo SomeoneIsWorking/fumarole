@@ -5,32 +5,26 @@
 #include "account/stored_sign_in.h"
 #include "account/token_store.h"
 #include "cli/arguments.h"
+#include "cli/session_input.h"
 #include "cm/client.h"
 #include "workshop/item_sync.h"
 #include "workshop/published_files.h"
 
-#include <lucent/json.h>
 #include <lucent/log.h>
 #include <lucent/text.h>
 
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <condition_variable>
 #include <cstdint>
-#include <cstdio>
-#include <deque>
 #include <functional>
-#include <iostream>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -40,13 +34,6 @@ namespace {
 
 using workshop::ItemState;
 using workshop::StoredItem;
-using Words = std::vector<std::string>;
-
-// A command that is not one of `workshop`'s, or has the wrong arguments.
-class NotACommand : public std::runtime_error {
-  public:
-    using std::runtime_error::runtime_error;
-};
 
 std::uint64_t item_id(std::string_view word) {
     std::uint64_t id = 0;
@@ -140,11 +127,6 @@ CPublishedFile_QueryFiles_Request search_request(const Words& words) {
     request.set_return_short_description(true);
     request.set_strip_description_bbcode(true);
     return request;
-}
-
-void print_line(const std::string& line) {
-    std::printf("%s\n", line.c_str());
-    std::fflush(stdout);
 }
 
 // The commands of one `workshop` run. They share a sign-in, made by the first that needs Steam.
@@ -468,84 +450,6 @@ class WorkshopCommands {
     std::uint64_t downloading_ = 0;
     bool stop_download_ = false;
 };
-
-// Standard input's lines, read on a thread of their own so that a download does not keep them
-// waiting.
-class InputLines {
-  public:
-    // The thread may outlive this object: nothing ends a read of standard input early.
-    InputLines() {
-        std::thread([lines = lines_] {
-            std::string line;
-            while (std::getline(std::cin, line)) {
-                lines->add(line);
-            }
-            lines->end();
-        }).detach();
-    }
-
-    // The next line that has arrived, without waiting.
-    std::optional<std::string> take() {
-        const std::lock_guard lock(lines_->mutex);
-        return lines_->pop();
-    }
-
-    // Waits for the next line; nullopt at the end of input.
-    std::optional<std::string> wait() {
-        std::unique_lock lock(lines_->mutex);
-        lines_->arrived.wait(lock, [this] {
-            return lines_->ended || !lines_->waiting.empty();
-        });
-        return lines_->pop();
-    }
-
-  private:
-    struct Lines {
-        std::mutex mutex;
-        std::condition_variable arrived;
-        std::deque<std::string> waiting;
-        bool ended = false;
-
-        void add(const std::string& line) {
-            const std::lock_guard lock(mutex);
-            waiting.push_back(line);
-            arrived.notify_one();
-        }
-        void end() {
-            const std::lock_guard lock(mutex);
-            ended = true;
-            arrived.notify_one();
-        }
-        // With `mutex` held.
-        std::optional<std::string> pop() {
-            if (waiting.empty()) {
-                return std::nullopt;
-            }
-            std::string line = std::move(waiting.front());
-            waiting.pop_front();
-            return line;
-        }
-    };
-
-    std::shared_ptr<Lines> lines_ = std::make_shared<Lines>();
-};
-
-Words words_of(const std::string& line) {
-    std::string error;
-    const std::optional<lucent::json::Value> value = lucent::json::parse(line, error);
-    if (!value || value->array() == nullptr) {
-        throw NotACommand("a session's command is a JSON array of words" +
-                          (error.empty() ? "" : ": " + error));
-    }
-    Words words;
-    for (const lucent::json::Value& word : *value->array()) {
-        if (word.string() == nullptr) {
-            throw NotACommand("a session's command is a JSON array of words");
-        }
-        words.push_back(*word.string());
-    }
-    return words;
-}
 
 // Runs one line of a session; what stops it becomes an `error` line.
 void answer(WorkshopCommands& commands, const std::string& line) {

@@ -73,6 +73,10 @@ class Client {
 
     // Handlers run on the reader thread.
     void on(EMsg emsg, Handler handler);
+    // Called on the reader thread when the connection is lost.
+    void on_lost(std::function<void()> handler);
+    // Stops the reader thread: no handler runs after it returns.
+    void stop();
     std::future<Packet> expect(EMsg emsg);
 
     void send(EMsg emsg, const google::protobuf::MessageLite& body);
@@ -121,6 +125,7 @@ class Client {
     std::map<std::uint64_t, std::weak_ptr<Job>> jobs_;
     std::map<EMsg, Handler> handlers_;
     std::multimap<EMsg, std::promise<Packet>> expectations_;
+    std::function<void()> on_lost_;
     std::uint64_t next_job_id_ = 1;
     std::uint64_t steam_id_ = 0;
     std::int32_t session_id_ = 0;

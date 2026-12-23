@@ -108,12 +108,16 @@ Client::Client() {
     send(EMsg::ClientHello, hello);
 }
 
-Client::~Client() {
+void Client::stop() {
     stop_ = true;
+    if (reader_.joinable()) {
+        reader_.join();
+    }
+}
+
+Client::~Client() {
     try {
-        if (reader_.joinable()) {
-            reader_.join();
-        }
+        stop();
         fail_all("client closed");
     } catch (...) {
         // Only allocation failure or a broken runtime gets here; end as a throwing destructor
@@ -125,6 +129,11 @@ Client::~Client() {
 void Client::on(EMsg emsg, Handler handler) {
     std::lock_guard lock(mutex_);
     handlers_[emsg] = std::move(handler);
+}
+
+void Client::on_lost(std::function<void()> handler) {
+    std::lock_guard lock(mutex_);
+    on_lost_ = std::move(handler);
 }
 
 std::future<Packet> Client::expect(EMsg emsg) {
@@ -258,6 +267,14 @@ void Client::reader_loop() {
                 lucent::error("cm", "connection lost: {}", failure_);
             }
             fail_all(failure_);
+            std::function<void()> lost;
+            {
+                std::lock_guard lock(mutex_);
+                lost = on_lost_;
+            }
+            if (lost) {
+                lost();
+            }
             return;
         }
     }
