@@ -167,8 +167,12 @@ class WorkshopCommands {
             sync_later(app_of(words));
             print_changed(app_of(words), {}, {});
         } else if (verb == "stop" && words.size() == 1) {
-            to_sync_.clear();
             stop_download_ = true;
+            workshop::SyncReport dropped;
+            dropped.stopped = true;
+            for (const std::uint32_t app : std::exchange(to_sync_, {})) {
+                print_synced(app, dropped, {});
+            }
         } else if (verb == "search") {
             search(search_request(words));
         } else if (verb == "item" && words.size() > 1) {

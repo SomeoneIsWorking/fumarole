@@ -47,7 +47,7 @@ each other.
 | `subscribe <appid> <id>...` | as `sync` | yes |
 | `unsubscribe <appid> <id>...` | as `sync` | yes |
 | `session` | what each command read from stdin prints | once |
-| `stop` (in a session) | nothing; ends the running sync and drops those waiting | no |
+| `stop` (in a session) | `synced` with `stopped` for each sync it ends or drops, nothing without one | no |
 
 - `--sort`: `trend` (over 7 days; the default), `top`, `new`, `updated`, `subscribed` (most subscribers)
   or `text` (best match; the default with `--text`). `--count` is 30 by default, 100 at most; pages start
