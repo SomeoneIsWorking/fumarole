@@ -33,9 +33,9 @@ STEAM_API_NAMES = {"steam_api.dll", "steam_api64.dll"}
 FLAT_FAMILY = re.compile(rb"SteamAPI_I?Steam([A-Za-z]+?)(?:_v\d{3}|_[A-Z])")
 # Valve's own client names every version it serves, not ones a game asks for.
 VALVE_CLIENT_NAMES = {"steamclient.dll", "steamclient64.dll"}
-# Versions absent from the adapter tables of Valve's steamclient.dll (appid 1007, 2026-12-16): a
+# Versions absent from the adapter tables of Valve's steamclient.dll (appid 1007, 2026-12-23): a
 # game asking for one gets null from Steam as well.
-RETIRED_BY_VALVE = {"SteamContentServer002"}
+RETIRED_BY_VALVE = {"SteamContentServer002", "STEAMTV_INTERFACE_V001"}
 
 
 def windows_installs() -> list[dict]:

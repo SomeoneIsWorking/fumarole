@@ -6,7 +6,7 @@ symptom: a game's steam_api asks for a version fumarole does not serve, logs "un
 state_items: "Interface versions the installed games ask for"
 tags: steamclient, interfaces
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 # Installed games asked for interface versions the steamclient did not serve
@@ -54,3 +54,9 @@ Proof (Fedora, wine-staging 11.23, scratch prefix): Zuma's Revenge (3620), `wine
 its title screen with "Click to continue". Before the change, its first request for
 `SteamClient008` was answered with nothing; whether the game drew a frame without Steam was not
 run.
+
+2026-12-23: I Am Fish (1472560), installed after the scan, had seven gaps and stayed at its title:
+`SteamUser020`, `STEAMUGC_INTERFACE_VERSION014`, `SteamController007`, `SteamInput001`,
+`SteamGameServer013`, `SteamNetworkingSockets008`, `SteamNetworkingUtils003`. All seven are in
+`legacy_sdk_specs.h` now, from the same adapter tables, and the game reaches its main menu. A game
+installed later can still ask for an unserved version, so the scan is run again after an install.
