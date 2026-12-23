@@ -1,7 +1,7 @@
 ---
 id: 16
 title: The SteamStub shell cannot write into the game under GE-Proton through umu
-status: open
+status: resolved
 created: 2026-12-20
 ---
 
@@ -35,8 +35,15 @@ sound and with the account's achievements read. Two further causes were in the w
 - The game then stayed at its title with `Shell initialised 0`: it asked for `SteamUser020`, which was
   not served ([unserved-interface-versions](unserved-interface-versions.md)).
 
-Under umu the write is still refused, so the game does not start there. Open until openSU ships its
-own Wine build to the player.
+Fixed under umu as well, 2026-12-23. The kernel lets a process write into another's memory only within
+one user namespace (or with `CAP_SYS_PTRACE` over the other's). Wine's `WriteProcessMemory` is done by
+the wineserver, which lives in the session's container while the game is in its own. Allocation and
+thread creation work because the game carries them out itself. `launcher/process_inject.cpp` no longer
+writes: the DLL's path is in shared memory which the game maps (`MapViewOfFile3`).
+
+Shown on Fedora with I Am Fish, GE-Proton11-19 through umu 1.4.4, a new prefix, the session held in one
+container and the game in a second: `SteamStub shell: genuine steamclient's CreateInterface -> fumarole`,
+then the DRM's own calls. That run had no account, so it ends at the DRM's Steam error.
 
 Fixed 2026-12-23: a launch whose launcher exits 1 ended `fumarole launch` with 0, so openSU reported
 only "closed before it showed a window". Neither umu nor Wine lost the status: every way out of

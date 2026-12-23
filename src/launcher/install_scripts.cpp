@@ -169,8 +169,9 @@ bool run_process(const std::wstring& program, const std::wstring& arguments) {
     STARTUPINFOW startup{};
     startup.cb = sizeof startup;
     PROCESS_INFORMATION process{};
-    if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup,
-                       &process) == 0) {
+    // A script's cmd.exe would open a console window, a black box where the game is awaited.
+    if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                       nullptr, &startup, &process) == 0) {
         report(L"cannot start " + program);
         return false;
     }
@@ -182,6 +183,9 @@ bool run_process(const std::wstring& program, const std::wstring& arguments) {
     if (!left_installed(code)) {
         note(program + L" failed with exit code " + std::to_wstring(code));
         return false;
+    }
+    if (code != 0) {
+        note(program + L" is installed, with exit code " + std::to_wstring(code));
     }
     return true;
 }

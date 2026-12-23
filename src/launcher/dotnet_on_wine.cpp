@@ -123,13 +123,14 @@ bool remove_wine_mono() {
     return true;
 }
 
-// Wine's mscoree.dll in both system directories; `Sysnative` reaches the 64-bit one from this
-// 32-bit process.
+// Wine's mscoree.dll in both system directories: this process's own is `system32`, and the other
+// bitness's is reached as `Sysnative` from a 32-bit process and as `syswow64` from a 64-bit one.
 bool delete_placeholder_mscoree() {
     const std::wstring windows = windows_dir();
     std::vector<std::wstring> paths = {windows + L"\\system32\\mscoree.dll"};
     if (is_64bit_windows()) {
-        paths.push_back(windows + L"\\Sysnative\\mscoree.dll");
+        paths.push_back(windows + (sizeof(void*) == 8 ? L"\\syswow64" : L"\\Sysnative") +
+                        L"\\mscoree.dll");
     }
     for (const std::wstring& path : paths) {
         if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES ||

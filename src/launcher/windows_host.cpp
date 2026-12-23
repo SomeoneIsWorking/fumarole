@@ -12,6 +12,10 @@ bool running_on_wine() {
 }
 
 bool is_64bit_windows() {
+    // Only a 32-bit process on 64-bit Windows runs under WOW64.
+    if constexpr (sizeof(void*) == 8) {
+        return true;
+    }
     BOOL wow64 = FALSE;
     return IsWow64Process(GetCurrentProcess(), &wow64) != 0 && wow64 != FALSE;
 }

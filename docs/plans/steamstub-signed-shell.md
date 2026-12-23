@@ -61,7 +61,8 @@ fumarole's unsigned file.
    (`LoadAppInit_DLLs`=1, `RequireSigned`=0) never loads. Instead the launcher, built at the game's
    own bitness (`fumarole-launch64.exe` for a 64-bit stub game — hence the two launchers), starts
    the game with `CREATE_SUSPENDED` and injects fumarole's steamclient with
-   `VirtualAllocEx`+`WriteProcessMemory`+`CreateRemoteThread(LoadLibraryW)`. Proven under Wine: the
+   `CreateRemoteThread(LoadLibraryW)`, the path in shared memory the game maps
+   ([issue 16](../issues/steamstub-inject-denied-under-umu.md)). Proven under Wine: the
    injected DLL's `DllMain(DLL_PROCESS_ATTACH)` runs before the exe entry point. That `DllMain`
    calls `install_drm_shim`, which `LoadLibraryExW`s the genuine `steamclient64.dll` with
    `LOAD_WITH_ALTERED_SEARCH_PATH` (so Wine finds its `tier0_s64`/`vstdlib_s64` beside it — plain
