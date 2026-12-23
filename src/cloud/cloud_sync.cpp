@@ -11,7 +11,6 @@
 #include <lucent/log.h>
 #include <lucent/text.h>
 
-#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -60,19 +59,6 @@ std::string cloud_key(std::string_view path) {
     return lucent::text::ascii_lower(path);
 }
 
-template <class Number> Number number_of(std::string_view text) {
-    Number value = 0;
-    std::from_chars(text.data(), text.data() + text.size(), value);
-    return value;
-}
-
-kv::Node leaf(std::string key, std::string value) {
-    kv::Node node;
-    node.key = std::move(key);
-    node.value = std::move(value);
-    return node;
-}
-
 Record load_record(const std::filesystem::path& path) {
     Record record;
     if (!std::filesystem::exists(path)) {
@@ -86,12 +72,12 @@ Record load_record(const std::filesystem::path& path) {
     if (cloud == nullptr) {
         throw std::runtime_error(path.string() + " is not a cloud sync record");
     }
-    record.change_number = number_of<std::uint64_t>(cloud->text("change_number"));
+    record.change_number = kv::number_of<std::uint64_t>(cloud->text("change_number"));
     if (const kv::Node* files = cloud->find("files")) {
         for (const kv::Node& file : files->children) {
             record.files[cloud_key(file.key)] = SyncedFile{
-                std::string(file.text("sha")), number_of<std::uint64_t>(file.text("timestamp")),
-                number_of<std::uint32_t>(file.text("size"))};
+                std::string(file.text("sha")), kv::number_of<std::uint64_t>(file.text("timestamp")),
+                kv::number_of<std::uint32_t>(file.text("size"))};
         }
     }
     return record;
@@ -100,15 +86,15 @@ Record load_record(const std::filesystem::path& path) {
 void save_record(const std::filesystem::path& path, const Record& record) {
     kv::Node cloud;
     cloud.key = "cloud";
-    cloud.children.push_back(leaf("change_number", std::to_string(record.change_number)));
+    cloud.add("change_number", std::to_string(record.change_number));
     kv::Node files;
     files.key = "files";
     for (const auto& [name, file] : record.files) {
         kv::Node entry;
         entry.key = name;
-        entry.children.push_back(leaf("sha", file.sha_hex));
-        entry.children.push_back(leaf("timestamp", std::to_string(file.timestamp)));
-        entry.children.push_back(leaf("size", std::to_string(file.size)));
+        entry.add("sha", file.sha_hex);
+        entry.add("timestamp", std::to_string(file.timestamp));
+        entry.add("size", std::to_string(file.size));
         files.children.push_back(std::move(entry));
     }
     cloud.children.push_back(std::move(files));

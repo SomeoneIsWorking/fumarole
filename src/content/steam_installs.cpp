@@ -4,7 +4,6 @@
 #include "fs/read_file.h"
 
 #include <algorithm>
-#include <charconv>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -16,12 +15,6 @@ namespace {
 
 // appmanifest StateFlags: StateFullyInstalled.
 constexpr unsigned kFullyInstalled = 4;
-
-template <class Number> Number number_of(std::string_view text) {
-    Number value = 0;
-    std::from_chars(text.data(), text.data() + text.size(), value);
-    return value;
-}
 
 // The OS an oslist names when it names exactly one.
 std::optional<std::string> one_os(std::string_view oslist) {
@@ -68,19 +61,19 @@ std::optional<SteamInstall> read_install(const std::filesystem::path& manifest,
     kv::Node root = kv::parse_text(fs::read_file(manifest));
     const kv::Node* state = root.find("AppState");
     if (state == nullptr ||
-        (number_of<unsigned>(state->text("StateFlags")) & kFullyInstalled) == 0) {
+        (kv::number_of<unsigned>(state->text("StateFlags")) & kFullyInstalled) == 0) {
         return std::nullopt;
     }
     SteamInstall install;
-    install.app_id = number_of<std::uint32_t>(state->text("appid"));
+    install.app_id = kv::number_of<std::uint32_t>(state->text("appid"));
     install.name = std::string(state->text("name"));
     install.path = library / "steamapps" / "common" / std::string(state->text("installdir"));
     install.build_id = std::string(state->text("buildid"));
     if (const kv::Node* depots = state->find("InstalledDepots")) {
         for (const kv::Node& depot : depots->children) {
-            install.depots.push_back({number_of<std::uint32_t>(depot.key),
-                                      number_of<std::uint64_t>(depot.text("manifest")),
-                                      number_of<std::uint64_t>(depot.text("size"))});
+            install.depots.push_back({kv::number_of<std::uint32_t>(depot.key),
+                                      kv::number_of<std::uint64_t>(depot.text("manifest")),
+                                      kv::number_of<std::uint64_t>(depot.text("size"))});
         }
     }
     return install;

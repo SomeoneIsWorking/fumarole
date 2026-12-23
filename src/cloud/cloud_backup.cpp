@@ -16,13 +16,6 @@ namespace fumarole::cloud {
 
 namespace {
 
-kv::Node leaf(std::string key, std::string value) {
-    kv::Node node;
-    node.key = std::move(key);
-    node.value = std::move(value);
-    return node;
-}
-
 std::string utc_stamp() {
     auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     return std::format("{:%Y%m%dT%H%M%SZ}", now);
@@ -46,17 +39,17 @@ void CloudBackup::write_listing() {
     for (const CloudFile& file : listing_.files) {
         kv::Node entry;
         entry.key = file.path;
-        entry.children.push_back(leaf("sha", crypto::to_hex(file.sha)));
-        entry.children.push_back(leaf("timestamp", std::to_string(file.timestamp)));
-        entry.children.push_back(leaf("size", std::to_string(file.size)));
-        entry.children.push_back(leaf("platforms", std::to_string(file.platforms)));
-        entry.children.push_back(leaf("persist_state", std::to_string(file.persist_state)));
+        entry.add("sha", crypto::to_hex(file.sha));
+        entry.add("timestamp", std::to_string(file.timestamp));
+        entry.add("size", std::to_string(file.size));
+        entry.add("platforms", std::to_string(file.platforms));
+        entry.add("persist_state", std::to_string(file.persist_state));
         files.children.push_back(std::move(entry));
     }
     kv::Node listing;
     listing.key = "listing";
-    listing.children.push_back(leaf("app_id", std::to_string(app_id_)));
-    listing.children.push_back(leaf("change_number", std::to_string(listing_.change_number)));
+    listing.add("app_id", std::to_string(app_id_));
+    listing.add("change_number", std::to_string(listing_.change_number));
     listing.children.push_back(std::move(files));
     kv::Node root;
     root.children.push_back(std::move(listing));

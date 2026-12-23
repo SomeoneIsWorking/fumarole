@@ -4,28 +4,10 @@
 #include "fs/read_file.h"
 #include "kv/key_values.h"
 
-#include <charconv>
 #include <stdexcept>
 #include <string_view>
 
 namespace fumarole::workshop {
-
-namespace {
-
-template <class Number> Number number_of(std::string_view text) {
-    Number value = 0;
-    std::from_chars(text.data(), text.data() + text.size(), value);
-    return value;
-}
-
-void add(kv::Node& parent, std::string key, std::string value) {
-    kv::Node node;
-    node.key = std::move(key);
-    node.value = std::move(value);
-    parent.children.push_back(std::move(node));
-}
-
-} // namespace
 
 ItemState StoredItem::state() const {
     if (content == 0) {
@@ -81,13 +63,13 @@ std::vector<StoredItem> ItemStore::load() const {
     std::vector<StoredItem> out;
     for (const kv::Node& node : items->children) {
         StoredItem item;
-        item.id = number_of<std::uint64_t>(node.key);
+        item.id = kv::number_of<std::uint64_t>(node.key);
         item.title = node.text("title");
-        item.subscribed = number_of<std::uint32_t>(node.text("subscribed"));
-        item.content = number_of<std::uint64_t>(node.text("content"));
-        item.installed_content = number_of<std::uint64_t>(node.text("installed"));
-        item.size = number_of<std::uint64_t>(node.text("size"));
-        item.updated = number_of<std::uint32_t>(node.text("updated"));
+        item.subscribed = kv::number_of<std::uint32_t>(node.text("subscribed"));
+        item.content = kv::number_of<std::uint64_t>(node.text("content"));
+        item.installed_content = kv::number_of<std::uint64_t>(node.text("installed"));
+        item.size = kv::number_of<std::uint64_t>(node.text("size"));
+        item.updated = kv::number_of<std::uint32_t>(node.text("updated"));
         item.single_file = node.text("single_file") == "1";
         item.disabled = node.text("disabled") == "1";
         out.push_back(std::move(item));
@@ -101,14 +83,14 @@ void ItemStore::save(const std::vector<StoredItem>& items) const {
     for (const StoredItem& item : items) {
         kv::Node node;
         node.key = std::to_string(item.id);
-        add(node, "title", item.title);
-        add(node, "subscribed", std::to_string(item.subscribed));
-        add(node, "content", std::to_string(item.content));
-        add(node, "installed", std::to_string(item.installed_content));
-        add(node, "size", std::to_string(item.size));
-        add(node, "updated", std::to_string(item.updated));
-        add(node, "single_file", item.single_file ? "1" : "0");
-        add(node, "disabled", item.disabled ? "1" : "0");
+        node.add("title", item.title);
+        node.add("subscribed", std::to_string(item.subscribed));
+        node.add("content", std::to_string(item.content));
+        node.add("installed", std::to_string(item.installed_content));
+        node.add("size", std::to_string(item.size));
+        node.add("updated", std::to_string(item.updated));
+        node.add("single_file", item.single_file ? "1" : "0");
+        node.add("disabled", item.disabled ? "1" : "0");
         list.children.push_back(std::move(node));
     }
     kv::Node root;

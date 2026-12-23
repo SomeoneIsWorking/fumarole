@@ -277,6 +277,12 @@ std::string_view Node::text(std::string_view keys) const {
     return node == nullptr ? std::string_view() : std::string_view(node->value);
 }
 
+void Node::add(std::string child_key, std::string child_value) {
+    Node& child = children.emplace_back();
+    child.key = std::move(child_key);
+    child.value = std::move(child_value);
+}
+
 Node parse_text(std::string_view text) {
     return TextParser(text).parse_root();
 }

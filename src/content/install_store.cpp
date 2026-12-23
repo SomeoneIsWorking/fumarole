@@ -9,29 +9,11 @@
 #include <algorithm>
 #include <iterator>
 
-#include <charconv>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
 
 namespace fumarole::content {
-
-namespace {
-
-template <class Number> Number number_of(std::string_view text) {
-    Number value = 0;
-    std::from_chars(text.data(), text.data() + text.size(), value);
-    return value;
-}
-
-kv::Node leaf(std::string key, std::string value) {
-    kv::Node node;
-    node.key = std::move(key);
-    node.value = std::move(value);
-    return node;
-}
-
-} // namespace
 
 InstallStore::InstallStore(std::filesystem::path data_dir) : dir_(std::move(data_dir)) {
     move_one_build_records();
@@ -112,7 +94,7 @@ std::vector<InstallRecord> InstallStore::all() const {
     std::vector<std::uint32_t> apps;
     std::error_code error;
     for (const auto& entry : std::filesystem::directory_iterator(dir_ / "installed", error)) {
-        const std::uint32_t app_id = number_of<std::uint32_t>(entry.path().filename().string());
+        const std::uint32_t app_id = kv::number_of<std::uint32_t>(entry.path().filename().string());
         if (entry.is_directory() && app_id != 0) {
             apps.push_back(app_id);
         }
@@ -135,7 +117,7 @@ std::optional<InstallRecord> InstallStore::read_record(const std::filesystem::pa
         throw std::runtime_error(path.string() + " is not an install record");
     }
     InstallRecord record;
-    record.app_id = number_of<std::uint32_t>(install->text("appid"));
+    record.app_id = kv::number_of<std::uint32_t>(install->text("appid"));
     record.name = install->text("name");
     record.path = std::string(install->text("path"));
     record.platform.os = install->text("os");
@@ -146,9 +128,9 @@ std::optional<InstallRecord> InstallStore::read_record(const std::filesystem::pa
     if (const kv::Node* depots = install->find("depots")) {
         for (const kv::Node& depot : depots->children) {
             InstalledDepot entry;
-            entry.depot_id = number_of<std::uint32_t>(depot.key);
-            entry.manifest_id = number_of<std::uint64_t>(depot.text("manifest"));
-            entry.size = number_of<std::uint64_t>(depot.text("size"));
+            entry.depot_id = kv::number_of<std::uint32_t>(depot.key);
+            entry.manifest_id = kv::number_of<std::uint64_t>(depot.text("manifest"));
+            entry.size = kv::number_of<std::uint64_t>(depot.text("size"));
             record.depots.push_back(entry);
         }
     }
@@ -158,21 +140,21 @@ std::optional<InstallRecord> InstallStore::read_record(const std::filesystem::pa
 void InstallStore::save(const InstallRecord& record) const {
     kv::Node install;
     install.key = "install";
-    install.children.push_back(leaf("appid", std::to_string(record.app_id)));
-    install.children.push_back(leaf("name", record.name));
-    install.children.push_back(leaf("path", record.path.string()));
-    install.children.push_back(leaf("os", record.platform.os));
-    install.children.push_back(leaf("arch", record.platform.arch));
-    install.children.push_back(leaf("language", record.platform.language));
-    install.children.push_back(leaf("buildid", record.build_id));
-    install.children.push_back(leaf("state", record.complete ? "installed" : "installing"));
+    install.add("appid", std::to_string(record.app_id));
+    install.add("name", record.name);
+    install.add("path", record.path.string());
+    install.add("os", record.platform.os);
+    install.add("arch", record.platform.arch);
+    install.add("language", record.platform.language);
+    install.add("buildid", record.build_id);
+    install.add("state", record.complete ? "installed" : "installing");
     kv::Node depots;
     depots.key = "depots";
     for (const InstalledDepot& depot : record.depots) {
         kv::Node entry;
         entry.key = std::to_string(depot.depot_id);
-        entry.children.push_back(leaf("manifest", std::to_string(depot.manifest_id)));
-        entry.children.push_back(leaf("size", std::to_string(depot.size)));
+        entry.add("manifest", std::to_string(depot.manifest_id));
+        entry.add("size", std::to_string(depot.size));
         depots.children.push_back(std::move(entry));
     }
     install.children.push_back(std::move(depots));
