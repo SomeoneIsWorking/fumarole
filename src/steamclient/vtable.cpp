@@ -111,6 +111,45 @@ std::span<const InterfaceSpec* const> known_interfaces() {
     return kKnown;
 }
 
+namespace {
+
+// Two overloads as MSVC's vtables order them.
+struct Overloads {
+    std::string_view first;
+    std::string_view second;
+};
+
+constexpr auto kOverloads = std::to_array<Overloads>({
+    {"GetStatFloat", "GetStatInt32"},
+    {"SetStatFloat", "SetStatInt32"},
+    {"GetUserStatFloat", "GetUserStatInt32"},
+    {"SetUserStatFloat", "SetUserStatInt32"},
+    {"GetGlobalStatDouble", "GetGlobalStatInt64"},
+    {"GetGlobalStatHistoryDouble", "GetGlobalStatHistoryInt64"},
+    {"GetAchievementProgressLimitsFloat", "GetAchievementProgressLimitsInt32"},
+    {"GetStat0", "GetStat"},
+    {"SetStat0", "SetStat"},
+    {"GetUserStat0", "GetUserStat"},
+    {"GetGlobalStat0", "GetGlobalStat"},
+    {"GetGlobalStatHistory0", "GetGlobalStatHistory"},
+    {"CreateQueryAllUGCRequestCursor", "CreateQueryAllUGCRequestPage"},
+    {"GetQueryFirstUGCKeyValueTag", "GetQueryUGCKeyValueTag"},
+});
+
+void restore_declared_order(const InterfaceSpec& spec, std::vector<const void*>& table) {
+    for (std::size_t slot = 0; slot + 1 < spec.slots.size(); ++slot) {
+        const bool overloads = std::ranges::any_of(kOverloads, [&](const Overloads& pair) {
+            return spec.slots[slot].method == pair.first &&
+                   spec.slots[slot + 1].method == pair.second;
+        });
+        if (overloads) {
+            std::swap(table[slot], table[slot + 1]);
+        }
+    }
+}
+
+} // namespace
+
 std::vector<const void*> build_vtable(const InterfaceSpec& spec,
                                       std::span<const ServedMethod> served) {
     std::vector<const void*> table;
@@ -135,6 +174,9 @@ std::vector<const void*> build_vtable(const InterfaceSpec& spec,
             }
             table[slot] = method.function;
         }
+    }
+    if constexpr (!kOverloadsReversed) {
+        restore_declared_order(spec, table);
     }
     return table;
 }

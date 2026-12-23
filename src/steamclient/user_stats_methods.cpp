@@ -154,6 +154,11 @@ std::vector<ServedMethod> user_stats_methods() {
         serve("RequestCurrentStats", &request_current_stats),
         serve("GetStatFloat", &get_stat_float),
         serve("GetStatInt32", &get_stat_int),
+        // SDK 1.32's flat API numbers its overloads instead.
+        serve("GetStat0", &get_stat_float),
+        serve("GetStat", &get_stat_int),
+        serve("SetStat0", &set_stat_float),
+        serve("SetStat", &set_stat_int),
         serve("SetStatFloat", &set_stat_float),
         serve("SetStatInt32", &set_stat_int),
         serve("GetAchievement", &get_achievement),

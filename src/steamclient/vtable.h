@@ -44,6 +44,14 @@ inline constexpr bool kHiddenStructReturn = true;
 inline constexpr bool kHiddenStructReturn = false;
 #endif
 
+// The slot tables hold MSVC's order, which puts a class's overloads of one name together, the last
+// declared first. Itanium keeps the declaration's order.
+#ifdef _WIN32
+inline constexpr bool kOverloadsReversed = true;
+#else
+inline constexpr bool kOverloadsReversed = false;
+#endif
+
 class Client;
 
 // An interface object as a game sees it: the vtable pointer first, then fumarole's own fields.
