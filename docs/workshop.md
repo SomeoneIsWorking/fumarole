@@ -23,6 +23,10 @@ or the app id. It downloads with the depot code games install with (`docs/conten
 fetches only changed chunks and an interrupted one resumes. The record says "not here" before an item's
 files are touched, and only a finished download says otherwise.
 
+An item switched off with `disable` stays subscribed and up to date, but the games on this device are not told
+of it, as with Steam's own switch: some games load every subscribed item. It is kept in the record, so it is
+this device's alone.
+
 An item leaves the disk when it is no longer subscribed, and only when Steam's list was complete.
 
 A sync runs in `fumarole workshop sync` and after `subscribe` and `unsubscribe`. `fumarole launch` only
@@ -46,6 +50,7 @@ each other.
 | `item <id>...` | `items`: full details | yes |
 | `subscribe <appid> <id>...` | as `sync` | yes |
 | `unsubscribe <appid> <id>...` | as `sync` | yes |
+| `enable <appid> <id>...`, `disable <appid> <id>...` | `items`, from the record | no |
 | `session` | what each command read from stdin prints | once |
 | `stop` (in a session) | `synced` with `stopped` for each sync it ends or drops, nothing without one | no |
 
@@ -85,6 +90,7 @@ sign-in has ended (`docs/account.md`) or there is none. `sync` exits 0 with fail
 | `state` | on this device: `none` (nothing to download: a collection), `missing`, `outdated`, `installed` |
 | `path` | the item's folder or its one file; empty when nothing is here |
 | `installed_size`, `installed_updated` | bytes and update time of the version here, 0 without one |
+| `enabled` | games on this device are told of it |
 | `result` | Steam's EResult for the item: 1 is fine, 9 not found, 15 not allowed; the rest is empty then |
 | `description` | plain text; the short one in `search` and `list` |
 | `preview_url`, `previews` | the main picture; further pictures (web addresses) |

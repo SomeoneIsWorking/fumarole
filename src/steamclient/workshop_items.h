@@ -50,7 +50,8 @@ class WorkshopItems {
     // Ends the downloads. Idempotent.
     void stop();
 
-    std::vector<workshop::StoredItem> subscribed();
+    // Without those switched off on this device unless `disabled_too`.
+    std::vector<workshop::StoredItem> subscribed(bool disabled_too = false);
     // EItemState bits.
     std::uint32_t state(std::uint64_t item);
     std::optional<workshop::StoredItem> find(std::uint64_t item);

@@ -34,6 +34,9 @@ struct StoredItem {
     std::uint32_t updated = 0;
     // The item is one uploaded file rather than a depot's folder ("legacy" in Steamworks).
     bool single_file = false;
+    // Switched off on this device: still subscribed and kept up to date, but games are not told of
+    // it.
+    bool disabled = false;
 
     ItemState state() const;
 };

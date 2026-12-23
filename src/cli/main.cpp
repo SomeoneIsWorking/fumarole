@@ -53,7 +53,7 @@ int usage(std::FILE* out = stderr) {
         "[--keep local|cloud] [-- game arguments]\n"
         "       fumarole workshop list|installed|sync <appid> | search <appid> [--text TEXT] "
         "[--tag TAG]... [--sort ORDER] [--page N] [--count N] | item <id>... | "
-        "subscribe|unsubscribe <appid> <id>... | session\n"
+        "subscribe|unsubscribe|enable|disable <appid> <id>... | session\n"
         "       fumarole friends session [--as online|away|invisible]\n"
         "       fumarole prefix start|stop <appid> [--os windows] [--wine WINE] [--wrapper "
         "PROGRAM]\n"

@@ -7,6 +7,8 @@
 #include "cli/arguments.h"
 #include "cli/session_input.h"
 #include "cm/client.h"
+#include "fs/file_lock.h"
+#include "workshop/item_store.h"
 #include "workshop/item_sync.h"
 #include "workshop/published_files.h"
 
@@ -17,9 +19,11 @@
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -162,6 +166,8 @@ class WorkshopCommands {
             describe(ids(words, 1));
         } else if ((verb == "subscribe" || verb == "unsubscribe") && words.size() > 2) {
             change(app_of(words), ids(words, 2), verb == "subscribe");
+        } else if ((verb == "enable" || verb == "disable") && words.size() > 2) {
+            switch_items(app_of(words), ids(words, 2), verb == "enable");
         } else {
             throw NotACommand("not a workshop command: " + verb);
         }
@@ -358,12 +364,34 @@ class WorkshopCommands {
     }
 
     // The state, folder and installed version of an item on this device.
+    // Whether games on this device are told of the items, from their next start on.
+    void switch_items(std::uint32_t app, const std::vector<std::uint64_t>& items, bool on) {
+        const workshop::ItemStore store(config_.data_dir(), app);
+        std::filesystem::create_directories(store.dir());
+        const fs::FileLock record(store.dir() / "sync.lock", std::try_to_lock);
+        if (!record.held()) {
+            throw std::runtime_error("the app's items are being downloaded; try again after that");
+        }
+        std::vector<StoredItem> known = store.load();
+        for (const std::uint64_t id : items) {
+            const auto item = std::ranges::find(known, id, &StoredItem::id);
+            if (item == known.end()) {
+                throw std::runtime_error("item " + std::to_string(id) +
+                                         " is not one of the app's subscribed items here");
+            }
+            item->disabled = !on;
+        }
+        store.save(known);
+        print_items(app, known);
+    }
+
     static std::string local_json(const workshop::ItemStore& store, const StoredItem& item) {
         const bool here = item.installed_content != 0;
         return ",\"state\":\"" + std::string(state_name(item.state())) + "\",\"path\":" +
                lucent::text::json_quote(here ? store.item_path(item).string() : std::string()) +
                ",\"installed_size\":" + std::to_string(item.size) +
-               ",\"installed_updated\":" + std::to_string(item.updated);
+               ",\"installed_updated\":" + std::to_string(item.updated) +
+               ",\"enabled\":" + (item.disabled ? "false" : "true");
     }
 
     void print_items(std::uint32_t app, const std::vector<StoredItem>& items) const {

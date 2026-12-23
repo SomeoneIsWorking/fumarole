@@ -642,20 +642,22 @@ bool FUMAROLE_THISCALL set_updated_range(Interface* self, std::uint64_t query, s
     });
 }
 
-std::uint32_t subscribed_count(Interface* self) {
-    const auto count = static_cast<std::uint32_t>(self->client->workshop().subscribed().size());
+std::uint32_t subscribed_count(Interface* self, bool disabled_too) {
+    const auto count =
+        static_cast<std::uint32_t>(self->client->workshop().subscribed(disabled_too).size());
     if (self->client->first_call("GetNumSubscribedItems " + std::to_string(count))) {
         lucent::info("steamclient", "GetNumSubscribedItems -> {}", count);
     }
     return count;
 }
 
-std::uint32_t subscribed_items(Interface* self, std::uint64_t* out, std::uint32_t max) {
+std::uint32_t subscribed_items(Interface* self, std::uint64_t* out, std::uint32_t max,
+                               bool disabled_too) {
     if (out == nullptr) {
         return 0;
     }
     std::uint32_t count = 0;
-    for (const workshop::StoredItem& item : self->client->workshop().subscribed()) {
+    for (const workshop::StoredItem& item : self->client->workshop().subscribed(disabled_too)) {
         if (count == max) {
             break;
         }
@@ -665,22 +667,22 @@ std::uint32_t subscribed_items(Interface* self, std::uint64_t* out, std::uint32_
 }
 
 std::uint32_t FUMAROLE_THISCALL num_subscribed(Interface* self) {
-    return subscribed_count(self);
+    return subscribed_count(self, false);
 }
 
 std::uint32_t FUMAROLE_THISCALL get_subscribed(Interface* self, std::uint64_t* out,
                                                std::uint32_t max) {
-    return subscribed_items(self, out, max);
+    return subscribed_items(self, out, max, false);
 }
 
-// STEAMUGC_INTERFACE_VERSION021 asks whether items disabled on this device count; none is.
-std::uint32_t FUMAROLE_THISCALL num_subscribed_disabled(Interface* self, bool /*disabled_too*/) {
-    return subscribed_count(self);
+// STEAMUGC_INTERFACE_VERSION021 asks whether items disabled on this device count.
+std::uint32_t FUMAROLE_THISCALL num_subscribed_disabled(Interface* self, bool disabled_too) {
+    return subscribed_count(self, disabled_too);
 }
 
 std::uint32_t FUMAROLE_THISCALL get_subscribed_disabled(Interface* self, std::uint64_t* out,
-                                                        std::uint32_t max, bool /*disabled_too*/) {
-    return subscribed_items(self, out, max);
+                                                        std::uint32_t max, bool disabled_too) {
+    return subscribed_items(self, out, max, disabled_too);
 }
 
 std::uint32_t FUMAROLE_THISCALL item_state(Interface* self, std::uint64_t item) {

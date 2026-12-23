@@ -24,6 +24,7 @@ constexpr std::uint32_t kLegacyItem = 2;
 constexpr std::uint32_t kInstalled = 4;
 constexpr std::uint32_t kNeedsUpdate = 8;
 constexpr std::uint32_t kDownloading = 16;
+constexpr std::uint32_t kDisabledLocally = 64;
 
 // The game is running: a few threads leave it the cores.
 constexpr unsigned kDownloadWorkers = 4;
@@ -60,11 +61,11 @@ void WorkshopItems::stop() {
     downloads_ = lucent::Worker();
 }
 
-std::vector<workshop::StoredItem> WorkshopItems::subscribed() {
+std::vector<workshop::StoredItem> WorkshopItems::subscribed(bool disabled_too) {
     std::lock_guard lock(mutex_);
     std::vector<workshop::StoredItem> out;
     for (const auto& [id, item] : items_) {
-        if (item.subscribed != 0) {
+        if (item.subscribed != 0 && (disabled_too || !item.disabled)) {
             out.push_back(item);
         }
     }
@@ -87,6 +88,7 @@ std::uint32_t WorkshopItems::state(std::uint64_t item) {
     const workshop::StoredItem& known = found->second;
     state |= known.subscribed != 0 ? kSubscribed : 0;
     state |= known.single_file ? kLegacyItem : 0;
+    state |= known.disabled ? kDisabledLocally : 0;
     switch (known.state()) {
     case workshop::ItemState::Installed:
         return state | kInstalled;

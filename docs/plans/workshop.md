@@ -18,6 +18,9 @@ has, and does not download, as an item can be gigabytes and a launch shows no pr
 
 Learned:
 
+- Hello Neighbor (521890) replaces the `Mods` copy of each subscribed item with the item's folder at every start (seen
+  2026-12-23): an item subscribed but not downloaded loses a copy put there by hand, so items are synced before a
+  start. The `Mods` folder of an item that is no longer subscribed is the game's and stays, but is not loaded.
 - `PublishedFile.GetUserFiles` answers EResult 2 without the account's Steam id; with it and no app id it lists the
   subscriptions of every app.
 - Items come in two kinds in one app: a manifest in the app's Workshop depot, or one uploaded file with a web address.

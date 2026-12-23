@@ -89,6 +89,7 @@ std::vector<StoredItem> ItemStore::load() const {
         item.size = number_of<std::uint64_t>(node.text("size"));
         item.updated = number_of<std::uint32_t>(node.text("updated"));
         item.single_file = node.text("single_file") == "1";
+        item.disabled = node.text("disabled") == "1";
         out.push_back(std::move(item));
     }
     return out;
@@ -107,6 +108,7 @@ void ItemStore::save(const std::vector<StoredItem>& items) const {
         add(node, "size", std::to_string(item.size));
         add(node, "updated", std::to_string(item.updated));
         add(node, "single_file", item.single_file ? "1" : "0");
+        add(node, "disabled", item.disabled ? "1" : "0");
         list.children.push_back(std::move(node));
     }
     kv::Node root;

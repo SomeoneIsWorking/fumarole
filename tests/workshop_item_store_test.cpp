@@ -62,6 +62,12 @@ int run(const std::filesystem::path& dir) {
                       read[0].subscribed == 1700000000,
                   "a record reads back as written");
 
+    item.disabled = true;
+    store.save({item});
+    checks.expect(store.load()[0].disabled && stored_item(details(kNewManifest), &item).disabled,
+                  "an item switched off stays so through the record and a newer version");
+    item.disabled = false;
+
     const StoredItem updated = stored_item(details(kNewManifest), &item);
     checks.expect(updated.state() == ItemState::Outdated, "a newer version is outdated");
     checks.expect(updated.installed_content == kOldManifest, "and the old one is still here");
