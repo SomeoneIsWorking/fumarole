@@ -12,3 +12,8 @@ add_executable(installer_status_test installer_status_test.cpp)
 target_include_directories(installer_status_test PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_compile_options(installer_status_test PRIVATE -Wall -Wextra)
 add_test(NAME installer_status COMMAND installer_status_test)
+
+add_executable(stats_files_test stats_files_test.cpp)
+target_link_libraries(stats_files_test PRIVATE fumarole_session)
+target_compile_options(stats_files_test PRIVATE -Wall -Wextra)
+add_test(NAME stats_files COMMAND stats_files_test "${CMAKE_CURRENT_BINARY_DIR}/stats-files")

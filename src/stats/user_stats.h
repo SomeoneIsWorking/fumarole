@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cm/client.h"
+#include "stats/stats_files.h"
 
 #include <cstdint>
 #include <mutex>
@@ -53,11 +54,12 @@ struct StoreResult {
 };
 
 // The signed-in account's stats and achievements for one app: the schema and the user's values
-// from Steam (ClientGetUserStats), changed locally and sent back with ClientStoreUserStats2.
+// from Steam (ClientGetUserStats), changed locally and sent back with ClientStoreUserStats2. What
+// Steam holds is kept in `files` after each.
 // Safe to use from any thread.
 class UserStats {
   public:
-    UserStats(cm::Client& client, std::uint32_t app_id, std::uint64_t steam_id);
+    UserStats(cm::Client& client, std::uint32_t app_id, std::uint64_t steam_id, StatsFiles files);
 
     // Fetches the schema and the account's values; returns Steam's EResult.
     int load();
@@ -81,6 +83,7 @@ class UserStats {
     StoreResult store();
 
   private:
+    void keep_values() const;
     void parse_schema(const std::string& schema);
     Stat* find_stat(std::string_view name);
     Achievement* find_achievement(std::string_view name);
@@ -89,6 +92,7 @@ class UserStats {
     cm::Client& client_;
     std::uint32_t app_id_;
     std::uint64_t steam_id_;
+    StatsFiles files_;
     std::mutex mutex_;
     bool loaded_ = false;
     std::uint32_t crc_stats_ = 0;

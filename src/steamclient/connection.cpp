@@ -31,7 +31,8 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
         return;
     }
     stored_steam_id_ = sign_in->account().steam_id;
-    worker_ = std::thread([this, sign_in = std::move(*sign_in)]() mutable {
+    worker_ = std::thread([this, sign_in = std::move(*sign_in),
+                           data_dir = config.data_dir()]() mutable {
         auto signed_in = std::make_unique<Account>();
         Ownership ownership;
         try {
@@ -71,7 +72,8 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
                 ownership.dlc =
                     account::app_dlc(product_info, signed_in->app_info, *signed_in->licences);
                 signed_in->user_stats = std::make_unique<stats::UserStats>(
-                    signed_in->client, app_id_, signed_in->session->steam_id());
+                    signed_in->client, app_id_, signed_in->session->steam_id(),
+                    stats::StatsFiles(data_dir, app_id_, signed_in->session->steam_id()));
                 signed_in->leaderboards =
                     std::make_unique<stats::Leaderboards>(signed_in->client, app_id_);
             }

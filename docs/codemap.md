@@ -31,6 +31,7 @@
 | `src/account/friends.*` | The account's friends list from `ClientFriendsList` (full and incremental), each individual with its EFriendRelationship; asks the friends' personas. |
 | `src/account/dlc.*` | An app's DLC from PICS `extended/listofdlc`: names, release state, ownership. |
 | `src/stats/user_stats.*` | The account's stats and achievements for an app: schema, values, store. See `docs/stats.md`. |
+| `src/stats/stats_files.*` | An app's schema and values kept under the data dir as Steam's client keeps them. |
 | `src/stats/leaderboards.*` | An app's leaderboards on Steam's leaderboard service: find or create, entries, scores, UGC. See `docs/stats.md`. |
 | `src/workshop/published_files.*` | Steam's `PublishedFile` service: subscriptions, search, details, votes. See `docs/workshop.md`. |
 | `src/workshop/item_store.*` | An app's subscribed Workshop items as recorded on this device, their states and places. |

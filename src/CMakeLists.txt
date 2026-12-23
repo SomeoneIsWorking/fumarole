@@ -22,6 +22,7 @@ add_library(fumarole_session STATIC
     account/friends.cpp
     account/personas.cpp
     account/web_login.cpp
+    stats/stats_files.cpp
     stats/user_stats.cpp
     stats/leaderboards.cpp
     workshop/published_files.cpp

@@ -136,7 +136,8 @@ int stats(const Config& config, std::uint32_t app_id) {
     const account::StoredSignIn sign_in(config.config_dir());
     cm::Client client;
     account::Session session(client, sign_in);
-    stats::UserStats user_stats(client, app_id, session.steam_id());
+    stats::UserStats user_stats(client, app_id, session.steam_id(),
+                                stats::StatsFiles(config.data_dir(), app_id, session.steam_id()));
     int eresult = user_stats.load();
     if (eresult != cm::kResultOk) {
         throw std::runtime_error("Steam refused the stats of app " + std::to_string(app_id) +

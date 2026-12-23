@@ -22,6 +22,10 @@ holds, local changes, and storing them back to the account.
   `stats_failed_validation` whose `reverted_stat_value` replaces the local value. With nothing
   dirty nothing is sent. Achievements whose bit Steam now holds and did not before are reported as
   newly unlocked.
+- On disk (`stats_files.*`): after a load and after each store, `<data>/stats` holds what Steam holds, in
+  the names and layout of the Steam client's `appcache/stats`: `UserGameStatsSchema_<app>.bin`, the
+  schema as sent, and `UserGameStats_<account>_<app>.bin` with `cache/<id>/data` and
+  `cache/<id>/AchievementTimes/<bit>`. openSU reads a game's achievements from them (its plan 99).
 - Clearing an achievement, resetting stats and average-rate updates are not implemented.
 
 ## Leaderboards (`leaderboards.*`)

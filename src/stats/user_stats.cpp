@@ -93,8 +93,9 @@ bool within_limits(const Stat& stat, double value, double current) {
 
 } // namespace
 
-UserStats::UserStats(cm::Client& client, std::uint32_t app_id, std::uint64_t steam_id)
-    : client_(client), app_id_(app_id), steam_id_(steam_id) {
+UserStats::UserStats(cm::Client& client, std::uint32_t app_id, std::uint64_t steam_id,
+                     StatsFiles files)
+    : client_(client), app_id_(app_id), steam_id_(steam_id), files_(std::move(files)) {
 }
 
 int UserStats::load() {
@@ -132,6 +133,10 @@ int UserStats::load() {
         }
     }
     loaded_ = true;
+    if (!response.schema().empty()) {
+        files_.keep_schema(response.schema());
+        keep_values();
+    }
     std::size_t unlocked = 0;
     for (const Achievement& achievement : achievements_) {
         unlocked += achievement.achieved ? 1 : 0;
@@ -139,6 +144,22 @@ int UserStats::load() {
     lucent::info("stats", "app {}: schema of {} stats and {} achievements, {} unlocked", app_id_,
                  stats_.size(), achievements_.size(), unlocked);
     return response.eresult();
+}
+
+void UserStats::keep_values() const {
+    std::vector<KeptStat> kept;
+    kept.reserve(stats_.size());
+    for (const Stat& stat : stats_) {
+        KeptStat& entry = kept.emplace_back();
+        entry.id = stat.id;
+        entry.value = stat.value;
+        for (const Achievement& achievement : achievements_) {
+            if (achievement.stat_id == stat.id && achievement.stored) {
+                entry.unlocks.push_back({achievement.bit, achievement.unlock_time});
+            }
+        }
+    }
+    files_.keep_values(kept);
 }
 
 void UserStats::parse_schema(const std::string& schema) {
@@ -369,6 +390,7 @@ StoreResult UserStats::store() {
             result.unlocked.push_back(achievement.name);
         }
     }
+    keep_values();
     return result;
 }
 
