@@ -1,6 +1,6 @@
 #include "content/cdn.h"
 
-#include "crypto/sha1.h"
+#include "crypto/hex.h"
 
 #include <lucent/log.h>
 

@@ -92,7 +92,8 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   (its interface tables, then the `SteamClientNNN` adapters registered by static initialisers), and
   the tool names a slot after the flat-API-verified version whose slot runs the same forwarding
   function or calls the same inner client method with the same words. A slot's x86 words are its
-  `ret N`; a slot that tail jumps takes the words the adapters push for that inner method. A slot
+  `ret N`; a slot that tail jumps takes the words the adapters push for that inner method. `ISteamUGC` and
+  `ISteamRemoteStorage` slots no later version shares are named by hand in the tool. A slot
   nothing names is `Slot<N>` and never served (Valve's stubs for retired methods such as
   `BIsCybercafe` and `GetCSERIPPort`, and calls Valve reshapes such as the four-argument
   `ShowGamepadTextInput`); words nothing shows stay -1 (8 slots: `SteamMatchMakingServers001`
@@ -159,7 +160,17 @@ off Windows, as Valve's headers do on Mac and Linux. Every other slot is a gener
   `GetDownloadedLeaderboardEntry`, `UploadLeaderboardScore`, `AttachLeaderboardUGC`;
   `docs/stats.md`);
   ISteamRemoteStorage (file write, read, async, streams, exists, size, timestamp, count, names,
-  quota from app info `ufs/quota`, cloud enabled when that quota is set; `docs/cloud.md`).
+  quota from app info `ufs/quota`, cloud enabled when that quota is set; `docs/cloud.md`) and its
+  published files (`SubscribePublishedFile`, `UnsubscribePublishedFile`,
+  `EnumerateUserSubscribedFiles`, `EnumerateUserPublishedFiles`, `EnumeratePublishedWorkshopFiles`,
+  `GetPublishedFileDetails`, `GetPublishedItemVoteDetails`, `GetUserPublishedItemVoteDetails`,
+  `UGCDownload`, `UGCDownloadToLocation`, `UGCRead`, `GetUGCDetails`, `GetUGCDownloadProgress`);
+  ISteamUGC (subscribed items, `GetItemState`, `GetItemInstallInfo`, `GetItemDownloadInfo`,
+  `GetItemUpdateInfo`, `DownloadItem`, `SuspendDownloads`, subscribe and unsubscribe, votes,
+  `RequestUGCDetails`, and queries: user, all, by page and cursor, by id, with their filters and
+  every result accessor); `docs/workshop.md`. Its slots, words and `SteamUGCDetails_t` differ by
+  version: the sizes and the arguments each version adds are in `ugc_methods.cpp`, checked against
+  the signatures Proton's `lsteamclient` declares per version.
 - Served as an offline server: ISteamGameServer 011 to 015. A game that runs its own server in its
   process gets a second user from `CreateLocalUser`, on a pipe with its own callback queue.
   `InitGameServer` succeeds and the server's settings are taken; `LogOn` and `LogOnAnonymous` post
@@ -206,7 +217,10 @@ rather than `[unknown]`. `StoreStats` runs on the worker and posts `UserStatsSto
 from the local cloud store on the game's thread (the host syncs it with the cloud before the game
 starts and after it exits; the DLL itself never uploads); async calls complete at once
 (`RemoteStorageFileWriteAsyncComplete_t` 1331, `RemoteStorageFileReadAsyncComplete_t` 1332). The
-session never sends `ClientGamesPlayed`, so it does not mark the account as playing; no game tried
+Workshop answers about subscribed items come from the record on disk, on the game's thread; queries,
+subscribing and votes run on the worker (`worker_call.h`) and complete their `SteamAPICall_t`;
+downloads run on a thread of `workshop_items.*`, so they hold up no other call. The session
+never sends `ClientGamesPlayed`, so it does not mark the account as playing; no game tried
 so far needed it.
 
 ## Build
@@ -214,7 +228,7 @@ so far needed it.
 `bootstrap.py` builds `build/windows-x86` and `build/windows-x64` with clang-cl, lld-link, the
 static MSVC CRT and an `xwin splat` SDK per arch (`~/.local/share/xwin-x86`, `~/.local/share/xwin`;
 `cmake/toolchains/windows-clang-cl.cmake`). zlib, abseil, protobuf (runtime only; the host protoc
-generates) and curl (Schannel, WebSockets) are pinned in `deps.py` and built per arch into
+generates), curl (Schannel, WebSockets), and for Workshop downloads xz, zstd and mbedTLS are pinned in `deps.py` and built per arch into
 `fumarole-deps/clang-cl<N>-<arch>`.
 
 The macOS tree, `build/macos-steamclient` (`-DFUMAROLE_MACOS_STEAMCLIENT=ON`), builds only
@@ -231,7 +245,7 @@ so the library loads on distributions since, and 32-bit multilib; i386 through
 `cmake/toolchains/linux-i386-clang.cmake`). `deps.py` runs every configure and build step there
 (`Toolchain.run`) with the repository, Lucent and the dependency prefixes mounted at their own
 paths, into `fumarole-deps/linux-<arch>-<Containerfile hash>`: zlib, mbedTLS, abseil, protobuf
-(protoc included, run in the image) and curl on mbedTLS with the CA bundle
+(protoc included, run in the image), xz, zstd and curl on mbedTLS with the CA bundle
 `/etc/ssl/certs/ca-certificates.crt`, which every distribution has. The library carries libstdc++
 and libgcc (`-static-libstdc++ -static-libgcc`) and its version script
 (`src/steamclient/linux_exports.map`) exports only `CreateInterface` and `Steam*`, so a game

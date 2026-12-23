@@ -2,6 +2,7 @@
 
 #include "cloud/cloud_backup.h"
 #include "cloud/cloud_file_io.h"
+#include "crypto/hex.h"
 #include "crypto/sha1.h"
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"

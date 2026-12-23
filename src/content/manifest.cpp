@@ -1,6 +1,6 @@
 #include "content/manifest.h"
 
-#include <openssl/evp.h>
+#include <mbedtls/base64.h>
 
 #include <cctype>
 #include <cstring>
@@ -46,17 +46,13 @@ std::vector<std::uint8_t> base64_decode(std::string_view encoded) {
         }
     }
     std::vector<std::uint8_t> out(text.size() / 4 * 3 + 3);
-    int length = EVP_DecodeBlock(out.data(), reinterpret_cast<const unsigned char*>(text.data()),
-                                 static_cast<int>(text.size()));
-    if (length < 0 || text.size() % 4 != 0) {
+    std::size_t length = 0;
+    if (mbedtls_base64_decode(out.data(), out.size(), &length,
+                              reinterpret_cast<const unsigned char*>(text.data()),
+                              text.size()) != 0) {
         throw std::runtime_error("manifest name is not base64: " + text);
     }
-    // EVP_DecodeBlock counts the bytes standing for '=' padding.
-    size_t padding = 0;
-    for (size_t i = text.size(); i > 0 && text[i - 1] == '='; --i) {
-        ++padding;
-    }
-    out.resize(static_cast<size_t>(length) - padding);
+    out.resize(length);
     return out;
 }
 

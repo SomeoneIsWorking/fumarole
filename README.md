@@ -13,7 +13,7 @@ Status: first proof. See `docs/project-state.md`.
 `./run.sh` provisions the pinned dependencies (abseil, protobuf) into a shared prefix, then
 configures and builds with Clang and Ninja into `build/agent`, and the Windows steamclient into
 `build/windows-x86` and `build/windows-x64`. It needs libcurl, zlib, libpng,
-libqrencode and OpenSSL development files; xz (liblzma) and zstd are provisioned like abseil and
+libqrencode and OpenSSL development files; xz (liblzma), zstd and mbedTLS are provisioned like abseil and
 protobuf. libcurl must have WebSockets (wss), which Steam's servers are reached over. Apple's
 libcurl has none, so on macOS `brew install curl libpng qrencode openssl`; the build picks
 Homebrew's curl over Apple's on its own.

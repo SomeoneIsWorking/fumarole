@@ -16,6 +16,8 @@ set(FUMAROLE_PROTOBUFS_FILES
     "steammessages_clientserver_friends.proto|43cd4412d79a28c617092f5e6e881496193687c6358933b4f4b1fdfdef33d938"
     "steammessages_client_objects.proto|b49d5ff36454fbb0c64932994b39538c0bcf3b5b1509381bade61c086e3467e9"
     "steammessages_cloud.steamclient.proto|393d61fb47fb40a9ac9b6912c0e663502d52da72b4d7f5bd0f021e5bf8a9275c"
+    "enums_productinfo.proto|cd2067a2fc7842e589f264b13de27244f0d7396be7cb775ca711ed0c8903d9d6"
+    "steammessages_publishedfile.steamclient.proto|88c52fe3425c4a7dfbbd56111281c69fef2a2f2b31a4c3f384db6864fd43e8ba"
     "content_manifest.proto|104b66386fd09b195bda60998aaa3568c668c52576143f50d8bae197c4955b04"
 )
 

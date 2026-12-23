@@ -13,6 +13,7 @@
 #include "stats/user_stats.h"
 #include "steamclient/callbacks.h"
 #include "steamclient/steam_types.h"
+#include "workshop/published_files.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -98,6 +99,10 @@ class Connection {
     account::Friends* friends();
     // The running app's leaderboards; null if not signed in. Its calls belong on the worker.
     stats::Leaderboards* leaderboards();
+    // Steam's Workshop service; null if not signed in.
+    workshop::PublishedFiles* published_files();
+    // The session itself; null if not signed in. Valid until stop().
+    account::Session* session();
 
   private:
     struct Account {
@@ -112,6 +117,7 @@ class Connection {
         kv::Node app_info;
         std::unique_ptr<stats::UserStats> user_stats;
         std::unique_ptr<stats::Leaderboards> leaderboards;
+        std::unique_ptr<workshop::PublishedFiles> published_files;
     };
     // What the account owns, as Steam said at sign-in.
     struct Ownership {

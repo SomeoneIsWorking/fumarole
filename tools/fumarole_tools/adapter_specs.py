@@ -13,7 +13,11 @@ Words: a slot's own `ret N`; for a slot that tail jumps, the words the adapters 
 call the same inner method, or a reference's words for a slot that tail jumps to it, when all of
 those agree.
 
-A slot no reference version explains is named `Slot<N>` and is never served; one whose words stay
+ISteamUGC's adapters answer the query getters themselves, with no inner call, and
+ISteamRemoteStorage's oldest take fewer arguments, so those slots take their names from
+UGC_SLOT_NAMES and STORAGE_SLOT_NAMES, checked against the words each one pops.
+
+Any other slot no reference version explains is named `Slot<N>` and is never served; one whose words stay
 unknown gets -1 (vtable.cpp's x86 stub stops the game rather than guess).
 
 The dump is tools/fumarole_tools/ghidra/AdapterVtables.java output; its header says how to take it.
@@ -42,6 +46,80 @@ DIRECT_CALL = re.compile(r"^CALL (0x[0-9a-f]+)")
 IMMEDIATE_PUSH = re.compile(r'^PUSH (0x[0-9a-f]+)(?: "([^"]*)")?$')
 SAVES = {"PUSH EBP", "PUSH ESI", "PUSH EDI", "PUSH EBX"}
 STACK_SUB = re.compile(r"^SUB ESP,(0x[0-9a-f]+)$")
+
+def _slots(first: int, *names: str) -> dict[int, str]:
+    return dict(enumerate(names, first))
+
+
+_TEXTS = ("GetQueryUGCPreviewURL", "GetQueryUGCMetadata", "GetQueryUGCChildren",
+          "GetQueryUGCStatistic", "GetQueryUGCNumAdditionalPreviews")
+_PREVIEW = "GetQueryUGCAdditionalPreview"
+_KEYS = "GetQueryUGCNumKeyValueTags"
+_KEY = "GetQueryUGCKeyValueTag"
+_FIRST_KEY = "GetQueryFirstUGCKeyValueTag"
+_RELEASE = "ReleaseQueryUGCRequest"
+_TAGS = ("GetQueryUGCNumTags", "GetQueryUGCTag", "GetQueryUGCTagDisplayName")
+_LATER = (*_TAGS, *_TEXTS, _PREVIEW, _KEYS, _FIRST_KEY, _KEY, "GetQueryUGCContentDescriptors",
+          _RELEASE)
+# STEAMUGC_INTERFACE_VERSION<key>'s slots by name: the order and arguments Proton's lsteamclient
+# declares per version (019, which it lacks, by its neighbours), each checked against the slot's
+# words; MSVC puts the later declared overload first.
+UGC_SLOT_NAMES = {
+    1: _slots(13, "RequestUGCDetails"),
+    2: _slots(29, "GetItemInstallInfo"),
+    4: _slots(29, "GetItemState", "GetItemInstallInfo", "GetItemDownloadInfo", "DownloadItem"),
+    5: _slots(5, *_TEXTS, _PREVIEW, _RELEASE),
+    6: _slots(5, *_TEXTS, _PREVIEW, _RELEASE),
+    8: _slots(5, *_TEXTS, _PREVIEW, _KEYS, _KEY, _RELEASE),
+    11: _slots(5, *_TEXTS, _PREVIEW, _KEYS, _KEY, _RELEASE),
+    12: _slots(6, *_TEXTS, _PREVIEW, _KEYS, _KEY, _RELEASE),
+    13: _slots(6, *_TEXTS, _PREVIEW, _KEYS, _FIRST_KEY, _KEY, _RELEASE),
+    14: _slots(6, *_TEXTS, _PREVIEW, _KEYS, _FIRST_KEY, _KEY, _RELEASE),
+    18: _slots(6, *_LATER),
+    19: _slots(5, "GetQueryUGCResult", *_LATER),
+}
+# STEAMREMOTESTORAGE_INTERFACE_VERSION<key>'s, by the same evidence.
+STORAGE_SLOT_NAMES = {
+    1: {4: "FileDelete"},
+    3: {15: "UGCDownload", 17: "UGCRead"},
+    4: {17: "UGCDownload", 19: "UGCRead"},
+    5: {17: "UGCDownload", 19: "UGCRead", 22: "PublishFile", 23: "PublishWorkshopFile",
+        24: "UpdatePublishedFile", 25: "GetPublishedFileDetails"},
+    6: {17: "UGCDownload", 20: "UGCRead", 32: "GetPublishedFileDetails", 43: "PublishVideo"},
+    7: {17: "UGCDownload", 20: "UGCRead", 32: "GetPublishedFileDetails"},
+    8: {21: "UGCDownload", 24: "UGCRead", 36: "GetPublishedFileDetails"},
+    9: {21: "UGCDownload", 24: "UGCRead", 36: "GetPublishedFileDetails"},
+    10: {24: "UGCRead", 36: "GetPublishedFileDetails"},
+    11: {24: "UGCRead"},
+}
+SLOT_WORDS = {
+    "FileDelete": {1}, "UGCDownload": {2}, "UGCRead": {4, 5}, "PublishFile": {7},
+    "PublishWorkshopFile": {6}, "UpdatePublishedFile": {10}, "GetPublishedFileDetails": {2},
+    "PublishVideo": {7},
+    "GetQueryUGCResult": {4}, "GetQueryUGCNumTags": {3}, "GetQueryUGCTag": {6},
+    "GetQueryUGCTagDisplayName": {6}, "GetQueryUGCPreviewURL": {5}, "GetQueryUGCMetadata": {5},
+    "GetQueryUGCChildren": {5}, "GetQueryUGCStatistic": {5},
+    "GetQueryUGCNumAdditionalPreviews": {3}, _PREVIEW: {6, 9}, _KEYS: {3}, _KEY: {8},
+    _FIRST_KEY: {6}, "GetQueryUGCContentDescriptors": {5}, _RELEASE: {2},
+    "RequestUGCDetails": {2}, "GetItemState": {2}, "GetItemInstallInfo": {5, 6},
+    "GetItemDownloadInfo": {4}, "DownloadItem": {3},
+}
+
+
+def slot_name(version: str, index: int, words: int | None) -> str | None:
+    """The name given by hand to a slot no reference names; refused when its words disagree."""
+    if version.startswith("STEAMUGC_"):
+        names = UGC_SLOT_NAMES
+    elif version.startswith("STEAMREMOTESTORAGE_"):
+        names = STORAGE_SLOT_NAMES
+    else:
+        return None
+    name = names.get(number(version), {}).get(index)
+    if name is not None and words not in SLOT_WORDS[name]:
+        raise SystemExit(f"{version} slot {index} pops {words} words, {name} does not")
+    return name
+
+
 STRUCT_RETURN_TAIL = ["MOV EAX,dword ptr [EBP + 0x8]", "POP EBP"]
 
 
@@ -261,8 +339,10 @@ def derive(
             if named:
                 break
         if named is None:
-            unnamed.append(index)
-            named = (f"Slot{index}", slot.words, slot.returns_struct)
+            name = slot_name(version, index, slot.words)
+            if name is None:
+                unnamed.append(index)
+            named = (name or f"Slot{index}", slot.words, slot.returns_struct)
         name, words, returns_struct = named
         result.append((name, -1 if words is None else words, returns_struct))
     return family_of(version, refs), result, unnamed

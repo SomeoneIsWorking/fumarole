@@ -13,10 +13,13 @@
 #include "launch/launch_option.h"
 #include "launch/native_launch.h"
 #include "launch/steamstub_shell.h"
+#include "workshop/item_sync.h"
+#include "workshop/published_files.h"
 
 #include <lucent/log.h>
 #include <lucent/text.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <stdexcept>
@@ -87,6 +90,29 @@ void refuse_foreign_build(const content::InstallRecord& record) {
         throw std::runtime_error("app " + std::to_string(record.app_id) + " is a " +
                                  record.platform.os +
                                  " install, which does not launch on this system");
+    }
+}
+
+// The app's Workshop subscriptions as the game will read them. Items are not downloaded here, as
+// that can take longer than a player waits for a game. A failure does not stop the launch.
+void record_workshop(const Config& config, account::Session& session, std::uint32_t app_id) {
+    try {
+        const workshop::SubscribedItems subscribed =
+            workshop::PublishedFiles(session).subscribed(app_id);
+        const workshop::SyncReport report =
+            workshop::ItemSync(session, workshop::ItemStore(config.data_dir(), app_id), app_id)
+                .record(subscribed);
+        const auto waiting =
+            std::ranges::count_if(report.items, [](const workshop::StoredItem& item) {
+                return item.state() == workshop::ItemState::Missing ||
+                       item.state() == workshop::ItemState::Outdated;
+            });
+        if (!report.items.empty()) {
+            lucent::info("launch", "app {}: {} Workshop items, {} to download (workshop sync)",
+                         app_id, report.items.size(), waiting);
+        }
+    } catch (const std::exception& failure) {
+        lucent::warn("launch", "app {}: Workshop items not read: {}", app_id, failure.what());
     }
 }
 
@@ -183,6 +209,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                           arguments.app_id);
             return kConflictStatus;
         }
+        record_workshop(config, session, arguments.app_id);
     }
     if (!option) {
         throw std::runtime_error("app " + std::to_string(arguments.app_id) +

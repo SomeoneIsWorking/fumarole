@@ -161,6 +161,7 @@ ZSTD = Dependency(
         "-DZSTD_BUILD_TESTS=OFF",
         "-DZSTD_LEGACY_SUPPORT=OFF",
     ),
+    windows_args=("-DZSTD_USE_STATIC_RUNTIME=ON",),
     source_subdir="build/cmake",
 )
 
@@ -183,6 +184,7 @@ MBEDTLS = Dependency(
         "-DUSE_SHARED_MBEDTLS_LIBRARY=OFF",
         "-DUSE_STATIC_MBEDTLS_LIBRARY=ON",
     ),
+    windows_args=("-DMSVC_STATIC_RUNTIME=ON",),
 )
 
 CURL = Dependency(
@@ -229,11 +231,11 @@ CURL = Dependency(
 
 # What each toolchain needs: the host build links the system's curl, zlib and OpenSSL; the
 # Windows steamclient carries its own.
-HOST_DEPS = (ABSEIL, PROTOBUF, XZ, ZSTD)
-WINDOWS_DEPS = (ZLIB, ABSEIL, PROTOBUF, CURL)
-MACOS_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL)
+HOST_DEPS = (ABSEIL, PROTOBUF, XZ, ZSTD, MBEDTLS)
+WINDOWS_DEPS = (ZLIB, ABSEIL, PROTOBUF, CURL, XZ, ZSTD, MBEDTLS)
+MACOS_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL, XZ, ZSTD)
 # The Linux steamclient carries its own too, protoc included (it runs in the build image).
-LINUX_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL)
+LINUX_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL, XZ, ZSTD)
 
 
 def _linux_image_id() -> str:

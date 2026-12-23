@@ -14,6 +14,12 @@ std::vector<ServedMethod> user_methods(const InterfaceSpec& spec);
 std::vector<ServedMethod> user_stats_methods();
 std::vector<ServedMethod> leaderboard_methods();
 std::vector<ServedMethod> remote_storage_methods();
+std::vector<ServedMethod> published_file_methods(const InterfaceSpec& spec);
+std::vector<ServedMethod> ugc_methods(const InterfaceSpec& spec);
+
+// Subscribing, which ISteamUGC and ISteamRemoteStorage both offer (published_file_methods.cpp).
+SteamAPICall FUMAROLE_THISCALL subscribe_item(Interface* self, std::uint64_t item);
+SteamAPICall FUMAROLE_THISCALL unsubscribe_item(Interface* self, std::uint64_t item);
 std::vector<ServedMethod> networking_methods();
 std::vector<ServedMethod> networking_utils_methods();
 std::vector<ServedMethod> controller_methods();

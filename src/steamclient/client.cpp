@@ -18,7 +18,8 @@ Client::Client(const Config& config)
       app_build_id_(config.app_build_id()), started_(std::chrono::steady_clock::now()),
       callbacks_(kGlobalUser), game_server_callbacks_(kGameServerUser),
       user_data_(config.data_dir(), app_id_), cloud_store_(user_data_.remote_dir()),
-      connection_(config, callbacks_) {
+      connection_(config, callbacks_),
+      workshop_(config.data_dir(), app_id_, connection_, callbacks_) {
     lucent::info("steamclient", "fumarole steamclient loaded for app {}", app_id_);
     if (app_id_ == 0) {
         lucent::error("steamclient", "no app id: SteamAppId and SteamGameId are unset");
@@ -26,6 +27,7 @@ Client::Client(const Config& config)
 }
 
 Client::~Client() {
+    workshop_.stop();
     connection_.stop();
 }
 
@@ -146,6 +148,7 @@ bool Client::shut_down_if_all_pipes_closed() {
         }
         shut_down_ = true;
     }
+    workshop_.stop();
     connection_.stop();
     std::set<std::string> changed = cloud_store_.changed();
     lucent::info("steamclient",

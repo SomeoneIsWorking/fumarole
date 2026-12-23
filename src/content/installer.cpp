@@ -4,9 +4,7 @@
 #include "account/product_info.h"
 #include "content/cdn.h"
 #include "content/content_service.h"
-#include "fs/relative_path.h"
-
-#include <lucent/zip.h>
+#include "content/manifest_fetch.h"
 
 #include <lucent/log.h>
 
@@ -21,28 +19,6 @@ namespace fumarole::content {
 namespace {
 
 constexpr unsigned kDownloadWorkers = 16;
-
-Manifest fetch_manifest(ContentService& service, ServerPool& servers, const DepotChoice& depot,
-                        const DepotKey& key) {
-    std::uint64_t code = service.manifest_request_code(depot);
-    CdnClient cdn(servers);
-    std::string zipped = cdn.manifest(depot.depot_id, depot.manifest_id, code);
-    std::vector<std::uint8_t> bytes;
-    std::string error;
-    if (!lucent::zip::read_single_entry(
-            std::span(reinterpret_cast<const std::uint8_t*>(zipped.data()), zipped.size()), bytes,
-            error)) {
-        throw std::runtime_error("depot " + std::to_string(depot.depot_id) +
-                                 ": manifest archive: " + error);
-    }
-    Manifest manifest = Manifest::parse(bytes);
-    if (manifest.depot_id() != depot.depot_id || manifest.manifest_id() != depot.manifest_id) {
-        throw std::runtime_error("depot " + std::to_string(depot.depot_id) +
-                                 ": the content server sent a different manifest");
-    }
-    manifest.decrypt_names(key);
-    return manifest;
-}
 
 // The host's build where the app ships one, else Windows, else the first system it names.
 std::string default_os(const kv::Node& info) {
@@ -141,7 +117,7 @@ void Installer::store_manifests(const InstallRecord& record, const kv::Node& app
         if (store_.load_manifest(installed.depot_id, installed.manifest_id)) {
             continue;
         }
-        if (!service) {
+        if (!service || !servers) {
             service.emplace(session_.client());
             servers.emplace(service->servers(session_.cell_id()), record.app_id);
         }

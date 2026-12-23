@@ -25,12 +25,17 @@
 | `src/account/tickets.*` | App ownership and encrypted app ticket requests, the ownership ticket layout and validity checks. |
 | `src/account/auth_tickets.*` | Auth session tickets: game connect token + session header + ownership ticket, registered by `ClientAuthList`. |
 | `src/fs/relative_path.*` | A Steam-given file name (`\` or `/` separated) as a safe relative path: manifest entries, cloud files. |
-| `src/crypto/sha1.*` | SHA-1 of bytes and files, and lower-case hex of digests. |
+| `src/crypto/sha1.*` | SHA-1 of bytes and files. |
+| `src/crypto/hex.*` | Lower-case hex of digests. |
 | `src/account/personas.*` | Other users' personas (name, state, game played): `ClientRequestFriendData` asked, `ClientPersonaState` kept, EPersonaChange flags of each change. |
 | `src/account/friends.*` | The account's friends list from `ClientFriendsList` (full and incremental), each individual with its EFriendRelationship; asks the friends' personas. |
 | `src/account/dlc.*` | An app's DLC from PICS `extended/listofdlc`: names, release state, ownership. |
 | `src/stats/user_stats.*` | The account's stats and achievements for an app: schema, values, store. See `docs/stats.md`. |
 | `src/stats/leaderboards.*` | An app's leaderboards on Steam's leaderboard service: find or create, entries, scores, UGC. See `docs/stats.md`. |
+| `src/workshop/published_files.*` | Steam's `PublishedFile` service: subscriptions, search, details, votes. See `docs/workshop.md`. |
+| `src/workshop/item_store.*` | An app's subscribed Workshop items as recorded on this device, their states and places. |
+| `src/workshop/uploaded_file.*` | The bytes of a file uploaded to Steam, from its web address. |
+| `src/workshop/item_sync.*` | An app's Workshop folder brought to its subscriptions: downloads, updates, removals. |
 | `src/userdata/app_user_data.h` | Per-app user data layout under the data dir: `local`, `remote` (ISteamRemoteStorage files), `cloud.vdf`, `backups`, `launch.vdf`. |
 | `src/cloud/cloud_service.*` | Steam Cloud calls: changelist, download, upload batch, launch/exit signals, conflict resolution. See `docs/cloud.md`. |
 | `src/cloud/cloud_sync.*` | Two-way sync by Steam's change-number rule with the sync record; conflicts and `Keep`. |
@@ -49,7 +54,10 @@
 | `src/content/chunk.*` | Chunk decrypt, VZip/VZstd/PKZip decompress, Adler-32 check. |
 | `src/content/depot_download.*` | One depot into a directory: plan (keep good chunks), parallel fetch and write, file flags. |
 | `src/content/install_store.*` | Install records, one per app and OS, the preferred build, and saved manifests under the data directory. |
+| `src/fs/random_access_file.*` | A file written at offsets from several threads (POSIX and Windows). |
+| `src/fs/file_lock.*` | An exclusive lock on a file, held while the object lives. |
 | `src/fs/read_file.*` | A whole file's bytes. |
+| `src/content/manifest_fetch.*` | A depot's manifest from the content servers, by its gid. |
 | `src/content/install_removal.*` | `uninstall`: one build's files and record, or every build's. |
 | `src/content/steam_installs.*` | A game the desktop Steam client installed, read from its libraries, as the record `launch` takes. |
 | `src/content/installer.*` | `install`: licences, app info, the build when no `--os` is given (the recorded one, else the host's where the app ships it, else Windows), depots, keys, manifests, downloads, record; the app's shared depots into their own app's folder. |
@@ -65,7 +73,11 @@
 | `src/steamclient/vtable_check.cpp` | `steamclient_vtable_check`: builds every served version's vtable and reports stack-shape mismatches. |
 | `src/steamclient/vtable.*` | Vtable building: served methods by name with ABI-shape checks, generated stubs for the rest. |
 | `src/steamclient/gap_log.*` | Unserved methods a game called, logged and counted. |
-| `src/steamclient/served.*`, `*_methods.cpp` | Served methods per family: client, user, apps, utils, friends, game server, app ticket, user stats and its leaderboards, remote storage, networking, input, inventory. |
+| `src/steamclient/served.*`, `*_methods.cpp` | Served methods per family: client, user, apps, utils, friends, game server, app ticket, user stats and its leaderboards, remote storage and its published files, UGC, networking, input, inventory. |
+| `src/steamclient/worker_call.h` | An API call run on the connection's worker with its result, for families whose calls ask Steam. |
+| `src/steamclient/workshop_items.*` | The running app's subscribed Workshop items, their downloads, and uploaded files a game downloads. |
+| `src/steamclient/workshop_queries.*` | ISteamUGC query handles: what each asks and Steam's answer. |
+| `src/steamclient/published_file_text.h` | A published file's texts cut to the fixed arrays of Steamworks structs. |
 | `src/steamclient/remote_storage_state.*` | ISteamRemoteStorage state between calls: async reads, write streams. |
 | `src/steamclient/networking_identity.*` | A `SteamNetworkingIdentity` in its string form, for binding auth tickets. |
 | `src/steamclient/steam_types.h` | Steamworks ABI types, callback ids and payloads. |
@@ -105,15 +117,17 @@
 | `src/cli/cloud_command.*` | `cloud`: arguments, sync or backup, the conflict exit status. |
 | `src/cli/install_commands.*` | `installed`, `install`, `update`, `verify`, `repair`, `uninstall`. |
 | `src/cli/library_command.*` | `list`, `updates`, and `library`, both in one logon. |
+| `src/cli/workshop_command.*` | `workshop`: its commands, their JSON, and the session that answers many on one sign-in. |
 | `src/cli/launch_command.*` | `launch`: arguments, sign-in and cloud around the game, the SteamStub provision, `--json` plan. |
 | `src/cli/prefix_command.*` | `prefix start\|stop`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |
-| `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd; Windows: zlib, abseil, protobuf, curl; macOS and Linux steamclients: zlib, mbedTLS, abseil, protobuf, curl, Linux's in the podman image) into the shared prefix. |
+| `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd, mbedTLS; Windows, macOS and Linux steamclients: those, zlib and curl, Linux's in the podman image) into the shared prefix. |
 | `cmake/toolchains/windows-clang-cl.cmake` | clang-cl + xwin cross toolchain for the Windows trees. |
 | `cmake/toolchains/linux-i386-clang.cmake`, `tools/containers/linux-steamclient/Containerfile` | The Linux steamclient's build image and its 32-bit toolchain. |
 | `tools/fumarole_tools/flat_api.py` | Generates `interface_specs.h` from a Ghidra decompile of a game's `steam_api.dll`. |
 | `tools/fumarole_tools/adapter_specs.py`, `tools/fumarole_tools/ghidra/AdapterVtables.java` | Generates `legacy_sdk_specs.h` from a Ghidra dump of the adapter vtables in Valve's `steamclient.dll`. |
 | `tools/fumarole_tools/interface_scan.py` | Lists the interface versions installed Windows games ask for that the built steamclient does not serve. |
+| `tools/fumarole_tools/workshop_probe.py` | Maintainer check: asks for an app's Workshop items through a Linux `libsteam_api.so` under `steam-host` and prints the answers. |
 | `tools/fumarole_tools/friends_probe.py` | Maintainer check: runs `friends_probe.exe` in an installed game's place under `fumarole-launch` and prints the friends it saw. |
 | `tools/fumarole_tools/wine_run.py` | Maintainer check: `fumarole launch --json` run in headless Gamescope, one PipeWire frame, stopped through its own `--stop` (a native build's steam-host by SIGTERM); `--alongside` games side by side on one display. |
 | `bootstrap.py`, `run.sh` | Fresh-clone setup: provision, configure, build the host CLI, both Windows trees (which copy their binaries into `build/agent/src/windows`) and the host OS's native steamclient (`macos/`, or `linux/linux64` and `linux32`). |

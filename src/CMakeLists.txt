@@ -24,6 +24,9 @@ add_library(fumarole_session STATIC
     account/web_login.cpp
     stats/user_stats.cpp
     stats/leaderboards.cpp
+    workshop/published_files.cpp
+    workshop/item_store.cpp
+    workshop/uploaded_file.cpp
     cloud/local_store.cpp
     cloud/cloud_file_io.cpp
 )
@@ -31,6 +34,25 @@ target_include_directories(fumarole_session PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
 target_link_libraries(fumarole_session
     PUBLIC fumarole_steam_protobufs lucent::lucent
     PRIVATE CURL::libcurl ZLIB::ZLIB)
+
+# Depot content and Workshop items downloaded: shared by the CLI and the steamclient, whose game
+# may subscribe to an item while it runs.
+add_library(fumarole_content STATIC
+    crypto/symmetric.cpp
+    crypto/hex.cpp
+    content/manifest.cpp
+    content/chunk.cpp
+    content/content_service.cpp
+    content/cdn.cpp
+    content/depot_download.cpp
+    content/manifest_fetch.cpp
+    workshop/item_sync.cpp
+    fs/file_lock.cpp
+    fs/random_access_file.cpp
+)
+target_link_libraries(fumarole_content
+    PUBLIC fumarole_session
+    PRIVATE MbedTLS::mbedcrypto ZLIB::ZLIB lucent::zip liblzma::liblzma zstd::libzstd_static)
 
 if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     if(WIN32)
@@ -40,6 +62,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         set(_warnings -Wall -Wextra)
     endif()
     target_compile_options(fumarole_session PRIVATE ${_warnings})
+    target_compile_options(fumarole_content PRIVATE ${_warnings})
 
     if(FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         set(_steamclient_name steamclient)
@@ -65,6 +88,10 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         steamclient/user_stats_methods.cpp
         steamclient/leaderboard_methods.cpp
         steamclient/remote_storage_methods.cpp
+        steamclient/published_file_methods.cpp
+        steamclient/ugc_methods.cpp
+        steamclient/workshop_items.cpp
+        steamclient/workshop_queries.cpp
         steamclient/remote_storage_state.cpp
         steamclient/networking_methods.cpp
         steamclient/input_methods.cpp
@@ -72,7 +99,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         steamclient/networking_identity.cpp
     )
     set_target_properties(steamclient_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    target_link_libraries(steamclient_objects PUBLIC fumarole_session)
+    target_link_libraries(steamclient_objects PUBLIC fumarole_content)
     target_compile_options(steamclient_objects PRIVATE ${_warnings})
     add_library(steamclient SHARED steamclient/exports.cpp steamclient/drm_shim.cpp)
     target_link_libraries(steamclient PRIVATE steamclient_objects)
@@ -176,7 +203,6 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
 endif()
 
 add_library(fumarole_core STATIC
-    crypto/symmetric.cpp
     crypto/sha1.cpp
     cloud/save_locations.cpp
     cloud/cloud_paths.cpp
@@ -187,13 +213,8 @@ add_library(fumarole_core STATIC
     account/qr_image.cpp
     account/qr_sign_in.cpp
     account/steam_login.cpp
-    content/manifest.cpp
-    content/chunk.cpp
     content/platform.cpp
     content/depots.cpp
-    content/content_service.cpp
-    content/cdn.cpp
-    content/depot_download.cpp
     content/install_removal.cpp
     content/install_store.cpp
     content/installer.cpp
@@ -224,15 +245,15 @@ else()
     target_sources(fumarole_core PRIVATE launch/steam_host_linux.cpp)
 endif()
 target_link_libraries(fumarole_core
-    PUBLIC fumarole_session
-    PRIVATE CURL::libcurl ZLIB::ZLIB PNG::PNG PkgConfig::QRENCODE OpenSSL::Crypto lucent::zip
-            liblzma::liblzma zstd::libzstd_static)
+    PUBLIC fumarole_content
+    PRIVATE CURL::libcurl ZLIB::ZLIB PNG::PNG PkgConfig::QRENCODE OpenSSL::Crypto)
 target_compile_options(fumarole_session PRIVATE -Wall -Wextra)
+target_compile_options(fumarole_content PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 
 add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp
     cli/account_commands.cpp cli/cloud_command.cpp cli/install_commands.cpp cli/launch_command.cpp
     cli/library_command.cpp
-    cli/prefix_command.cpp)
+    cli/prefix_command.cpp cli/workshop_command.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)
 target_compile_options(fumarole PRIVATE -Wall -Wextra)

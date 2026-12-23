@@ -23,4 +23,15 @@ struct InterfaceSpec {
     std::span<const SlotSpec> slots;
 };
 
+// The number a version string ends with.
+constexpr int interface_version(const InterfaceSpec& spec) {
+    int version = 0;
+    for (const char character : spec.version) {
+        if (character >= '0' && character <= '9') {
+            version = version * 10 + (character - '0');
+        }
+    }
+    return version;
+}
+
 } // namespace fumarole::steamclient

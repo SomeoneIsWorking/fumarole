@@ -1,5 +1,6 @@
 #include "steamclient/client.h"
 #include "steamclient/served.h"
+#include "steamclient/worker_call.h"
 
 #include <lucent/log.h>
 
@@ -20,29 +21,11 @@ std::int32_t board_id(std::uint64_t leaderboard) {
     return static_cast<std::int32_t>(leaderboard);
 }
 
-// Runs `request` on the worker with the leaderboards and the session, and completes `call` with
-// what it returns, or with `failed` when not signed in or the request throws.
 template <class Payload, class Request>
 SteamAPICall leaderboard_call(Interface* self, int callback, Payload failed, std::string what,
                               Request request) {
-    Connection& connection = self->client->connection();
-    Callbacks& callbacks = self->client->callbacks();
-    SteamAPICall call = callbacks.start_call();
-    connection.run_on_worker([&connection, &callbacks, call, callback, failed,
-                              what = std::move(what), request = std::move(request)] {
-        Payload payload = failed;
-        try {
-            if (stats::Leaderboards* boards = connection.leaderboards()) {
-                payload = request(*boards, connection);
-            } else {
-                lucent::warn("steamclient", "{}: not signed in", what);
-            }
-        } catch (const std::exception& failure) {
-            lucent::error("steamclient", "{} failed: {}", what, failure.what());
-        }
-        callbacks.complete_call(call, callback, payload);
-    });
-    return call;
+    return worker_call(self, &Connection::leaderboards, callback, failed, std::move(what),
+                       std::move(request));
 }
 
 SteamAPICall find(Interface* self, std::string name, std::int32_t sort_method,

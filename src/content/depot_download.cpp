@@ -1,21 +1,16 @@
 #include "content/depot_download.h"
 
 #include "content/chunk.h"
+#include "fs/random_access_file.h"
 #include "fs/relative_path.h"
 
 #include <lucent/log.h>
 
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cerrno>
 #include <chrono>
 #include <condition_variable>
-#include <cstring>
 #include <exception>
 #include <fstream>
 #include <map>
@@ -32,54 +27,6 @@ constexpr auto kProgressTick = std::chrono::seconds(1);
 constexpr unsigned kLogEveryTicks = 5;
 constexpr double kMegabyte = 1024.0 * 1024.0;
 
-class File {
-  public:
-    File(const std::filesystem::path& path, int flags) : fd_(::open(path.c_str(), flags, 0644)) {
-        if (fd_ < 0) {
-            throw std::runtime_error("cannot open " + path.string() + ": " + std::strerror(errno));
-        }
-    }
-    ~File() {
-        ::close(fd_);
-    }
-    File(const File&) = delete;
-    File& operator=(const File&) = delete;
-
-    void resize(std::uint64_t size, const std::filesystem::path& path) const {
-        if (::ftruncate(fd_, static_cast<off_t>(size)) != 0) {
-            throw std::runtime_error("cannot size " + path.string() + ": " + std::strerror(errno));
-        }
-    }
-    bool read_exact(std::span<std::uint8_t> out, std::uint64_t offset) const {
-        size_t done = 0;
-        while (done < out.size()) {
-            ssize_t n = ::pread(fd_, out.data() + done, out.size() - done,
-                                static_cast<off_t>(offset + done));
-            if (n <= 0) {
-                return false;
-            }
-            done += static_cast<size_t>(n);
-        }
-        return true;
-    }
-    void write_exact(std::span<const std::uint8_t> data, std::uint64_t offset,
-                     const std::filesystem::path& path) const {
-        size_t done = 0;
-        while (done < data.size()) {
-            ssize_t n = ::pwrite(fd_, data.data() + done, data.size() - done,
-                                 static_cast<off_t>(offset + done));
-            if (n < 0) {
-                throw std::runtime_error("cannot write " + path.string() + ": " +
-                                         std::strerror(errno));
-            }
-            done += static_cast<size_t>(n);
-        }
-    }
-
-  private:
-    int fd_;
-};
-
 // Whether a file's first bytes are a program's: Mach-O (thin or universal), ELF, or a `#!` script.
 // Mac depots leave their binaries' executable flag clear (Snakebird's game binary and
 // libsteam_api.dylib), so this is how a native game's files become runnable.
@@ -89,8 +36,8 @@ bool looks_executable(const std::filesystem::path& path) {
     if (!in.read(reinterpret_cast<char*>(head.data()), head.size())) {
         return false;
     }
-    const std::uint32_t big = (std::uint32_t{head[0]} << 24) | (std::uint32_t{head[1]} << 16) |
-                              (std::uint32_t{head[2]} << 8) | head[3];
+    const std::uint32_t big = (std::uint32_t{head[0]} << 24U) | (std::uint32_t{head[1]} << 16U) |
+                              (std::uint32_t{head[2]} << 8U) | head[3];
     constexpr std::array<std::uint32_t, 7> kMagics = {0xFEEDFACE, 0xFEEDFACF, 0xCEFAEDFE,
                                                       0xCFFAEDFE, // Mach-O 32/64, either byte order
                                                       0xCAFEBABE, 0xCAFEBABF, // universal Mach-O
@@ -111,9 +58,10 @@ DepotDownload::DepotDownload(const Manifest& manifest, const DepotKey& key,
     : manifest_(manifest), key_(key), dir_(std::move(dir)), servers_(servers) {
 }
 
-DownloadStats DepotDownload::run(unsigned workers, const Progress& progress) {
+DownloadStats DepotDownload::run(unsigned workers, const Progress& progress,
+                                 lucent::StopToken stop) {
     plan();
-    fetch(workers, progress);
+    fetch(workers, progress, stop);
     apply_flags();
     return stats_;
 }
@@ -141,9 +89,9 @@ void DepotDownload::plan() {
             std::filesystem::permissions(path, std::filesystem::perms::owner_write,
                                          std::filesystem::perm_options::add);
         }
-        File handle(path, O_RDWR | O_CREAT | O_CLOEXEC);
+        const fs::RandomAccessFile handle(path);
         if (existing != file.size()) {
-            handle.resize(file.size(), path);
+            handle.resize(file.size());
         }
         for (const ChunkData& chunk : file.chunks()) {
             if (existed && chunk.offset() + chunk.cb_original() <= existing) {
@@ -171,12 +119,12 @@ void DepotDownload::plan() {
 void DepotDownload::write(const Job& job, std::span<const std::uint8_t> data) const {
     for (const Target& target : job.targets) {
         const std::filesystem::path& path = paths_[target.file];
-        File handle(path, O_WRONLY | O_CLOEXEC);
-        handle.write_exact(data, target.offset, path);
+        const fs::RandomAccessFile handle(path);
+        handle.write_exact(data, target.offset);
     }
 }
 
-void DepotDownload::fetch(unsigned workers, const Progress& progress) {
+void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::StopToken stop) {
     std::uint64_t total = 0;
     for (const Job& job : jobs_) {
         total += job.chunk->cb_original() * job.targets.size();
@@ -193,7 +141,7 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress) {
     auto worker = [&] {
         try {
             CdnClient cdn(servers_);
-            while (!failed) {
+            while (!failed && !stop.stop_requested()) {
                 std::size_t index = next++;
                 if (index >= jobs_.size()) {
                     break;
@@ -258,6 +206,9 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress) {
     }
     if (error) {
         std::rethrow_exception(error);
+    }
+    if (stop.stop_requested()) {
+        throw std::runtime_error("the download was stopped");
     }
     stats_.chunks_fetched = jobs_.size();
     stats_.bytes_fetched = fetched;

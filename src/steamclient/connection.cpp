@@ -51,6 +51,8 @@ Connection::Connection(const Config& config, Callbacks& callbacks)
                                                   account::kPersonaChangeRelationshipChanged)});
             });
             signed_in->session = std::make_unique<account::Session>(signed_in->client, sign_in);
+            signed_in->published_files =
+                std::make_unique<workshop::PublishedFiles>(*signed_in->session);
             signed_in->licences = std::make_unique<account::Licences>(*signed_in->session);
             ownership.apps = signed_in->licences->owned_apps();
             ownership.active_licences = signed_in->licences->active_packages();
@@ -355,6 +357,22 @@ stats::Leaderboards* Connection::leaderboards() {
     }
     std::lock_guard lock(mutex_);
     return account_ ? account_->leaderboards.get() : nullptr;
+}
+
+workshop::PublishedFiles* Connection::published_files() {
+    if (!wait_signed_in()) {
+        return nullptr;
+    }
+    std::lock_guard lock(mutex_);
+    return account_ ? account_->published_files.get() : nullptr;
+}
+
+account::Session* Connection::session() {
+    if (!wait_signed_in()) {
+        return nullptr;
+    }
+    std::lock_guard lock(mutex_);
+    return account_ ? account_->session.get() : nullptr;
 }
 
 void Connection::request_user_stats() {

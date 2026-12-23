@@ -4,6 +4,8 @@
 #include "content/content_service.h"
 #include "content/manifest.h"
 
+#include <lucent/worker.h>
+
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -31,7 +33,8 @@ class DepotDownload {
     DepotDownload(const Manifest& manifest, const DepotKey& key, std::filesystem::path dir,
                   ServerPool& servers);
 
-    DownloadStats run(unsigned workers, const Progress& progress = {});
+    // Throws when `stop` asks it to end before every chunk is in place.
+    DownloadStats run(unsigned workers, const Progress& progress = {}, lucent::StopToken stop = {});
 
   private:
     struct Target {
@@ -44,7 +47,7 @@ class DepotDownload {
     };
 
     void plan();
-    void fetch(unsigned workers, const Progress& progress);
+    void fetch(unsigned workers, const Progress& progress, lucent::StopToken stop);
     void write(const Job& job, std::span<const std::uint8_t> data) const;
     void apply_flags() const;
 

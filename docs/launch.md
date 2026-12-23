@@ -23,7 +23,7 @@ with `steamclient.so` (Native games, below). Any other build is refused
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every
    `config/ownsdlc` app owned; then type `default`, `option1`, `option2`, ..., then untyped or
    `none`, first in key order on a tie. The same session signals the launch to Steam Cloud and
-   syncs the app's cloud files (`docs/cloud.md`); a failed sync fails the launch, conflicts stop it
+   syncs the app's cloud files (`docs/cloud.md`), then records its Workshop subscriptions (`docs/workshop.md`; a failure there is a warning); a failed sync fails the launch, conflicts stop it
    with exit status 3 until `--keep local|cloud` settles them. The session logs off before Wine
    starts.
 3. `wine_launch.*`:

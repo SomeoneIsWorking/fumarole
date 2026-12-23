@@ -7,6 +7,7 @@
 #include "cli/launch_command.h"
 #include "cli/library_command.h"
 #include "cli/prefix_command.h"
+#include "cli/workshop_command.h"
 #include "config/config.h"
 #include "launch/steam_host.h"
 
@@ -48,6 +49,9 @@ int usage(std::FILE* out = stderr) {
         "[--json] "
         "[--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n"
+        "       fumarole workshop list|installed|sync <appid> | search <appid> [--text TEXT] "
+        "[--tag TAG]... [--sort ORDER] [--page N] [--count N] | item <id>... | "
+        "subscribe|unsubscribe <appid> <id>... | session\n"
         "       fumarole prefix start|stop <appid> [--os windows] [--wine WINE] [--wrapper "
         "PROGRAM]\n"
         "       fumarole steam-host --steam-dir DIR [--home DIR] -- GAME [arguments]   (macOS, "
@@ -60,6 +64,8 @@ int usage(std::FILE* out = stderr) {
         "stores it. Both exit non-zero with a message on stderr when there is no account.\n"
         "library --json prints what list and updates do, from one sign-in: "
         "{\"owned\":[...],\"updates\":[...]}.\n"
+        "workshop prints JSON lines; workshop session reads commands, each a JSON array of words, "
+        "on stdin\nand answers them from one sign-in (docs/workshop.md).\n"
         "auth --status prints the stored account's name and exits 0, offline; with none it exits "
         "1.\n"
         "Each OS's build of a game is its own install. Without --os, uninstall removes every "
@@ -139,6 +145,11 @@ int run(int argc, char** argv) {
     if (command == "prefix") {
         std::optional<PrefixArguments> arguments = parse_prefix(argc, argv);
         return arguments ? prefix(config, *arguments) : usage();
+    }
+    if (command == "workshop") {
+        const std::optional<int> status =
+            workshop(config, std::vector<std::string>(argv + 2, argv + argc));
+        return status ? *status : usage();
     }
     if (command == "steam-host") {
         launch::SteamHostRequest request;

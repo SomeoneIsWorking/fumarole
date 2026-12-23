@@ -2,6 +2,7 @@
 
 #include <lucent/log.h>
 
+#include <algorithm>
 #include <cstring>
 
 namespace fumarole::steamclient {
@@ -72,8 +73,7 @@ bool Callbacks::call_result(SteamAPICall call, void* out, int size, int callback
     std::lock_guard lock(mutex_);
     auto found = calls_.find(call);
     bool pending = found != calls_.end() && !found->second.done;
-    if (found == calls_.end() || pending || found->second.callback != callback ||
-        static_cast<std::size_t>(size) < found->second.payload.size()) {
+    if (found == calls_.end() || pending || found->second.callback != callback || size <= 0) {
         if (found != calls_.end() && !pending) {
             lucent::warn("steamclient",
                          "API call {} asked as callback {} ({} bytes), holds {} ({} bytes)", call,
@@ -84,7 +84,9 @@ bool Callbacks::call_result(SteamAPICall call, void* out, int size, int callback
         }
         return false;
     }
-    std::memcpy(out, found->second.payload.data(), found->second.payload.size());
+    // A callback's struct only ever grew at its end: a game built on an older SDK reads its part.
+    std::memcpy(out, found->second.payload.data(),
+                std::min(found->second.payload.size(), static_cast<std::size_t>(size)));
     lucent::info("steamclient", "API call {} result {} taken by the game", call, callback);
     if (failed != nullptr) {
         *failed = false;

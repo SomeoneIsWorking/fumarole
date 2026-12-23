@@ -1,24 +1,33 @@
 ---
 id: 19
 title: Steam Workshop items for a game
-status: planned
+status: in-progress
 created: 2026-12-23
+updated: 2026-12-23
 ---
 
 # Steam Workshop items for a game
 
-Asked by the user 2026-12-23: games run through fumarole should have Workshop support.
+Asked by the user 2026-12-23: games run through fumarole should have Workshop support. openSU's page is its plan 438,
+built on the CLI contract in [workshop.md](../workshop.md).
 
-What it has to do:
+Built: subscriptions, search and details with preview pictures, downloads, updates and removals (`fumarole workshop`),
+one sign-in for a page that stays open (`workshop session`), and `ISteamUGC` and `ISteamRemoteStorage`'s published-file
+calls in the running game. A launch adds no sign-in of its own (issue 17): it records the subscriptions on the one it
+has, and does not download, as an item can be gigabytes and a launch shows no progress.
 
-1. List the items the account is subscribed to for an app, and subscribe and unsubscribe.
-2. Download them, keep them up to date before a launch and remove what is no longer subscribed, with the depot code
-   that installs games (`content/`); items kept as a single uploaded file as well as depot items.
-3. Tell the running game: `ISteamUGC` and the older `ISteamRemoteStorage` published-file calls answer which items are
-   subscribed, their state, folder and details, so a game's own mod list works.
-4. Browsing: search an app's Workshop and read an item, for openSU's page (openSU plan 438).
+Learned:
 
-To find out first: what the service calls return for a real subscribed item, and which calls real games make at start.
-It adds no logon of its own: the work goes on the session a listing or a launch already has (issue 17).
+- `PublishedFile.GetUserFiles` answers EResult 2 without the account's Steam id; with it and no app id it lists the
+  subscriptions of every app.
+- Items come in two kinds in one app: a manifest in the app's Workshop depot, or one uploaded file with a web address.
+- `cdn.steamusercontent.com` breaks off about one TLS handshake in twenty, to any client, so an uploaded file is asked
+  for up to four times.
+- Overloaded methods sit in another order in Linux and macOS libraries
+  ([issue 20](../issues/overloads-swapped-in-native-games.md)).
 
-Proof: an owned game with a subscribed item downloads it and shows it in its own mod list.
+Shown on Fedora against Steam 2026-12-23: the commands, both kinds of item, and the interfaces' answers to a test client
+(`tools/fumarole_tools/workshop_probe.py`) on a game's own `libsteam_api.so`.
+
+Still to show: a game listing a subscribed item in its own mod list (Hello Neighbor has two), and `UGCDownload` with
+`UGCRead`, whose one try met a broken handshake before the repeated asking was added.
