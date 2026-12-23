@@ -16,6 +16,8 @@ The run: GE-Proton11-19 through umu-run (umu-launcher 1.4.4, steamrt4), with ope
 session (`fumarole prefix start`) holding the prefix in one pressure-vessel container and the game
 started by a second umu-run. The shell was proven with DMC5 under plain Wine only.
 
+Seen again 2026-12-23 on Fedora, the same game, runner and step, right after its first install there.
+
 Known so far: Yama `ptrace_scope` is 0 on the Ally and on Fedora, so ptrace policy is not it. The
 session's wineserver runs in its container's own user namespace (NoNewPrivs 1), not the host's; the
 game runs in a second container, likely the reason the write is refused.
