@@ -8,6 +8,7 @@
 #include "content/install_store.h"
 #include "content/steam_installs.h"
 #include "content/updates.h"
+#include "launch/launch_option.h"
 
 #include <lucent/text.h>
 
@@ -42,6 +43,8 @@ struct CheckedInstall {
     const char* source;
     std::string latest;
     bool behind;
+    // The launch options Steam asks the player to pick from.
+    std::vector<launch::LaunchOption> options;
 };
 
 // Whether two install folders are the same, however each is spelt.
@@ -51,8 +54,7 @@ bool same_folder(const std::filesystem::path& a, const std::filesystem::path& b)
            std::filesystem::weakly_canonical(b, error);
 }
 
-std::vector<account::AppInfo> owned_games(account::Session& session) {
-    account::Licences licences(session);
+std::vector<account::AppInfo> owned_games(account::Licences& licences) {
     std::vector<account::AppInfo> games = licences.describe(
         std::vector<std::uint32_t>(licences.owned_apps().begin(), licences.owned_apps().end()));
     std::erase_if(games, [](const account::AppInfo& app) {
@@ -97,7 +99,8 @@ Installs installs_here(const Config& config) {
     return installs;
 }
 
-std::vector<CheckedInstall> check(account::Session& session, Installs installs) {
+std::vector<CheckedInstall> check(account::Session& session, const account::Licences& licences,
+                                  Installs installs) {
     if (installs.empty()) {
         return {};
     }
@@ -113,10 +116,13 @@ std::vector<CheckedInstall> check(account::Session& session, Installs installs) 
     const std::map<std::uint32_t, kv::Node> infos =
         account::ProductInfo(session.client()).apps(ids);
     std::vector<CheckedInstall> checked;
-    const auto add = [&checked](content::InstallRecord record, const char* source,
-                                const kv::Node& info) {
+    const auto add = [&checked, &licences](content::InstallRecord record, const char* source,
+                                           const kv::Node& info) {
         const bool behind = content::behind(record.depots, info);
-        checked.push_back({std::move(record), source, content::latest_build(info), behind});
+        std::vector<launch::LaunchOption> options =
+            launch::offered_launch_options(info, record.platform, licences);
+        checked.push_back(
+            {std::move(record), source, content::latest_build(info), behind, std::move(options)});
     };
     for (content::InstallRecord& record : installs.own) {
         if (const auto info = infos.find(record.app_id); info != infos.end()) {
@@ -142,7 +148,13 @@ std::string updates_json(const std::vector<CheckedInstall>& checked) {
                ",\"path\":" + lucent::text::json_quote(record.path.string()) + ",\"source\":\"" +
                install.source + "\",\"build_id\":" + lucent::text::json_quote(record.build_id) +
                ",\"latest_build_id\":" + lucent::text::json_quote(install.latest) +
-               ",\"update\":" + (install.behind ? "true" : "false") + "}";
+               ",\"update\":" + (install.behind ? "true" : "false") + ",\"launch\":[";
+        for (const launch::LaunchOption& option : install.options) {
+            out += (out.back() == '[' ? "" : ",");
+            out += "{\"key\":" + lucent::text::json_quote(option.key) +
+                   ",\"description\":" + lucent::text::json_quote(option.description) + "}";
+        }
+        out += "]}";
     }
     return out + "]";
 }
@@ -153,7 +165,8 @@ int list(const Config& config, bool json) {
     const account::StoredSignIn sign_in(config.config_dir());
     cm::Client client;
     account::Session session(client, sign_in);
-    const std::vector<account::AppInfo> games = owned_games(session);
+    account::Licences licences(session);
+    const std::vector<account::AppInfo> games = owned_games(licences);
     if (json) {
         std::printf("%s\n", owned_json(games).c_str());
         return 0;
@@ -172,7 +185,8 @@ int updates(const Config& config, bool json) {
         const account::StoredSignIn sign_in(config.config_dir());
         cm::Client client;
         account::Session session(client, sign_in);
-        checked = check(session, std::move(installs));
+        const account::Licences licences(session);
+        checked = check(session, licences, std::move(installs));
     }
     if (json) {
         std::printf("%s\n", updates_json(checked).c_str());
@@ -191,8 +205,9 @@ int library(const Config& config) {
     const account::StoredSignIn sign_in(config.config_dir());
     cm::Client client;
     account::Session session(client, sign_in);
-    const std::string owned = owned_json(owned_games(session));
-    const std::string behind = updates_json(check(session, installs_here(config)));
+    account::Licences licences(session);
+    const std::string owned = owned_json(owned_games(licences));
+    const std::string behind = updates_json(check(session, licences, installs_here(config)));
     std::printf("{\"owned\":%s,\"updates\":%s}\n", owned.c_str(), behind.c_str());
     return 0;
 }

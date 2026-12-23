@@ -1,8 +1,10 @@
 #include "launch/launch_option.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <limits>
+#include <utility>
 
 namespace fumarole::launch {
 
@@ -52,33 +54,51 @@ bool applies(const kv::Node& entry, const content::Platform& platform,
            owns_required_dlc(entry.text("config/ownsdlc"), licences);
 }
 
+// The entries that apply, best type first, each type in key order.
+std::vector<std::pair<int, LaunchOption>> ranked_options(const kv::Node& app_info,
+                                                         const content::Platform& platform,
+                                                         const account::Licences& licences) {
+    std::vector<std::pair<int, LaunchOption>> options;
+    const kv::Node* launch = app_info.path("config/launch");
+    if (launch == nullptr) {
+        return options;
+    }
+    for (const kv::Node& entry : launch->children) {
+        if (applies(entry, platform, licences)) {
+            options.emplace_back(type_rank(entry.text("type")),
+                                 LaunchOption{entry.key, std::string(entry.text("executable")),
+                                              std::string(entry.text("arguments")),
+                                              std::string(entry.text("workingdir")),
+                                              std::string(entry.text("description"))});
+        }
+    }
+    std::ranges::stable_sort(options, {}, &std::pair<int, LaunchOption>::first);
+    return options;
+}
+
 } // namespace
 
 std::optional<LaunchOption> choose_launch_option(const kv::Node& app_info,
                                                  const content::Platform& platform,
                                                  const account::Licences& licences) {
-    const kv::Node* launch = app_info.path("config/launch");
-    if (launch == nullptr) {
+    std::vector<std::pair<int, LaunchOption>> options =
+        ranked_options(app_info, platform, licences);
+    if (options.empty()) {
         return std::nullopt;
     }
-    const kv::Node* best = nullptr;
-    int best_rank = 0;
-    for (const kv::Node& entry : launch->children) {
-        if (!applies(entry, platform, licences)) {
-            continue;
-        }
-        int rank = type_rank(entry.text("type"));
-        if (best == nullptr || rank < best_rank) {
-            best = &entry;
-            best_rank = rank;
+    return std::move(options.front().second);
+}
+
+std::vector<LaunchOption> offered_launch_options(const kv::Node& app_info,
+                                                 const content::Platform& platform,
+                                                 const account::Licences& licences) {
+    std::vector<LaunchOption> offered;
+    for (auto& [rank, option] : ranked_options(app_info, platform, licences)) {
+        if (rank != kUntyped) {
+            offered.push_back(std::move(option));
         }
     }
-    if (best == nullptr) {
-        return std::nullopt;
-    }
-    return LaunchOption{best->key, std::string(best->text("executable")),
-                        std::string(best->text("arguments")), std::string(best->text("workingdir")),
-                        std::string(best->text("description"))};
+    return offered;
 }
 
 } // namespace fumarole::launch

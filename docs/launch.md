@@ -1,6 +1,6 @@
 # Launch (`src/launch/`)
 
-`fumarole launch <appid> [--os OS] [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
+`fumarole launch <appid> [--os OS] [--option KEY] [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
 [--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk, or that the desktop Steam client installed: a Windows
 install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`), or the host's own
 build natively: a `macos` install on macOS with `steamclient.dylib`, a `linux` install on Linux
@@ -22,7 +22,9 @@ with `steamclient.so` (Native games, below). Any other build is refused
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every
    `config/ownsdlc` app owned; then type `default`, `option1`, `option2`, ..., then untyped or
-   `none`, first in key order on a tie. The same session signals the launch to Steam Cloud and
+   `none`, first in key order on a tie. `--option KEY` starts another of the `default` and `optionN`
+   entries, which `library --json` and `updates --json` list per install (`launch`: key and
+   description, in Steam's order). The same session signals the launch to Steam Cloud and
    syncs the app's cloud files (`docs/cloud.md`), then records its Workshop subscriptions (`docs/workshop.md`; a failure there is a warning); a failed sync fails the launch, conflicts stop it
    with exit status 3 until `--keep local|cloud` settles them. The session logs off before Wine
    starts.

@@ -15,12 +15,15 @@ struct LaunchArguments {
     std::uint32_t app_id = 0;
     // The build to launch; empty is the preferred build.
     std::string os;
+    // The key of the launch option the player picked; empty is the one Steam starts unasked.
+    std::string option;
     launch::WineLaunchRequest request;
     CloudRequest cloud;
     bool json = false;
 };
 
-// `<appid> [--os OS] [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json] [--no-cloud-upload]
+// `<appid> [--os OS] [--option KEY] [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json]
+// [--no-cloud-upload]
 // [--keep local|cloud] [-- game arguments]`.
 std::optional<LaunchArguments> parse_launch(int argc, char** argv);
 

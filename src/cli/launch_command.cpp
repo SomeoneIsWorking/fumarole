@@ -93,6 +93,23 @@ void refuse_foreign_build(const content::InstallRecord& record) {
     }
 }
 
+// The option the player picked (`--option`), else the one Steam starts without asking.
+std::optional<launch::LaunchOption> picked_option(const LaunchArguments& arguments,
+                                                  const kv::Node& info,
+                                                  const content::Platform& platform,
+                                                  const account::Licences& licences) {
+    if (arguments.option.empty()) {
+        return launch::choose_launch_option(info, platform, licences);
+    }
+    for (launch::LaunchOption& offered : launch::offered_launch_options(info, platform, licences)) {
+        if (offered.key == arguments.option) {
+            return std::move(offered);
+        }
+    }
+    throw std::runtime_error("app " + std::to_string(arguments.app_id) + " has no launch option " +
+                             arguments.option);
+}
+
 // The app's Workshop subscriptions as the game will read them. Items are not downloaded here, as
 // that can take longer than a player waits for a game. A failure does not stop the launch.
 void record_workshop(const Config& config, account::Session& session, std::uint32_t app_id) {
@@ -153,7 +170,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                          record->platform.os, record->path.string());
         }
         refuse_foreign_build(*record);
-        option = launch::choose_launch_option(info, record->platform, licences);
+        option = picked_option(arguments, info, record->platform, licences);
         redistributables = content::redistributables_of(info, record->platform, store);
         for (std::uint32_t depot : redistributables.missing) {
             lucent::warn("launch",
@@ -289,6 +306,8 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
             arguments.json = true;
         } else if (flag == "--os" && i + 1 < argc && is_os(argv[i + 1])) {
             arguments.os = argv[++i];
+        } else if (flag == "--option" && i + 1 < argc) {
+            arguments.option = argv[++i];
         } else if (flag == "--wine" && i + 1 < argc) {
             arguments.request.wine = std::filesystem::path(argv[++i]);
         } else if (flag == "--wrapper" && i + 1 < argc) {

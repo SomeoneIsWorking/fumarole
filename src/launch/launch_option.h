@@ -6,6 +6,8 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace fumarole::launch {
 
@@ -25,6 +27,12 @@ struct LaunchOption {
 // beta key, not Steam Deck only, and whose `ownsdlc` DLC the account owns; type `default` first,
 // then `option1`, `option2`, ..., then untyped and `none`, each in key order.
 std::optional<LaunchOption> choose_launch_option(const kv::Node& app_info,
+                                                 const content::Platform& platform,
+                                                 const account::Licences& licences);
+
+// The options Steam lets the player pick between when it starts the game: of those above, the
+// `default` and `optionN` ones, in that order.
+std::vector<LaunchOption> offered_launch_options(const kv::Node& app_info,
                                                  const content::Platform& platform,
                                                  const account::Licences& licences);
 
