@@ -28,8 +28,8 @@ SteamAPICall change_subscription(Interface* self, std::uint64_t item, bool subsc
                        subscribe ? kRemoteStorageSubscribePublishedFile
                                  : kRemoteStorageUnsubscribePublishedFile,
                        PublishedFileResultPayload{cm::kResultFail, item}, what,
-                       [&items, app, item, subscribe, what](workshop::PublishedFiles& files,
-                                                            Connection& /*session*/) {
+                       [&items, app, item, subscribe, what = what](workshop::PublishedFiles& files,
+                                                                   Connection& /*session*/) {
                            const int result = subscribe ? files.subscribe(app, item)
                                                         : files.unsubscribe(app, item);
                            lucent::info("steamclient", "{} -> EResult {} from Steam", what, result);

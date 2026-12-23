@@ -132,25 +132,25 @@ SteamAPICall FUMAROLE_THISCALL send_query(Interface* self, std::uint64_t query) 
     UgcQueryCompletedPayload failed{};
     failed.query = query;
     failed.result = cm::kResultFail;
-    return worker_call(
-        self, &Connection::published_files, kUgcQueryCompleted, failed, what,
-        [&queries, query, failed, what](workshop::PublishedFiles& files, Connection& /*session*/) {
-            const std::optional<QueryRequest> request = queries.begin(query);
-            if (!request) {
-                return failed;
-            }
-            QueryAnswer answer = send(files, *request);
-            UgcQueryCompletedPayload payload{};
-            payload.query = query;
-            payload.result = cm::kResultOk;
-            payload.returned = static_cast<std::uint32_t>(answer.items.size());
-            payload.total = answer.total;
-            copy_text(answer.next_cursor, payload.next_cursor);
-            queries.finish(query, std::move(answer));
-            lucent::info("steamclient", "{} -> {} of {} items from Steam", what, payload.returned,
-                         payload.total);
-            return payload;
-        });
+    return worker_call(self, &Connection::published_files, kUgcQueryCompleted, failed, what,
+                       [&queries, query, failed, what = what](workshop::PublishedFiles& files,
+                                                              Connection& /*session*/) {
+                           const std::optional<QueryRequest> request = queries.begin(query);
+                           if (!request) {
+                               return failed;
+                           }
+                           QueryAnswer answer = send(files, *request);
+                           UgcQueryCompletedPayload payload{};
+                           payload.query = query;
+                           payload.result = cm::kResultOk;
+                           payload.returned = static_cast<std::uint32_t>(answer.items.size());
+                           payload.total = answer.total;
+                           copy_text(answer.next_cursor, payload.next_cursor);
+                           queries.finish(query, std::move(answer));
+                           lucent::info("steamclient", "{} -> {} of {} items from Steam", what,
+                                        payload.returned, payload.total);
+                           return payload;
+                       });
 }
 
 bool FUMAROLE_THISCALL release_query(Interface* self, std::uint64_t query) {
@@ -227,7 +227,8 @@ template <class Payload> SteamAPICall request_details(Interface* self, std::uint
     failed.result = cm::kResultFail;
     return worker_call(
         self, &Connection::published_files, kUgcRequestDetailsResult, payload_of(failed), what,
-        [item, what, payload_of, failed](workshop::PublishedFiles& files, Connection& /*session*/) {
+        [item, what = what, payload_of, failed](workshop::PublishedFiles& files,
+                                                Connection& /*session*/) {
             CPublishedFile_GetDetails_Request request;
             request.add_publishedfileids(item);
             request.set_includetags(true);
@@ -784,13 +785,14 @@ void FUMAROLE_THISCALL suspend_downloads(Interface* /*self*/, bool /*suspend*/) 
 
 SteamAPICall FUMAROLE_THISCALL set_item_vote(Interface* self, std::uint64_t item, bool up) {
     const std::string what = "SetUserItemVote(" + std::to_string(item) + ")";
-    return worker_call(self, &Connection::published_files, kUgcSetUserItemVoteResult,
-                       UgcSetUserItemVotePayload{item, cm::kResultFail, up}, what,
-                       [item, up, what](workshop::PublishedFiles& files, Connection& /*session*/) {
-                           const int result = files.vote(item, up);
-                           lucent::info("steamclient", "{} -> EResult {} from Steam", what, result);
-                           return UgcSetUserItemVotePayload{item, result, up};
-                       });
+    return worker_call(
+        self, &Connection::published_files, kUgcSetUserItemVoteResult,
+        UgcSetUserItemVotePayload{item, cm::kResultFail, up}, what,
+        [item, up, what = what](workshop::PublishedFiles& files, Connection& /*session*/) {
+            const int result = files.vote(item, up);
+            lucent::info("steamclient", "{} -> EResult {} from Steam", what, result);
+            return UgcSetUserItemVotePayload{item, result, up};
+        });
 }
 
 SteamAPICall FUMAROLE_THISCALL get_item_vote(Interface* self, std::uint64_t item) {

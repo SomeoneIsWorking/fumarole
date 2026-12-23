@@ -136,7 +136,8 @@ constexpr auto kOverloads = std::to_array<Overloads>({
     {"GetQueryFirstUGCKeyValueTag", "GetQueryUGCKeyValueTag"},
 });
 
-void restore_declared_order(const InterfaceSpec& spec, std::vector<const void*>& table) {
+[[maybe_unused]] void restore_declared_order(const InterfaceSpec& spec,
+                                             std::vector<const void*>& table) {
     for (std::size_t slot = 0; slot + 1 < spec.slots.size(); ++slot) {
         const bool overloads = std::ranges::any_of(kOverloads, [&](const Overloads& pair) {
             return spec.slots[slot].method == pair.first &&
