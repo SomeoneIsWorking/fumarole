@@ -30,7 +30,8 @@ class LaunchJob {
     [[noreturn]] void end(int exit_code);
 
   private:
-    OwnedHandle job_;
+    // Never closed here: that would end this process too, before it has given its exit status.
+    HANDLE job_ = nullptr;
     // Owned for the launcher's life; `--stop` waits for it to be abandoned.
     OwnedHandle alive_;
     OwnedHandle stop_;

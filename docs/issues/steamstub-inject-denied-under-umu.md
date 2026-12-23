@@ -25,5 +25,7 @@ game runs in a second container, likely the reason the write is refused.
 Deferred, as the player decided: openSU is dropping umu (openSU plan 375), so this is rechecked
 once games run under Proton without umu, not fixed under umu.
 
-Also wrong: a launch whose launcher exits 1 ends `fumarole launch` with 0, so openSU reports only
-"closed before it showed a window".
+Fixed 2026-12-23: a launch whose launcher exits 1 ended `fumarole launch` with 0, so openSU reported
+only "closed before it showed a window". Neither umu nor Wine lost the status: every way out of
+`launcher/main.cpp:run_game` closed the launch's job, which ends the launcher, a member of it, with 0.
+A game's own exit status was lost the same way. The job's handle now stays open until the process ends.

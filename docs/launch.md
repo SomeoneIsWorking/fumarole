@@ -234,7 +234,8 @@ Plan: `docs/plans/concurrent-games-one-prefix.md`.
   new job object with `KILL_ON_JOB_CLOSE`. Everything it starts (install scripts, the game, the
   game's children) inherits the job; wineserver, services.exe and the services they start never are
   in it (wineboot starts them from the session's first process, before any launcher runs). Whatever
-  ends the launcher, a signal included, ends its game when the job's last handle closes.
+  ends the launcher, a signal included, ends its game when the job's last handle closes. The launcher
+  never closes it itself, as that would end it before its exit status, the game's, is set.
 - Stop one game: with `FUMAROLE_LAUNCH_TOKEN` set (the host makes one per launch), the launcher
   owns `fumarole-launch-<token>` (a mutex) and `fumarole-stop-<token>` (an event).
   `fumarole-launch.exe --stop <token>` sets the event and waits up to 30 s for the mutex to be

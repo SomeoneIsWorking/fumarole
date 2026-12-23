@@ -64,16 +64,16 @@ std::optional<LaunchJob> LaunchJob::enter(const std::wstring& token) {
     // process's job; asking here keeps it out of this one.
     GetDesktopWindow();
     LaunchJob launch;
-    launch.job_ = OwnedHandle(CreateJobObjectW(nullptr, nullptr));
-    if (!launch.job_.valid()) {
+    launch.job_ = CreateJobObjectW(nullptr, nullptr);
+    if (launch.job_ == nullptr) {
         report(L"cannot create the launch's job object");
         return std::nullopt;
     }
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    if (SetInformationJobObject(launch.job_.get(), JobObjectExtendedLimitInformation, &limits,
+    if (SetInformationJobObject(launch.job_, JobObjectExtendedLimitInformation, &limits,
                                 sizeof limits) == 0 ||
-        AssignProcessToJobObject(launch.job_.get(), GetCurrentProcess()) == 0) {
+        AssignProcessToJobObject(launch.job_, GetCurrentProcess()) == 0) {
         report(L"cannot put the launch in its job object");
         return std::nullopt;
     }
@@ -94,7 +94,7 @@ std::optional<LaunchJob> LaunchJob::enter(const std::wstring& token) {
 void LaunchJob::end(int exit_code) {
     // Wine's TerminateJobObject kills the calling process from the server, which loses its exit
     // code for a 64-bit launcher: the others go first, then this one ends itself.
-    terminate_others(job_.get(), exit_code);
+    terminate_others(job_, exit_code);
     TerminateProcess(GetCurrentProcess(), static_cast<UINT>(exit_code));
     std::_Exit(exit_code);
 }
