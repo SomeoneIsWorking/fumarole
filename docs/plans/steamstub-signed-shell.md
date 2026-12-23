@@ -1,7 +1,7 @@
 ---
 id: 2
 title: Pass SteamStub's steamclient signature check with a hooked genuine DLL shell
-status: in-progress
+status: done
 created: 2026-12-16
 ---
 
@@ -117,8 +117,8 @@ fumarole's unsigned file.
   The D3D12 override requirement is a runner concern, not the DRM shell: under the Proton-runner path
   (umu-run) Proton sets these overrides itself; under plain system Wine they must be passed. See
   `docs/issues/proton-runner-without-dxvk.md`.
-  Still to do: a non-stub game (Vampire Survivors) to show the shell path did not regress the direct
-  path.
+  The direct path still works: Hello Neighbor and Risk of Rain 2, neither a stub, sign in and reach
+  their first menus (2026-12-23).
 
 ## Not this
 

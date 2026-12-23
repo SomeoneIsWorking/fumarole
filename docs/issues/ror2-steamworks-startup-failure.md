@@ -1,12 +1,12 @@
 ---
 id: 15
 title: Risk of Rain 2 stops at "Failed to start Steamworks Integration"
-status: open
+status: resolved
 symptom: the game's first screen is a "Startup Failure" dialog offering only "Quit to Desktop"
 state_items: ""
 tags: steamclient, facepunch, unity
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 # Risk of Rain 2 stops at "Failed to start Steamworks Integration"
@@ -21,5 +21,11 @@ The slots it asks for that are not served:
 - `ISteamFriends::SetRichPresence` (`SteamFriends015`);
 - `ISteamMatchmaking::GetFavoriteGameCount` (`SteamMatchMaking009`).
 
-Facepunch.Steamworks reads the install directory and build id at startup, so a null
-`GetAppInstallDir` is the first suspect. Not traced yet.
+Cause: `steamclient/apps_methods.cpp` answered null for `GetAppInstallDir` and
+`GetAvailableGameLanguages`, both of which Facepunch.Steamworks reads as it starts. Which of the two
+stopped it was not separated; both are served since 3692c49, with `GetAppBuildId`.
+
+Shown 2026-12-23 on Fedora in system Wine, in a new prefix: the log has the install directory and the
+eleven languages, the game reads its 205 achievements, and its main scene comes up asking for a
+profile name instead of the dialog. `SetRichPresence`, `RequestFriendRichPresence` and
+`GetFavoriteGameCount` are still not served and do not stop it.
