@@ -223,6 +223,11 @@ def frame_now(gamescope_pid: int, out: Path) -> None:
     except subprocess.CalledProcessError as failure:
         print(f"no frame {out.name}: gst-launch exited {failure.returncode}")
         return
+    except subprocess.TimeoutExpired:
+        # Gamescope sends a frame only when its picture changes.
+        out.unlink(missing_ok=True)
+        print(f"no frame {out.name}: the picture did not change for 30 s")
+        return
     print(f"frame {out}")
 
 

@@ -32,5 +32,8 @@ Shown on Fedora against Steam 2026-12-23: the commands, both kinds of item, and 
 A session answers while items download and can stop them, so a page and its downloads need one sign-in. Shown without
 Steam: commands answered in order, `installed`, `stop`, which answers for every sync it drops, and the end of input; still to show with a real download.
 
+Hello Neighbor on 2026-12-23 (hidden run) started with its 2 items recorded and nothing to download, and was ended on a
+black screen after its splash, before it asked for them.
+
 Still to show: a game listing a subscribed item in its own mod list (Hello Neighbor has two), and `UGCDownload` with
 `UGCRead`, whose one try met a broken handshake before the repeated asking was added.
