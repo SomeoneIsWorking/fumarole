@@ -117,9 +117,14 @@ int installed(const Config& config, bool json) {
 int install(const Config& config, const InstallArguments& arguments) {
     const content::Installs installs = installs_here(config);
     content::InstallRequest request = arguments.request;
+    // Before the sign-in: a wrong folder is refused at once.
     if (request.library) {
-        // Before the sign-in: a wrong folder is refused at once.
         request.library = installs.libraries().resolve(*request.library);
+    } else if (request.into) {
+        request.library = installs.libraries().known(*request.into);
+        if (!request.library && !std::filesystem::is_directory(*request.into)) {
+            throw std::runtime_error(request.into->string() + " is not a folder");
+        }
     }
     if (const std::optional<content::InstallRecord> record =
             installs.load(request.app_id, request.platform.os)) {
@@ -306,10 +311,12 @@ std::optional<InstallArguments> parse_install(int argc, char** argv) {
             arguments.json = true;
         } else if (flag == "--os" && i + 1 < argc && is_os(argv[i + 1])) {
             arguments.request.platform.os = argv[++i];
-        } else if (flag == "--path" && i + 1 < argc && !arguments.request.library) {
+        } else if (flag == "--path" && i + 1 < argc && !arguments.request.placed()) {
             arguments.request.path = std::filesystem::path(argv[++i]);
-        } else if (flag == "--library" && i + 1 < argc && !arguments.request.path) {
+        } else if (flag == "--library" && i + 1 < argc && !arguments.request.placed()) {
             arguments.request.library = std::filesystem::path(argv[++i]);
+        } else if (flag == "--into" && i + 1 < argc && !arguments.request.placed()) {
+            arguments.request.into = std::filesystem::path(argv[++i]);
         } else {
             return std::nullopt;
         }

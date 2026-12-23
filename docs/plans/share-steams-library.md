@@ -57,6 +57,8 @@ Found while building it:
 - Steam's own library is the one in its folder, so `/mnt/Boy/SteamLibrary` becomes the default through
   `fumarole libraries --default`.
 - fumarole's depot choice took Steam China's depots too ([issue 32](../issues/steam-china-depot-installed.md)).
+- 2026-12-24: `install --into DIR` takes the folder a front end's player named: a Steam library is shared, any other
+  folder gets the game's own folder. openSU passes its Steam install folder this way.
 
 Open: a real download into a library; the Steam client reading a manifest fumarole wrote with nothing to download (the
 shared redistributables it lists stay in fumarole's own folder, so Steam may fetch those); the Proof above on the user's

@@ -46,7 +46,9 @@ class SteamLibraries {
     const std::vector<std::filesystem::path>& all() const {
         return libraries_;
     }
-    // The library `dir` is; throws naming the ones there are when it is none.
+    // The library `dir` is, if any.
+    std::optional<std::filesystem::path> known(const std::filesystem::path& dir) const;
+    // The same, or throws naming the ones there are when it is none.
     std::filesystem::path resolve(const std::filesystem::path& dir) const;
     // The library chosen for new installs, else Steam's own first; nothing without Steam. It may
     // be on a drive that is not there.

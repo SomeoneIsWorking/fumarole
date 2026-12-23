@@ -71,18 +71,25 @@ SteamLibraries::SteamLibraries(const std::vector<std::filesystem::path>& steam_r
       running_(std::move(running)) {
 }
 
-std::filesystem::path SteamLibraries::resolve(const std::filesystem::path& dir) const {
+std::optional<std::filesystem::path> SteamLibraries::known(const std::filesystem::path& dir) const {
     std::error_code error;
-    const std::filesystem::path library = std::filesystem::canonical(dir, error);
-    if (!error && std::ranges::find(libraries_, library) != libraries_.end()) {
-        return library;
+    std::filesystem::path library = std::filesystem::canonical(dir, error);
+    if (error || std::ranges::find(libraries_, library) == libraries_.end()) {
+        return std::nullopt;
     }
-    std::string known;
+    return library;
+}
+
+std::filesystem::path SteamLibraries::resolve(const std::filesystem::path& dir) const {
+    if (std::optional<std::filesystem::path> library = known(dir)) {
+        return *library;
+    }
+    std::string listed;
     for (const std::filesystem::path& each : libraries_) {
-        known += (known.empty() ? "" : ", ") + each.string();
+        listed += (listed.empty() ? "" : ", ") + each.string();
     }
     throw std::runtime_error(dir.string() + " is not a Steam library here" +
-                             (known.empty() ? "; there is none" : "; there are " + known));
+                             (listed.empty() ? "; there is none" : "; there are " + listed));
 }
 
 std::optional<std::filesystem::path> SteamLibraries::default_library() const {

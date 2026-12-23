@@ -8,7 +8,7 @@ side.
 
 ## install
 
-`fumarole install <appid> [--os windows|macos|linux] [--library DIR | --path DIR] [--json]`
+`fumarole install <appid> [--os windows|macos|linux] [--library DIR | --into DIR | --path DIR] [--json]`
 
 1. Licences (`account::Licences`) must grant the app; a free app without one gets its free licence
    first (`obtain`). PICS app info (`account::ProductInfo`) gives
@@ -61,7 +61,9 @@ fetched. The same pass repairs a damaged file.
 
 Where it goes: `--path`; else where the build already is, as fumarole's install or Steam's; else its
 place in the Steam library `--library` names, the one `fumarole libraries --default DIR` chose
-(`<config dir>/library`), or Steam's own first. Without Steam it is `<data>/apps/<os>/<installdir>`.
+(`<config dir>/library`), or Steam's own first. `--into DIR` is
+`--library DIR` for a Steam library and `DIR/<installdir>` for any other folder, for a front end that lets
+the player name either. Without Steam it is `<data>/apps/<os>/<installdir>`.
 What fumarole installs for itself (shared depots, the signed steamclient of appid 1007) always goes
 under `<data>/apps`. One command at a time works on an app (`installed/<appid>.lock`).
 

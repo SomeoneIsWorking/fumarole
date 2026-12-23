@@ -84,6 +84,13 @@ std::filesystem::path Installer::folder_for(const InstallRequest& request,
         }
         return previous->path;
     }
+    if (request.into && !request.library) {
+        // Another system's build beside it gets a folder of its own, as in a Steam library.
+        const std::string name = default_path(app_info, record.platform.os).filename().string();
+        return std::filesystem::absolute(*request.into) /
+               (installs_.builds(record.app_id).empty() ? name
+                                                        : name + " (" + record.platform.os + ")");
+    }
     const std::optional<std::filesystem::path> shared =
         request.for_fumarole ? std::nullopt : installs_.libraries().place(record, request.library);
     return shared ? *shared : default_path(app_info, record.platform.os);

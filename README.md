@@ -42,7 +42,7 @@ podman image (`tools/containers/linux-steamclient`, built on first use) into
                                 # sync the app's Steam Cloud with this machine both ways
     fumarole cloud <appid> --backup DIR
                                 # copy the app's whole Steam Cloud into DIR, read-only
-    fumarole install <appid> [--os windows|macos|linux] [--library DIR | --path DIR] [--json]
+    fumarole install <appid> [--os windows|macos|linux] [--library DIR | --into DIR | --path DIR] [--json]
                                 # download the app's depots for that OS (default: this one); rerun to resume;
                                 # --json prints a progress line a second, then the installed record
     fumarole library --json     # list and updates together, from one sign-in

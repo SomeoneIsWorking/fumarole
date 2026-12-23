@@ -24,11 +24,17 @@ struct InstallRequest {
     // The Steam library a new install goes to; defaults to the one chosen for new installs, else
     // Steam's own first. Without Steam it is <apps root>/<os>/<installdir>.
     std::optional<std::filesystem::path> library;
+    // A folder a new install gets a folder of its own in, when `library` is not set.
+    std::optional<std::filesystem::path> into;
     // Something fumarole needs for itself, which goes under the apps root.
     bool for_fumarole = false;
     // An update: throws when the build is not installed.
     bool only_installed = false;
     ReportProgress progress;
+
+    [[nodiscard]] bool placed() const {
+        return path || library || into;
+    }
 };
 
 struct InstallReport {
