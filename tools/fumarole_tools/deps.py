@@ -266,6 +266,8 @@ def _in_linux_image(command: list[str]) -> list[str]:
         mounts += ["-v", f"{path}:{path}"]
     return [
         "podman", "run", "--rm", "--userns=keep-id", "--security-opt", "label=disable",
+        # A build that was given a share of the machine keeps to it in the container.
+        "--env", "CMAKE_BUILD_PARALLEL_LEVEL",
         *mounts, "-w", str(ROOT), _linux_image(), *command,
     ]
 
