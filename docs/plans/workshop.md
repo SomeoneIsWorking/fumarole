@@ -29,5 +29,8 @@ Learned:
 Shown on Fedora against Steam 2026-12-23: the commands, both kinds of item, and the interfaces' answers to a test client
 (`tools/fumarole_tools/workshop_probe.py`) on a game's own `libsteam_api.so`.
 
+A session answers while items download and can stop them, so a page and its downloads need one sign-in. Shown without
+Steam: commands answered in order, `installed`, `stop` and the end of input; still to show with a real download.
+
 Still to show: a game listing a subscribed item in its own mod list (Hello Neighbor has two), and `UGCDownload` with
 `UGCRead`, whose one try met a broken handshake before the repeated asking was added.

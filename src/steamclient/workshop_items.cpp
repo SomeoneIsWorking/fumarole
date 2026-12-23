@@ -204,7 +204,7 @@ int WorkshopItems::bring(std::uint64_t item, const lucent::StopToken& stop) {
                 items_[item] = stored;
             }
         }
-        return report.failed.empty() ? cm::kResultOk : cm::kResultFail;
+        return report.failed.empty() && !report.stopped ? cm::kResultOk : cm::kResultFail;
     } catch (const std::exception& failure) {
         lucent::error("steamclient", "Workshop item {}: {}", item, failure.what());
         return cm::kResultFail;

@@ -29,7 +29,8 @@ A sync runs in `fumarole workshop sync` and after `subscribe` and `unsubscribe`.
 records the subscriptions and removes what is no longer subscribed, on the sign-in it already has: an
 item can be gigabytes, and a launch shows no progress. A caller that wants items current before a game
 starts runs `sync` first. A failure there is a warning, not a failed launch.
-`sync.lock` in the app's folder keeps two syncs apart; a Windows game's lock and the host's do not see
+`sync.lock` in the app's folder keeps two syncs apart, and a launch leaves the record of an app that is
+being synced as it is; a Windows game's lock and the host's do not see
 each other.
 
 ## Commands
@@ -40,12 +41,13 @@ each other.
 |---|---|---|
 | `installed <appid>` | `items`, from the record of the last sync | no |
 | `list <appid>` | `items`: the subscriptions, newest first | yes |
-| `sync <appid>` | `progress` lines, then `synced` | yes |
+| `sync <appid>` | `changed`, `progress` lines, then `synced` | yes |
 | `search <appid> [--text T] [--tag T]... [--sort S] [--page N] [--count N]` | `items`: one page | yes |
 | `item <id>...` | `items`: full details | yes |
 | `subscribe <appid> <id>...` | as `sync` | yes |
 | `unsubscribe <appid> <id>...` | as `sync` | yes |
 | `session` | what each command read from stdin prints | once |
+| `stop` (in a session) | nothing; ends the running sync and drops those waiting | no |
 
 - `--sort`: `trend` (over 7 days; the default), `top`, `new`, `updated`, `subscribed` (most subscribers)
   or `text` (best match; the default with `--text`). `--count` is 30 by default, 100 at most; pages start
@@ -53,13 +55,19 @@ each other.
 - Item ids and Steam ids are strings, as they do not fit a JSON number.
 
 `session` serves a page that stays open, on one sign-in made by the first command that needs one. Each
-line on stdin is a command as a JSON array of words, `["search","294100","--text","map"]`; commands run
-in order. A failed command prints an `error` line and the session goes on. It ends at end of input, with
-status 0, or with status 1 when Steam's connection is lost: start a new one then. Every command in a
-session ends in exactly one `items`, `synced` or `error` line.
+line on stdin is a command as a JSON array of words, `["search","294100","--text","map"]`. Commands are
+answered in order, each but `stop` with exactly one `items`, `changed` or `error` line, also while items
+download. `sync`, `subscribe` and `unsubscribe` answer `changed` once Steam has the change; the folder
+follows by itself, and its `progress` and `synced` lines come between the answers. A change made during
+a sync gets a round of its own after it; unsubscribing from the item that is downloading ends that
+download at once.
+
+A session ends at end of input, after the syncs it still has, with status 0; or with status 1 when
+Steam's connection is lost: start a new one then.
 
 Exit status: 0 done, 1 failed, 2 wrong arguments, 75 Steam refuses sign-ins for now (wait), 77 the
-sign-in has ended (`docs/account.md`). `sync` exits 0 with failed items listed in `synced`.
+sign-in has ended (`docs/account.md`). `sync` exits 0 with failed items listed in `synced`, and 1 when
+`synced` has an `error`.
 
 ### `items`
 
@@ -87,17 +95,19 @@ sign-in has ended (`docs/account.md`). `sync` exits 0 with failed items listed i
 
 `installed` prints the first seven fields only.
 
-### `progress`, `synced`, `error`
+### `changed`, `progress`, `synced`, `error`
 
 ```json
+{"event":"changed","app_id":294100,"subscribed":["818773962"],"unsubscribed":[]}
 {"event":"progress","app_id":294100,"item":"818773962","title":"...","bytes_done":1048576,"bytes_total":4194304,"bytes_per_second":2097152}
-{"event":"synced","app_id":294100,"downloaded":["818773962"],"removed":[],"failed":[{"id":"1","title":"...","reason":"..."}]}
+{"event":"synced","app_id":294100,"downloaded":["818773962"],"removed":[],"failed":[{"id":"1","title":"...","reason":"..."}],"stopped":false,"again":false,"error":""}
 {"event":"error","message":"..."}
 ```
 
 `progress` comes about once a second; its bytes are of all items the sync fetches, unpacked, and the rate
-is of the compressed bytes that arrive. `downloaded` holds new
-and updated items.
+is of the compressed bytes that arrive. `downloaded` holds new and updated items. `stopped` is a sync
+ended before its last item; what it left resumes at the next one. `again` says another round for the app
+follows. `error` is empty, or why the sync could not be done at all.
 
 ## In the game
 

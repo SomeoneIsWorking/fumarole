@@ -83,7 +83,12 @@ SyncReport ItemSync::record(const SubscribedItems& subscribed) {
         return {};
     }
     std::filesystem::create_directories(store_.dir());
-    const fs::FileLock lock(store_.dir() / "sync.lock");
+    const fs::FileLock lock(store_.dir() / "sync.lock", std::try_to_lock);
+    if (!lock.held()) {
+        SyncReport report;
+        report.items = store_.load();
+        return report;
+    }
     return settle(subscribed);
 }
 
@@ -104,9 +109,15 @@ SyncReport ItemSync::run(const SubscribedItems& subscribed, const SyncOptions& o
             total += details.file_size();
         }
     }
+    SyncOptions watched = options;
+    watched.meanwhile = [&report, &options] {
+        report.stopped = report.stopped || options.stop.stop_requested() ||
+                         (options.meanwhile && !options.meanwhile());
+        return !report.stopped;
+    };
     std::uint64_t done_before = 0;
     for (const PublishedFileDetails* details : wanted) {
-        if (options.stop.stop_requested()) {
+        if (!watched.meanwhile()) {
             break;
         }
         StoredItem& item =
@@ -121,11 +132,15 @@ SyncReport ItemSync::run(const SubscribedItems& subscribed, const SyncOptions& o
             // Not whole again until its download ends, whatever stops it.
             item.installed_content = 0;
             store_.save(report.items);
-            download(*details, item, tell, options);
+            download(*details, item, tell, watched);
             report.downloaded.push_back(item.id);
             lucent::info("workshop", "app {}: item {} ({}) downloaded, {} bytes", app_id_, item.id,
                          item.title, item.size);
         } catch (const std::exception& failure) {
+            if (report.stopped || options.stop.stop_requested()) {
+                report.stopped = true;
+                break;
+            }
             lucent::error("workshop", "app {}: item {} ({}): {}", app_id_, item.id, item.title,
                           failure.what());
             report.failed.push_back({item.id, item.title, failure.what()});
@@ -179,7 +194,7 @@ void ItemSync::download_depot(std::uint64_t manifest_id, const std::filesystem::
             [&progress](std::uint64_t done, std::uint64_t, double rate) {
                 progress(done, rate);
             },
-            options.stop);
+            options.stop, options.meanwhile);
     remove_unlisted(dir, manifest);
 }
 

@@ -33,8 +33,13 @@ class DepotDownload {
     DepotDownload(const Manifest& manifest, const DepotKey& key, std::filesystem::path dir,
                   ServerPool& servers);
 
-    // Throws when `stop` asks it to end before every chunk is in place.
-    DownloadStats run(unsigned workers, const Progress& progress = {}, lucent::StopToken stop = {});
+    // Called on the caller's thread about ten times a second while chunks are fetched; false ends
+    // the download.
+    using Meanwhile = std::function<bool()>;
+
+    // Throws when `stop` or `meanwhile` ends it before every chunk is in place.
+    DownloadStats run(unsigned workers, const Progress& progress = {}, lucent::StopToken stop = {},
+                      const Meanwhile& meanwhile = {});
 
   private:
     struct Target {
@@ -47,7 +52,8 @@ class DepotDownload {
     };
 
     void plan();
-    void fetch(unsigned workers, const Progress& progress, lucent::StopToken stop);
+    void fetch(unsigned workers, const Progress& progress, lucent::StopToken stop,
+               const Meanwhile& meanwhile);
     void write(const Job& job, std::span<const std::uint8_t> data) const;
     void apply_flags() const;
 

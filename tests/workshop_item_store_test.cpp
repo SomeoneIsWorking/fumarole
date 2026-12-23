@@ -1,10 +1,13 @@
 // A Workshop item's record: its state as Steam's version moves on, its place, and what is read
-// back from disk.
+// back from disk; a launch does not wait behind a sync.
 #include "workshop/item_store.h"
+
+#include "fs/file_lock.h"
 
 #include <cstdio>
 #include <exception>
 #include <filesystem>
+#include <mutex>
 
 namespace fumarole::workshop {
 
@@ -73,6 +76,12 @@ int run(const std::filesystem::path& dir) {
 
     checks.expect(stored_item(details(0), nullptr).state() == ItemState::NoContent,
                   "a collection has nothing to download");
+    {
+        const fs::FileLock sync(dir / "sync.lock");
+        checks.expect(!fs::FileLock(dir / "sync.lock", std::try_to_lock).held(),
+                      "a lock another holds is not waited for");
+    }
+    checks.expect(fs::FileLock(dir / "sync.lock", std::try_to_lock).held(), "a free lock is taken");
     return checks.status();
 }
 

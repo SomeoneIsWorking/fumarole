@@ -27,6 +27,9 @@ struct SyncProgress {
 struct SyncOptions {
     // Called about once a second while an item downloads.
     std::function<void(const SyncProgress&)> progress;
+    // Called on the caller's thread about ten times a second while an item downloads, and before
+    // each item; false ends the sync.
+    std::function<bool()> meanwhile;
     unsigned workers = 16;
     lucent::StopToken stop;
 };
@@ -43,6 +46,8 @@ struct SyncReport {
     std::vector<std::uint64_t> downloaded;
     std::vector<std::uint64_t> removed;
     std::vector<FailedItem> failed;
+    // Ended by `stop` or `meanwhile` with items still to download.
+    bool stopped = false;
 };
 
 // Brings one app's Workshop folder to the account's subscriptions: new and changed items are
@@ -56,7 +61,7 @@ class ItemSync {
     // they are.
     SyncReport run(const SubscribedItems& subscribed, const SyncOptions& options = {});
     // Records the subscriptions and Steam's versions and removes what is no longer subscribed,
-    // without downloading.
+    // without downloading. While another process syncs the app, its record is left as it is.
     SyncReport record(const SubscribedItems& subscribed);
 
   private:

@@ -15,15 +15,23 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
+#include <deque>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace fumarole::cli {
 
@@ -156,7 +164,11 @@ class WorkshopCommands {
         } else if (verb == "list" && words.size() == 2) {
             list(app_of(words));
         } else if (verb == "sync" && words.size() == 2) {
-            sync(app_of(words));
+            sync_later(app_of(words));
+            print_changed(app_of(words), {}, {});
+        } else if (verb == "stop" && words.size() == 1) {
+            to_sync_.clear();
+            stop_download_ = true;
         } else if (verb == "search") {
             search(search_request(words));
         } else if (verb == "item" && words.size() > 1) {
@@ -166,6 +178,49 @@ class WorkshopCommands {
         } else {
             throw NotACommand("not a workshop command: " + verb);
         }
+    }
+
+    // Whether a command left an app's folder to be brought to its subscriptions.
+    bool sync_waiting() const {
+        return !to_sync_.empty();
+    }
+
+    // Brings the folder of the app that waited longest to its subscriptions and prints `progress`
+    // and `synced`; false when it could not be done. `meanwhile` is called about ten times a
+    // second and may run other commands.
+    bool sync_next(const std::function<void()>& meanwhile) {
+        const std::uint32_t app = to_sync_.front();
+        to_sync_.erase(to_sync_.begin());
+        stop_download_ = false;
+        workshop::SyncOptions options;
+        options.progress = [this, app](const workshop::SyncProgress& now) {
+            downloading_ = now.item;
+            print_progress(app, now);
+        };
+        options.meanwhile = [this, &meanwhile] {
+            meanwhile();
+            return !stop_download_;
+        };
+        workshop::SyncReport report;
+        try {
+            // A copy: a command run meanwhile may ask Steam for the list again.
+            const workshop::SubscribedItems items = subscribed(app, true);
+            report = workshop::ItemSync(steam().session,
+                                        workshop::ItemStore(config_.data_dir(), app), app)
+                         .run(items, options);
+        } catch (const account::SignInsRefused&) {
+            throw;
+        } catch (const account::SignInEnded&) {
+            throw;
+        } catch (const std::exception& failure) {
+            downloading_ = 0;
+            lucent::error("workshop", "app {}: {}", app, failure.what());
+            print_synced(app, report, failure.what());
+            return false;
+        }
+        downloading_ = 0;
+        print_synced(app, report, {});
+        return true;
     }
 
     // Whether the sign-in's connection has ended, after which no command can succeed.
@@ -239,19 +294,17 @@ class WorkshopCommands {
                       static_cast<std::uint32_t>(details.size()), details);
     }
 
-    void sync(std::uint32_t app) {
-        const workshop::SubscribedItems& items = subscribed(app, true);
-        const auto progress = [app](const workshop::SyncProgress& now) {
-            print_line(
-                "{\"event\":\"progress\",\"app_id\":" + std::to_string(app) + ",\"item\":\"" +
-                std::to_string(now.item) + "\",\"title\":" + lucent::text::json_quote(now.title) +
-                ",\"bytes_done\":" + std::to_string(now.bytes_done) +
-                ",\"bytes_total\":" + std::to_string(now.bytes_total) + ",\"bytes_per_second\":" +
-                std::to_string(static_cast<std::uint64_t>(now.bytes_per_second)) + "}");
-        };
-        const workshop::SyncReport report =
-            workshop::ItemSync(steam().session, workshop::ItemStore(config_.data_dir(), app), app)
-                .run(items, {.progress = progress, .stop = {}});
+    static void print_progress(std::uint32_t app, const workshop::SyncProgress& now) {
+        print_line(
+            "{\"event\":\"progress\",\"app_id\":" + std::to_string(app) + ",\"item\":\"" +
+            std::to_string(now.item) + "\",\"title\":" + lucent::text::json_quote(now.title) +
+            ",\"bytes_done\":" + std::to_string(now.bytes_done) +
+            ",\"bytes_total\":" + std::to_string(now.bytes_total) + ",\"bytes_per_second\":" +
+            std::to_string(static_cast<std::uint64_t>(now.bytes_per_second)) + "}");
+    }
+
+    void print_synced(std::uint32_t app, const workshop::SyncReport& report,
+                      std::string_view error) const {
         std::string failed;
         for (const workshop::FailedItem& item : report.failed) {
             failed += (failed.empty() ? "" : ",");
@@ -261,7 +314,21 @@ class WorkshopCommands {
         }
         print_line("{\"event\":\"synced\",\"app_id\":" + std::to_string(app) +
                    ",\"downloaded\":" + id_list(report.downloaded) +
-                   ",\"removed\":" + id_list(report.removed) + ",\"failed\":[" + failed + "]}");
+                   ",\"removed\":" + id_list(report.removed) + ",\"failed\":[" + failed +
+                   "],\"stopped\":" + (report.stopped ? "true" : "false") +
+                   ",\"again\":" + (waiting(app) ? "true" : "false") +
+                   ",\"error\":" + lucent::text::json_quote(error) + "}");
+    }
+
+    bool waiting(std::uint32_t app) const {
+        return std::ranges::find(to_sync_, app) != to_sync_.end();
+    }
+
+    // The app's folder follows its subscriptions as soon as no other sync runs.
+    void sync_later(std::uint32_t app) {
+        if (!waiting(app)) {
+            to_sync_.push_back(app);
+        }
     }
 
     // Subscriptions change at Steam first, then the app's folder follows them.
@@ -275,8 +342,20 @@ class WorkshopCommands {
                                          (subscribe ? "subscribing" : "unsubscribing") +
                                          " refused with EResult " + std::to_string(result));
             }
+            if (!subscribe && item == downloading_) {
+                stop_download_ = true;
+            }
+            sync_later(app);
         }
-        sync(app);
+        subscribed(app, true);
+        print_changed(app, subscribe ? items : std::vector<std::uint64_t>{},
+                      subscribe ? std::vector<std::uint64_t>{} : items);
+    }
+
+    static void print_changed(std::uint32_t app, const std::vector<std::uint64_t>& subscribed,
+                              const std::vector<std::uint64_t>& unsubscribed) {
+        print_line("{\"event\":\"changed\",\"app_id\":" + std::to_string(app) + ",\"subscribed\":" +
+                   id_list(subscribed) + ",\"unsubscribed\":" + id_list(unsubscribed) + "}");
     }
 
     static std::string id_list(const std::vector<std::uint64_t>& items) {
@@ -376,6 +455,70 @@ class WorkshopCommands {
     const Config& config_;
     std::unique_ptr<Steam> steam_;
     std::map<std::uint32_t, workshop::SubscribedItems> subscribed_;
+    std::vector<std::uint32_t> to_sync_;
+    std::uint64_t downloading_ = 0;
+    bool stop_download_ = false;
+};
+
+// Standard input's lines, read on a thread of their own so that a download does not keep them
+// waiting.
+class InputLines {
+  public:
+    // The thread may outlive this object: nothing ends a read of standard input early.
+    InputLines() {
+        std::thread([lines = lines_] {
+            std::string line;
+            while (std::getline(std::cin, line)) {
+                lines->add(line);
+            }
+            lines->end();
+        }).detach();
+    }
+
+    // The next line that has arrived, without waiting.
+    std::optional<std::string> take() {
+        const std::lock_guard lock(lines_->mutex);
+        return lines_->pop();
+    }
+
+    // Waits for the next line; nullopt at the end of input.
+    std::optional<std::string> wait() {
+        std::unique_lock lock(lines_->mutex);
+        lines_->arrived.wait(lock, [this] {
+            return lines_->ended || !lines_->waiting.empty();
+        });
+        return lines_->pop();
+    }
+
+  private:
+    struct Lines {
+        std::mutex mutex;
+        std::condition_variable arrived;
+        std::deque<std::string> waiting;
+        bool ended = false;
+
+        void add(const std::string& line) {
+            const std::lock_guard lock(mutex);
+            waiting.push_back(line);
+            arrived.notify_one();
+        }
+        void end() {
+            const std::lock_guard lock(mutex);
+            ended = true;
+            arrived.notify_one();
+        }
+        // With `mutex` held.
+        std::optional<std::string> pop() {
+            if (waiting.empty()) {
+                return std::nullopt;
+            }
+            std::string line = std::move(waiting.front());
+            waiting.pop_front();
+            return line;
+        }
+    };
+
+    std::shared_ptr<Lines> lines_ = std::make_shared<Lines>();
 };
 
 Words words_of(const std::string& line) {
@@ -395,26 +538,40 @@ Words words_of(const std::string& line) {
     return words;
 }
 
+// Runs one line of a session; what stops it becomes an `error` line.
+void answer(WorkshopCommands& commands, const std::string& line) {
+    try {
+        commands.run(words_of(line));
+    } catch (const account::SignInsRefused&) {
+        throw;
+    } catch (const account::SignInEnded&) {
+        throw;
+    } catch (const std::exception& failure) {
+        lucent::error("workshop", "{}", failure.what());
+        print_line("{\"event\":\"error\",\"message\":" + lucent::text::json_quote(failure.what()) +
+                   "}");
+    }
+}
+
 int session(const Config& config) {
     WorkshopCommands commands(config);
-    std::string line;
-    while (std::getline(std::cin, line)) {
-        try {
-            commands.run(words_of(line));
-        } catch (const account::SignInsRefused&) {
-            throw;
-        } catch (const account::SignInEnded&) {
-            throw;
-        } catch (const std::exception& failure) {
-            lucent::error("workshop", "{}", failure.what());
-            print_line("{\"event\":\"error\",\"message\":" +
-                       lucent::text::json_quote(failure.what()) + "}");
-            if (commands.disconnected()) {
-                return 1;
-            }
+    InputLines input;
+    const auto answer_arrived = [&commands, &input] {
+        while (const std::optional<std::string> line = input.take()) {
+            answer(commands, *line);
+        }
+    };
+    while (!commands.disconnected()) {
+        answer_arrived();
+        if (commands.sync_waiting()) {
+            commands.sync_next(answer_arrived);
+        } else if (const std::optional<std::string> line = input.wait()) {
+            answer(commands, *line);
+        } else {
+            return 0;
         }
     }
-    return 0;
+    return 1;
 }
 
 } // namespace
@@ -423,13 +580,19 @@ std::optional<int> workshop(const Config& config, const std::vector<std::string>
     if (arguments.size() == 1 && arguments[0] == "session") {
         return session(config);
     }
+    bool done = true;
     try {
-        WorkshopCommands(config).run(arguments);
+        WorkshopCommands commands(config);
+        commands.run(arguments);
+        while (commands.sync_waiting()) {
+            done = commands.sync_next([] {
+            }) && done;
+        }
     } catch (const NotACommand& mistake) {
         lucent::error("workshop", "{}", mistake.what());
         return std::nullopt;
     }
-    return 0;
+    return done ? 0 : 1;
 }
 
 } // namespace fumarole::cli

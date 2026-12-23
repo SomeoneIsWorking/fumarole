@@ -22,9 +22,9 @@ namespace fumarole::content {
 
 namespace {
 
-// Progress goes to the caller each tick and to the log every kLogEveryTicks ticks (5 s).
-constexpr auto kProgressTick = std::chrono::seconds(1);
-constexpr unsigned kLogEveryTicks = 5;
+constexpr auto kTick = std::chrono::milliseconds(100);
+constexpr unsigned kProgressEveryTicks = 10;
+constexpr unsigned kLogEveryTicks = 50;
 constexpr double kMegabyte = 1024.0 * 1024.0;
 
 // Whether a file's first bytes are a program's: Mach-O (thin or universal), ELF, or a `#!` script.
@@ -58,10 +58,10 @@ DepotDownload::DepotDownload(const Manifest& manifest, const DepotKey& key,
     : manifest_(manifest), key_(key), dir_(std::move(dir)), servers_(servers) {
 }
 
-DownloadStats DepotDownload::run(unsigned workers, const Progress& progress,
-                                 lucent::StopToken stop) {
+DownloadStats DepotDownload::run(unsigned workers, const Progress& progress, lucent::StopToken stop,
+                                 const Meanwhile& meanwhile) {
     plan();
-    fetch(workers, progress, stop);
+    fetch(workers, progress, stop, meanwhile);
     apply_flags();
     return stats_;
 }
@@ -124,13 +124,15 @@ void DepotDownload::write(const Job& job, std::span<const std::uint8_t> data) co
     }
 }
 
-void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::StopToken stop) {
+void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::StopToken stop,
+                          const Meanwhile& meanwhile) {
     std::uint64_t total = 0;
     for (const Job& job : jobs_) {
         total += job.chunk->cb_original() * job.targets.size();
     }
     std::atomic<std::size_t> next{0};
     std::atomic<bool> failed{false};
+    std::atomic<bool> ended{false};
     std::atomic<std::uint64_t> fetched{0};
     std::atomic<std::uint64_t> written{0};
     std::mutex mutex;
@@ -141,7 +143,7 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::St
     auto worker = [&] {
         try {
             CdnClient cdn(servers_);
-            while (!failed && !stop.stop_requested()) {
+            while (!failed && !ended && !stop.stop_requested()) {
                 std::size_t index = next++;
                 if (index >= jobs_.size()) {
                     break;
@@ -181,20 +183,27 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::St
         std::unique_lock lock(mutex);
         unsigned ticks = 0;
         while (finished < threads.size()) {
-            if (!finished_cv.wait_for(lock, kProgressTick, [&] {
+            if (finished_cv.wait_for(lock, kTick, [&] {
                     return finished == threads.size();
                 })) {
-                double seconds =
-                    std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-                double rate = static_cast<double>(fetched) / seconds;
-                if (progress) {
-                    progress(kept + written, depot_size, rate);
-                }
-                if (++ticks % kLogEveryTicks == 0) {
-                    lucent::info("content", "depot {}: {:.0f} of {:.0f} MiB, {:.1f} MiB/s fetched",
-                                 manifest_.depot_id(), static_cast<double>(written) / kMegabyte,
-                                 static_cast<double>(total) / kMegabyte, rate / kMegabyte);
-                }
+                break;
+            }
+            ++ticks;
+            const double seconds =
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            const double rate = static_cast<double>(fetched) / seconds;
+            if (progress && ticks % kProgressEveryTicks == 0) {
+                progress(kept + written, depot_size, rate);
+            }
+            if (ticks % kLogEveryTicks == 0) {
+                lucent::info("content", "depot {}: {:.0f} of {:.0f} MiB, {:.1f} MiB/s fetched",
+                             manifest_.depot_id(), static_cast<double>(written) / kMegabyte,
+                             static_cast<double>(total) / kMegabyte, rate / kMegabyte);
+            }
+            if (meanwhile && !ended) {
+                lock.unlock();
+                ended = !meanwhile();
+                lock.lock();
             }
         }
     }
@@ -207,7 +216,7 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::St
     if (error) {
         std::rethrow_exception(error);
     }
-    if (stop.stop_requested()) {
+    if (ended || stop.stop_requested()) {
         throw std::runtime_error("the download was stopped");
     }
     stats_.chunks_fetched = jobs_.size();

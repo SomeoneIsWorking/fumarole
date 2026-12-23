@@ -2,7 +2,7 @@ add_executable(logon_refusal_test logon_refusal_test.cpp)
 target_link_libraries(logon_refusal_test PRIVATE fumarole_session)
 target_compile_options(logon_refusal_test PRIVATE -Wall -Wextra)
 add_executable(workshop_item_store_test workshop_item_store_test.cpp)
-target_link_libraries(workshop_item_store_test PRIVATE fumarole_session)
+target_link_libraries(workshop_item_store_test PRIVATE fumarole_content fumarole_session)
 target_compile_options(workshop_item_store_test PRIVATE -Wall -Wextra)
 add_test(NAME workshop_item_store
     COMMAND workshop_item_store_test "${CMAKE_CURRENT_BINARY_DIR}/workshop-item-store")
