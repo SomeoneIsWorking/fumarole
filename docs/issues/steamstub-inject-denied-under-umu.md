@@ -45,6 +45,9 @@ Shown on Fedora with I Am Fish, GE-Proton11-19 through umu 1.4.4, a new prefix, 
 container and the game in a second: `SteamStub shell: genuine steamclient's CreateInterface -> fumarole`,
 then the DRM's own calls. That run had no account, so it ends at the DRM's Steam error.
 
+The same day signed in, on a copy of the player's prefix and game: under GE-Proton11-19 through umu it reaches
+its main menu.
+
 Fixed 2026-12-23: a launch whose launcher exits 1 ended `fumarole launch` with 0, so openSU reported
 only "closed before it showed a window". Neither umu nor Wine lost the status: every way out of
 `launcher/main.cpp:run_game` closed the launch's job, which ends the launcher, a member of it, with 0.
