@@ -66,7 +66,8 @@ with `steamclient.so` (Native games, below). Any other build is refused
      (`launcher/install_scripts.*`): each `Run Process` entry whose `Requirement_OS` fits
      (`is64BitWindows`, and `OSType`, the one Windows it is for, such as `Windows XP`) and whose
      `HasRunKey` registry key is missing runs its `process N`/`command N` in order (`.cmd`/`.bat`
-     through `cmd.exe /c`); exit codes 0, 3010 and 1641 succeed, and the keys are created once the
+     through `cmd.exe /c`); exit codes 0, 1638, 1641 and 3010
+     (`launcher/installer_status.h`) succeed, and the keys are created once the
      whole script succeeded. A failure stops the launch.
    - When there are scripts, the prefix's `system32` and `syswow64` links are first replaced by
      copies of what they point at (`WinePrefix::own_system_files`): a prefix Proton made links its

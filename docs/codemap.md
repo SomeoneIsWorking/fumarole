@@ -93,6 +93,7 @@
 | `src/launch/child_process.*` | Running a host program with extra environment and waiting for its exit status. |
 | `src/launch/fna_route.*` | XNA games on the runner's FNA: whether a game takes the route, the loader it starts through and its environment. |
 | `src/launch/popcap_wrapper.*` | Whether a game's PopCap Steam wrapper needs `-changedir` given to it (`properties/partner.xml` `VistaCompliant`). See `docs/launch.md`. |
+| `src/launcher/installer_status.h` | Which exit codes of a redistributable's installer mean it is installed. |
 | `src/launcher/dotnet_on_wine.*` | A Wine prefix readied for Microsoft's .NET Framework installer: wine-mono removed, native `mscoree`, Windows XP while it runs. |
 | `src/launcher/msi_registration.*` | A Windows Installer product's cached package, and removing an orphaned product's registration. |
 | `src/launcher/windows_host.*` | Whether the launcher runs under Wine and on 64-bit Windows. |

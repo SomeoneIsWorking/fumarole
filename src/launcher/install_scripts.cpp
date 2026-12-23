@@ -4,6 +4,7 @@
 #include "launch/launcher_contract.h"
 #include "launch/pe_image.h"
 #include "launcher/dotnet_on_wine.h"
+#include "launcher/installer_status.h"
 #include "launcher/report.h"
 #include "launcher/windows_host.h"
 
@@ -21,9 +22,6 @@ namespace fumarole::launcher {
 namespace {
 
 constexpr std::wstring_view kInstallDirToken = L"%INSTALLDIR%";
-// Installer exit codes Steam takes as success: done, done but needs a restart.
-constexpr DWORD kRebootRequired = 3010;
-constexpr DWORD kRebootInitiated = 1641;
 
 std::wstring widen(std::string_view text) {
     if (text.empty()) {
@@ -138,7 +136,8 @@ class ManagedDirectXOff {
             return;
         }
         if (had_value_) {
-            RegSetValueExW(key_, kValue, 0, REG_SZ, reinterpret_cast<const BYTE*>(previous_.c_str()),
+            RegSetValueExW(key_, kValue, 0, REG_SZ,
+                           reinterpret_cast<const BYTE*>(previous_.c_str()),
                            static_cast<DWORD>((previous_.size() + 1) * sizeof(wchar_t)));
         } else {
             RegDeleteValueW(key_, kValue);
@@ -180,7 +179,7 @@ bool run_process(const std::wstring& program, const std::wstring& arguments) {
     GetExitCodeProcess(process.hProcess, &code);
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
-    if (code != 0 && code != kRebootRequired && code != kRebootInitiated) {
+    if (!left_installed(code)) {
         note(program + L" failed with exit code " + std::to_wstring(code));
         return false;
     }
