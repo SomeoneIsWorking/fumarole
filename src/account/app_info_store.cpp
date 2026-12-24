@@ -105,11 +105,12 @@ AppInfoStore::fetch(std::span<const AppInfoVersion> versions) const {
             }
         }
     };
-    {
-        std::vector<std::jthread> fetchers;
-        for (std::size_t i = 0; i < std::min(kFetchers, versions.size()); ++i) {
-            fetchers.emplace_back(work);
-        }
+    std::vector<std::thread> fetchers;
+    for (std::size_t i = 0; i < std::min(kFetchers, versions.size()); ++i) {
+        fetchers.emplace_back(work);
+    }
+    for (std::thread& fetcher : fetchers) {
+        fetcher.join();
     }
     if (!failure.empty()) {
         throw std::runtime_error("Steam's app info could not be fetched: " + failure);
