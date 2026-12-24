@@ -32,6 +32,7 @@ def configure_and_build(
             "cmake", *(["--fresh"] if moved else []), "-S", str(ROOT), "-B", str(build_dir), "-G", "Ninja",
             "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
             *toolchain.cmake_args(),
+            *deps.plain_path_args(),
             "-DCMAKE_PREFIX_PATH=" + ";".join(str(p) for p in prefixes),
             *extra,
         ]

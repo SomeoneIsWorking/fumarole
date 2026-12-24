@@ -1,7 +1,7 @@
 ---
 id: 37
 title: Packages carry the build machine's folder paths
-status: open
+status: resolved
 symptom: "`strings` on a packaged fumarole or steamclient shows paths under the home folder of whoever built it"
 tags: [package, privacy]
 created: 2026-12-24
@@ -17,6 +17,7 @@ compiler, 60 and 57 with llvm-mingw, `fumarole-launch*.exe` 1 each, `libfumarole
 Cause: `__FILE__` in the libraries' sources (mbedTLS, abseil, protobuf), in their headers and in the generated messages, which
 the build names by absolute path.
 
-To do, before the first release: `-ffile-prefix-map` for the repository, the dependency prefix and Lucent, on fumarole's own build
-and, through `CMAKE_PROJECT_INCLUDE`, on each dependency's in `tools/fumarole_tools/deps.py`, whose prefixes have to be built again;
-and `package.py` refuses a file that names the home folder.
+Fixed 2026-12-24: `cmake/PlainPaths.cmake` takes the repository's, Lucent's and the dependency prefix's folders out of every
+file name a compiler or lld writes. fumarole's own build and each dependency's include it (`deps.plain_path_args`), a prefix
+made from another recipe is built again, and `package.py` refuses a file that names the builder's home folder. The Linux and
+Android packages made this way name it nowhere. The Windows files keep the paths of the machine llvm-mingw was built on.

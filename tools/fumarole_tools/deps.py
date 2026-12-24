@@ -140,6 +140,7 @@ ANDROID_ARM64 = Toolchain(android_abi="arm64-v8a")
 
 LINUX_CONTAINERFILE = ROOT / "tools" / "containers" / "linux-steamclient" / "Containerfile"
 LUCENT_ROOT = Path.home() / "repo" / "lucent"
+PLAIN_PATHS = ROOT / "cmake" / "PlainPaths.cmake"
 
 ABSEIL = Dependency(
     name="abseil-cpp",
@@ -395,6 +396,20 @@ def prefix_of(dep: Dependency, toolchain: Toolchain) -> Path:
     return prefix_root(toolchain) / f"{dep.name}-{dep.version}"
 
 
+def plain_path_args() -> list[str]:
+    """CMake arguments that keep this machine's folders out of what is built (cmake/PlainPaths.cmake)."""
+    folders = {ROOT: "fumarole", LUCENT_ROOT: "lucent", _prefix_base(): "deps"}
+    return [
+        f"-DCMAKE_PROJECT_INCLUDE={PLAIN_PATHS}",
+        "-DFUMAROLE_PLAIN_PATHS=" + ";".join(f"{folder}={name}" for folder, name in folders.items()),
+    ]
+
+
+def _recipe(dep: Dependency) -> str:
+    """What a built prefix was made from; another one is built again."""
+    return f"{dep.sha256} {hashlib.sha256(PLAIN_PATHS.read_bytes()).hexdigest()}\n"
+
+
 def _fetch(url: str, sha256: str, into: Path) -> Path:
     into.mkdir(parents=True, exist_ok=True)
     archive = into / Path(url).name
@@ -440,7 +455,7 @@ def licences(dep: Dependency, work: Path) -> str:
 def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], work: Path) -> Path:
     prefix = prefix_of(dep, toolchain)
     stamp = prefix / ".fumarole-built"
-    if stamp.exists():
+    if stamp.exists() and stamp.read_text() == _recipe(dep):
         return prefix
     archive = _download(dep, work / "downloads")
     source = _extract(archive, work / "src" / toolchain.tag() / dep.name)
@@ -463,6 +478,7 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
             "cmake", "-S", str(source / dep.source_subdir), "-B", str(build_dir), "-G", "Ninja",
             "-DCMAKE_BUILD_TYPE=Release",
             *toolchain.cmake_args(),
+            *plain_path_args(),
             "-DCMAKE_CXX_STANDARD=20",
             "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
             "-DCMAKE_CXX_VISIBILITY_PRESET=hidden",
@@ -476,7 +492,7 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
     )
     toolchain.run(["cmake", "--build", str(build_dir)])
     toolchain.run(["cmake", "--install", str(build_dir)])
-    stamp.write_text(dep.sha256 + "\n")
+    stamp.write_text(_recipe(dep))
     shutil.rmtree(build_dir)
     shutil.rmtree(source.parent)
     return prefix

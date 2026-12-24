@@ -106,7 +106,20 @@ def stage_android() -> Path:
     return home
 
 
+def refuse_machine_paths(home: Path) -> None:
+    """Ends the packaging when a file in `home` names the home folder of whoever builds it (issue 37)."""
+    folder = str(Path.home()).encode() + b"/"
+    named = [
+        f"{path.relative_to(home)}: {data[at:at + 160].split(bytes(1))[0].decode(errors='replace')}"
+        for path in sorted(home.rglob("*"))
+        if path.is_file() and (at := (data := path.read_bytes()).find(folder)) >= 0
+    ]
+    if named:
+        raise SystemExit("these files name this machine's home folder:\n  " + "\n  ".join(named))
+
+
 def archive(home: Path, version: str, system: str) -> Path:
+    refuse_machine_paths(home)
     path = OUT / f"fumarole-{version}-{system}.tar.xz"
 
     def plain(entry: tarfile.TarInfo) -> tarfile.TarInfo:
