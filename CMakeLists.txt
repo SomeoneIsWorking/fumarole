@@ -10,6 +10,11 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+if(ANDROID)
+    # The NDK puts -g on every compile. Functions and lines are enough to read a crash; the last -g counts.
+    add_compile_options(-gline-tables-only -gz=zstd)
+endif()
+
 # The macOS steamclient.dylib for games' own macOS builds: a separate universal (arm64 + x86_64)
 # tree that builds only the steamclient, from the pinned prefix like the Windows trees.
 option(FUMAROLE_MACOS_STEAMCLIENT "Build only steamclient.dylib (macOS, universal)" OFF)
