@@ -22,9 +22,8 @@ struct LaunchArguments {
     bool json = false;
 };
 
-// `<appid> [--os OS] [--option KEY] [--wine WINE] [--wrapper PROGRAM] [--log FILE] [--json]
-// [--no-cloud-upload]
-// [--keep local|cloud] [-- game arguments]`.
+// `<appid> [--os OS] [--option KEY] [--wine WINE] [--wrapper PROGRAM] [--desktop SPEC]
+// [--log FILE] [--json] [--no-cloud-upload] [--keep local|cloud] [-- game arguments]`.
 std::optional<LaunchArguments> parse_launch(int argc, char** argv);
 
 // Signs in, signals the launch and syncs the cloud, then runs the game (a Windows install under

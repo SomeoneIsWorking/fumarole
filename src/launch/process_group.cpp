@@ -1,6 +1,7 @@
 #include "launch/process_group.h"
 
 #include "launch/stop_catcher.h"
+#include "platform/program.h"
 
 #include <lucent/log.h>
 
@@ -27,24 +28,10 @@ int exit_code(int status) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : kSignalBase + WTERMSIG(status);
 }
 
-struct Argv {
-    explicit Argv(const std::vector<std::string>& command) : words(command) {
-        for (std::string& word : words) {
-            pointers.push_back(word.data());
-        }
-        pointers.push_back(nullptr);
-    }
-    std::vector<std::string> words;
-    std::vector<char*> pointers;
-};
-
 pid_t fork_exec(const std::vector<std::string>& command,
                 const std::vector<std::pair<std::string, std::string>>& environment,
                 const std::string* working_dir, bool own_group) {
-    if (command.empty()) {
-        throw std::runtime_error("no program to start");
-    }
-    Argv argv(command);
+    const platform::Program program(command);
     pid_t child = ::fork();
     if (child < 0) {
         throw std::runtime_error("cannot start " + command.front() + ": " + std::strerror(errno));
@@ -58,7 +45,7 @@ pid_t fork_exec(const std::vector<std::string>& command,
             ::setenv(name.c_str(), value.c_str(), 1);
         }
         if (working_dir == nullptr || ::chdir(working_dir->c_str()) == 0) {
-            ::execv(argv.pointers[0], argv.pointers.data());
+            program.exec();
         }
         ::_exit(kExecFailed);
     }

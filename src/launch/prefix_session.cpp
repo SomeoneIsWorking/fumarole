@@ -3,6 +3,7 @@
 #include "launch/child_process.h"
 #include "launch/launcher_contract.h"
 #include "launch/stop_catcher.h"
+#include "platform/program.h"
 
 #include <lucent/log.h>
 
@@ -17,6 +18,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fumarole::launch {
@@ -40,13 +42,9 @@ std::filesystem::path wineserver_of(const WineCommand& command) {
 
 // The holder, with its stdout on `ready_pipe` and its stderr appended to the prefix log.
 pid_t spawn_holder(const WineCommand& command, int ready_pipe) {
-    std::string program = command.wrapper.value_or(command.wine).string();
-    std::vector<std::string> arguments = command.arguments;
-    std::vector<char*> argv{program.data()};
-    for (std::string& argument : arguments) {
-        argv.push_back(argument.data());
-    }
-    argv.push_back(nullptr);
+    std::vector<std::string> words{command.wrapper.value_or(command.wine).string()};
+    words.insert(words.end(), command.arguments.begin(), command.arguments.end());
+    const platform::Program program(std::move(words));
     const pid_t child = ::fork();
     if (child < 0) {
         throw std::runtime_error(std::string("cannot start Wine: ") + std::strerror(errno));
@@ -64,7 +62,7 @@ pid_t spawn_holder(const WineCommand& command, int ready_pipe) {
             ::chdir(command.working_dir.c_str()) != 0) {
             ::_exit(kExecFailed);
         }
-        ::execv(program.c_str(), argv.data());
+        program.exec();
         ::_exit(kExecFailed);
     }
     return child;

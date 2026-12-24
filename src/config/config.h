@@ -20,7 +20,8 @@ class Config {
         return config_dir_;
     }
     // Application data: install records, saved manifests, default install root, per-app user
-    // data and cloud files. FUMAROLE_DATA_DIR (a host path under Wine), else the platform's.
+    // data and cloud files. FUMAROLE_DATA_DIR (a host path under Wine), else the platform's;
+    // Android has none, so there it must be given.
     const std::filesystem::path& data_dir() const {
         return data_dir_;
     }
@@ -51,8 +52,8 @@ class Config {
     std::filesystem::path library_choice() const {
         return config_dir_ / "library";
     }
-    // fumarole's Windows binaries (steamclient DLLs, fumarole-launch.exe): `windows/` beside the
-    // running executable.
+    // fumarole's Windows binaries (steamclient DLLs, fumarole-launch.exe): FUMAROLE_WINDOWS_DIR,
+    // else `windows/` beside the running executable.
     const std::filesystem::path& windows_binaries_dir() const {
         return windows_binaries_dir_;
     }
@@ -65,6 +66,10 @@ class Config {
     // after it. Empty on Windows.
     const std::string& user_name() const {
         return user_name_;
+    }
+    // The caller's WINEDLLOVERRIDES, which a launch adds to.
+    const std::string& dll_overrides() const {
+        return dll_overrides_;
     }
     // PATH's directories, in order.
     const std::vector<std::filesystem::path>& search_path() const {
@@ -84,6 +89,7 @@ class Config {
     std::filesystem::path native_binaries_dir_;
     std::vector<std::filesystem::path> search_path_;
     std::string user_name_;
+    std::string dll_overrides_;
 };
 
 } // namespace fumarole

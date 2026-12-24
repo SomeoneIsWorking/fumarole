@@ -12,6 +12,7 @@
 #include "config/config.h"
 #include "content/steam_libraries.h"
 #include "launch/steam_host.h"
+#include "platform/diagnostics.h"
 
 #include <lucent/log.h>
 
@@ -53,7 +54,7 @@ int usage(std::FILE* out = stderr) {
         "       fumarole verify <appid> [--os OS] [--json] | repair <appid> [--os OS] [--json]\n"
         "       fumarole uninstall <appid> [--os OS]\n"
         "       fumarole launch <appid> [--os OS] [--option KEY] [--wine WINE] [--wrapper PROGRAM] "
-        "[--log FILE] "
+        "[--desktop NAME,WIDTHxHEIGHT] [--log FILE] "
         "[--json] "
         "[--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n"
@@ -219,6 +220,7 @@ int run(int argc, char** argv) {
 
 int main(int argc, char** argv) {
     try {
+        fumarole::platform::log_to_stderr();
         return fumarole::cli::run(argc, argv);
     } catch (const fumarole::account::SignInsRefused& refused) {
         lucent::error("fumarole", "{}", refused.what());

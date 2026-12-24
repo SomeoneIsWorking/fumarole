@@ -3,11 +3,14 @@
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"
 #include "launch/child_process.h"
+#include "launch/dll_overrides.h"
 #include "launch/fna_route.h"
 #include "launch/launcher_contract.h"
 #include "launch/popcap_wrapper.h"
 #include "launch/prefix_update.h"
+#include "launch/process_group.h"
 #include "launch/stop_catcher.h"
+#include "launch/wine_desktop.h"
 #include "launch/wine_prefix.h"
 
 #include <lucent/log.h>
@@ -42,8 +45,6 @@ constexpr std::pair<const char*, const char*> kBinaries[] = {
     {"steam.dll", "steamclient.dll"}};
 // Where the binaries sit inside the prefix, as Windows sees it.
 constexpr const char* kStagedDir = "C:\\fumarole";
-// Exit status of a child whose exec failed, as shells report it.
-constexpr int kExecFailed = 127;
 constexpr int kSignalBase = 128;
 
 // A name for one launch that no other launch in the prefix shares.
@@ -161,7 +162,7 @@ std::vector<std::string> split_command_line(std::string_view line) {
 WineLauncher::WineLauncher(const Config& config)
     : config_dir_(config.config_dir()), data_dir_(config.data_dir()),
       windows_binaries_dir_(config.windows_binaries_dir()), search_path_(config.search_path()),
-      user_name_(config.user_name()) {
+      user_name_(config.user_name()), dll_overrides_(config.dll_overrides()) {
 }
 
 std::filesystem::path
@@ -217,7 +218,7 @@ WineCommand WineLauncher::prefix_command(const WineLaunchRequest& request) const
         // Gecko off: no install prompt when Wine populates a new prefix. Mono stays on: a .NET
         // game (Celeste) is an IL-only binary that needs mscoree, and the runner's own wine-mono
         // installs without a prompt.
-        {"WINEDLLOVERRIDES", "mshtml="},
+        {kDllOverridesVariable, with_dll_overrides(dll_overrides_, "mshtml=")},
         // Proton's Wine loads any steamclient(64).dll as a front for a running Steam, with its
         // imports sent to ntdll; the SteamStub shell needs Valve's own to load as it is.
         {"PROTON_DISABLE_LSTEAMCLIENT", "1"},
@@ -333,33 +334,17 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                      kChangedirArgument);
         command.arguments.emplace_back(kChangedirArgument);
     }
+    if (request.desktop) {
+        command.arguments = in_wine_desktop(*request.desktop, std::move(command.arguments));
+    }
     return command;
 }
 
 int WineLauncher::run(const WineCommand& command) {
-    std::string wine = command.wrapper.value_or(command.wine).string();
-    std::vector<std::string> arguments = command.arguments;
-    std::vector<char*> argv;
-    argv.push_back(wine.data());
-    for (std::string& argument : arguments) {
-        argv.push_back(argument.data());
-    }
-    argv.push_back(nullptr);
+    std::vector<std::string> words{command.wrapper.value_or(command.wine).string()};
+    words.insert(words.end(), command.arguments.begin(), command.arguments.end());
     StopCatcher catcher;
-    pid_t child = ::fork();
-    if (child < 0) {
-        throw std::runtime_error(std::string("cannot start Wine: ") + std::strerror(errno));
-    }
-    if (child == 0) {
-        reset_signals_for_exec();
-        for (const auto& [name, value] : command.environment) {
-            ::setenv(name.c_str(), value.c_str(), 1);
-        }
-        if (::chdir(command.working_dir.c_str()) == 0) {
-            ::execv(wine.c_str(), argv.data());
-        }
-        ::_exit(kExecFailed);
-    }
+    const pid_t child = start_child(words, command.environment, command.working_dir.string());
     lucent::info("launch", "app {}: Wine running as pid {}", command.app_id, child);
     int status = 0;
     bool stopped = false;

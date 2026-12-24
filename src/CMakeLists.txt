@@ -38,6 +38,12 @@ target_link_libraries(fumarole_session
     PUBLIC fumarole_steam_protobufs lucent::lucent
     PRIVATE CURL::libcurl ZLIB::ZLIB)
 
+if(ANDROID)
+    target_sources(fumarole_session PRIVATE net/tls_roots_android.cpp)
+else()
+    target_sources(fumarole_session PRIVATE net/tls_roots_default.cpp)
+endif()
+
 # Depot content and Workshop items downloaded: shared by the CLI and the steamclient, whose game
 # may subscribe to an item while it runs.
 add_library(fumarole_content STATIC
@@ -237,6 +243,8 @@ add_library(fumarole_core STATIC
     launch/fna_route.cpp
     launch/popcap_wrapper.cpp
     launch/prefix_update.cpp
+    launch/dll_overrides.cpp
+    launch/wine_desktop.cpp
     launch/wine_launch.cpp
     launch/prefix_session.cpp
     launch/steamstub_shell.cpp
@@ -244,12 +252,20 @@ add_library(fumarole_core STATIC
     launch/process_group.cpp
     launch/native_launch.cpp
     launch/steam_host.cpp
+    platform/program.cpp
 )
 if(APPLE)
     target_sources(fumarole_core PRIVATE launch/steam_host_macos.cpp)
     target_link_libraries(fumarole_core PRIVATE "-framework CoreFoundation")
+elseif(ANDROID)
+    target_sources(fumarole_core PRIVATE launch/steam_host_android.cpp)
 else()
     target_sources(fumarole_core PRIVATE launch/steam_host_linux.cpp)
+endif()
+if(ANDROID)
+    target_sources(fumarole_core PRIVATE platform/program_android.cpp platform/diagnostics_android.cpp)
+else()
+    target_sources(fumarole_core PRIVATE platform/program_posix.cpp platform/diagnostics_default.cpp)
 endif()
 target_link_libraries(fumarole_core
     PUBLIC fumarole_content
@@ -265,6 +281,6 @@ add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp
     cli/prefix_command.cpp cli/workshop_command.cpp cli/friends_command.cpp cli/session_input.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)
 target_compile_options(fumarole PRIVATE -Wall -Wextra)
-if(FUMAROLE_STANDALONE AND NOT APPLE)
+if(FUMAROLE_STANDALONE AND NOT APPLE AND NOT ANDROID)
     target_link_options(fumarole PRIVATE -static-libstdc++ -static-libgcc)
 endif()

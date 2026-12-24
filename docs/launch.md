@@ -1,6 +1,7 @@
 # Launch (`src/launch/`)
 
-`fumarole launch <appid> [--os OS] [--option KEY] [--wine WINE] [--log FILE] [--json] [--no-cloud-upload]
+`fumarole launch <appid> [--os OS] [--option KEY] [--wine WINE] [--wrapper PROGRAM] [--desktop SPEC]
+[--log FILE] [--json] [--no-cloud-upload]
 [--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk, or that the desktop Steam client installed: a Windows
 install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`), or the host's own
 build natively: a `macos` install on macOS with `steamclient.dylib`, a `linux` install on Linux
@@ -48,14 +49,15 @@ with `steamclient.so` (Native games, below). Any other build is refused
      the newer stays, the older is kept as `<name>.older-<appid>`) with their HKCU `Software`
      registry keys, and then they are removed. Games run side by side in it (Games side by side,
      below). Wine populates the prefix on its first start
-     (`WINEDLLOVERRIDES=mshtml=` keeps the Gecko prompt away; Mono stays on, since a .NET game
+     (`mshtml=` in `WINEDLLOVERRIDES` keeps the Gecko prompt away; it is added after what the caller's
+     own variable says, and Wine takes the last word on a DLL (`dll_overrides.*`); Mono stays on, since a .NET game
      cannot load without `mscoree` and the runner ships wine-mono, until a game's .NET 4.0
      redistributable replaces it).
    - Staging: `steamclient.dll` and `steamclient64.dll` as `fumarole-steamclient.dll` and
      `fumarole-steamclient64.dll` (a Proton runner's loader answers the name `steamclient.dll`
      with its own lsteamclient; `launch/launcher_contract.h`), `fumarole-launch.exe` and `steam.dll`
      (a copy of the 32-bit steamclient, for Steam2 games: `docs/steamclient.md`) from `windows/`
-     beside the `fumarole` executable (`Config::windows_binaries_dir`; the Windows build trees copy
+     beside the `fumarole` executable, or from the folder `FUMAROLE_WINDOWS_DIR` names (`Config::windows_binaries_dir`; the Windows build trees copy
      them there) into the prefix's `C:\fumarole`, replaced by rename only when their bytes differ.
    - Redistributables: the `installscript.vdf` of each shared depot the app lists
      (`content/redistributables.*`, `docs/content.md` step 8) go to the launcher in
@@ -65,6 +67,14 @@ with `steamclient.so` (Native games, below). Any other build is refused
    - Command: `wine C:\fumarole\fumarole-launch.exe <Z: path of the executable> <arguments>` (each
      part of an app info path matched ignoring ASCII case when the exact name is missing), the
      option's `arguments` split by Windows command-line rules, then the extra arguments.
+   - `--desktop NAME[,WIDTHxHEIGHT[,DRIVER]]` (`wine_desktop.*`) runs that command in a Wine virtual
+     desktop: `wine C:\windows\system32\explorer.exe /desktop=SPEC C:\fumarole\fumarole-launch.exe ...`.
+     Explorer passes the rest of its command line on unread, so paths and arguments keep their
+     quoting. It exits once the desktop's last program has gone, always with 0, so `launch` then
+     reports 0 whatever the game's status was. The launcher's own messages do not reach
+     stderr through it. `--stop` runs without explorer. When the launcher does
+     not answer `--stop`, killing the Wine child ends explorer and not the game: a stop during the
+     install scripts takes effect when they end.
    - Before the game, `fumarole-launch` runs those scripts as Steam does
      (`launcher/install_scripts.*`): each `Run Process` entry whose `Requirement_OS` fits
      (`is64BitWindows`, and `OSType`, the one Windows it is for, such as `Windows XP`) and whose

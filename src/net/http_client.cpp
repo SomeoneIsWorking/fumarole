@@ -1,5 +1,7 @@
 #include "net/http_client.h"
 
+#include "net/tls_roots.h"
+
 #include <curl/curl.h>
 
 #include <algorithm>
@@ -50,6 +52,7 @@ HttpClient::HttpClient() : curl_(curl_easy_init()) {
     if (curl_ == nullptr) {
         throw std::runtime_error("curl_easy_init failed");
     }
+    use_system_roots(curl_);
 }
 
 HttpClient::~HttpClient() {

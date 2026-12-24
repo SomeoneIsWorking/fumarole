@@ -14,6 +14,7 @@
 #include "launch/launch_option.h"
 #include "launch/native_launch.h"
 #include "launch/steamstub_shell.h"
+#include "launch/wine_desktop.h"
 #include "workshop/item_sync.h"
 #include "workshop/published_files.h"
 
@@ -300,14 +301,15 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
         return std::nullopt;
     }
     LaunchArguments arguments;
-    std::optional<std::uint32_t> app_id = parse_app_id(argv[2]);
-    if (!app_id) {
-        return std::nullopt;
-    }
-    arguments.app_id = *app_id;
-    for (int i = 3; i < argc; ++i) {
+    for (int i = 2; i < argc; ++i) {
         std::string_view flag(argv[i]);
-        if (flag == "--json") {
+        // The app id is the first word that is no option; options may stand on both its sides.
+        if (arguments.app_id == 0 && !flag.starts_with('-')) {
+            arguments.app_id = parse_app_id(argv[i]).value_or(0);
+            if (arguments.app_id == 0) {
+                return std::nullopt;
+            }
+        } else if (flag == "--json") {
             arguments.json = true;
         } else if (flag == "--os" && i + 1 < argc && is_os(argv[i + 1])) {
             arguments.os = argv[++i];
@@ -317,6 +319,8 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
             arguments.request.wine = std::filesystem::path(argv[++i]);
         } else if (flag == "--wrapper" && i + 1 < argc) {
             arguments.request.wrapper = std::filesystem::path(argv[++i]);
+        } else if (flag == "--desktop" && i + 1 < argc && launch::is_desktop_spec(argv[i + 1])) {
+            arguments.request.desktop = argv[++i];
         } else if (flag == "--no-cloud-upload") {
             arguments.cloud.upload = false;
         } else if (flag == "--keep" && i + 1 < argc) {
@@ -333,7 +337,7 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
             return std::nullopt;
         }
     }
-    return arguments;
+    return arguments.app_id == 0 ? std::nullopt : std::optional(arguments);
 }
 
 } // namespace fumarole::cli

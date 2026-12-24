@@ -2,11 +2,14 @@
 
 | Module | Owns |
 |---|---|
-| `src/config/` | `Config`: the one reader of the environment (config, data and scratch dirs, launched app id, PATH, the Windows binaries beside the executable). |
+| `src/config/` | `Config`: the one reader of the environment (config, data and scratch dirs, launched app id, PATH, the caller's DLL overrides, the Windows binaries' folder). |
 | `src/platform/wine.*` | Windows builds: a host path mapped onto Wine's drives (`wine_get_dos_file_name`). |
+| `src/platform/program.*`, `program_posix.cpp`, `program_android.cpp` | The one exec of a program in a forked child; on Android through the system's linker for a file the app may not execute. |
+| `src/platform/diagnostics*` | Log lines on stderr on every system (Lucent's default on Android is logcat). |
 | `src/kv/` | Valve KeyValues tree; text (VDF) and binary parsers; numbers in it. |
 | `src/crypto/symmetric.*` | Steam's symmetric decryption (ECB-wrapped IV, AES-256-CBC/PKCS7): saved login token, manifest names, depot chunks. |
 | `src/net/http_client.*` | Plain HTTP(S) GET over one reusable libcurl handle (CM directory, content servers). |
+| `src/net/tls_roots*` | The system's root certificates for a curl handle, where libcurl's built-in place is not theirs (Android). |
 | `src/cm/web_socket.*` | WebSocket transport over libcurl, whole binary messages. |
 | `src/cm/directory.*` | CM server list from `ISteamDirectory/GetCMListForConnect`. |
 | `src/cm/client.*` | CM connection: protobuf framing, `CMsgMulti`, jobs, service calls, heartbeat. See `docs/cm.md`. |
@@ -93,8 +96,10 @@
 | `src/launch/steamstub_shell.*` | Which games need the signed steamclient shell (64-bit SteamStub), and where appid 1007's genuine steamclient is installed. |
 | `src/launch/launch_option.*` | The launch option Steam picks from PICS `config/launch` for a platform. See `docs/launch.md`. |
 | `src/launch/wine_launch.*` | `launch` under Wine: staged Windows binaries, environment, command; run and wait, or JSON plan. |
+| `src/launch/wine_desktop.*` | `--desktop`: a launch's command inside a Wine virtual desktop. |
+| `src/launch/dll_overrides.*` | `WINEDLLOVERRIDES` added to what is there. |
 | `src/launch/native_launch.*` | `launch` for an install of the host's own OS (macOS, Linux): the `steam-host` command and environment; which builds launch here (`launches_here`). |
-| `src/launch/steam_host.*`, `steam_host_macos.cpp`, `steam_host_linux.cpp` | `fumarole steam-host`: the stand-in Steam a native game's libsteam_api finds (macOS: the `ipctool` Mach service, `.app` bundle executable; Linux: the game's private home with fumarole's `.steam`, `steam.pid`), the game run as a child. |
+| `src/launch/steam_host.*`, `steam_host_macos.cpp`, `steam_host_linux.cpp`, `steam_host_android.cpp` (refuses) | `fumarole steam-host`: the stand-in Steam a native game's libsteam_api finds (macOS: the `ipctool` Mach service, `.app` bundle executable; Linux: the game's private home with fumarole's `.steam`, `steam.pid`), the game run as a child. |
 | `src/launch/process_group.*` | A child started in its own process group or working directory, and waited for with stop signals passed on. |
 | `src/launch/prefix_session.*` | `prefix start\|stop`: the shared prefix's Wine session brought up and held (`--hold-prefix`), and ended (`wineserver -k`). |
 | `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
@@ -136,7 +141,7 @@
 | `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd, mbedTLS; Windows, macOS and Linux steamclients: those, zlib and curl, Linux's in the podman image) into the shared prefix. |
 | `cmake/toolchains/windows-llvm-mingw.cmake` | llvm-mingw cross toolchain for the Windows trees. |
 | `cmake/toolchains/linux-i386-clang.cmake`, `tools/containers/linux-steamclient/Containerfile` | The Linux steamclient's build image and its 32-bit toolchain. |
-| `tools/fumarole_tools/package.py` | The package other programs carry: a `fumarole` with its libraries inside (`FUMAROLE_STANDALONE`), its steamclients and the licences, as a `.tar.xz` with its checksum. |
+| `tools/fumarole_tools/package.py` | The package other programs carry: a `fumarole` with its libraries inside (`FUMAROLE_STANDALONE`), its steamclients and the licences, as a `.tar.xz` with its checksum; `--android` for openSU's app ([plan](plans/android.md)). |
 | `tools/fumarole_tools/flat_api.py` | Generates `interface_specs.h` from a Ghidra decompile of a game's `steam_api.dll`. |
 | `tools/fumarole_tools/adapter_specs.py`, `tools/fumarole_tools/ghidra/AdapterVtables.java` | Generates `legacy_sdk_specs.h` from a Ghidra dump of the adapter vtables in Valve's `steamclient.dll`. |
 | `tools/fumarole_tools/interface_scan.py` | Lists the interface versions installed Windows games ask for that the built steamclient does not serve. |

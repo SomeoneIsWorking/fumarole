@@ -1,5 +1,6 @@
 #include "config/config.h"
 
+#include "launch/dll_overrides.h"
 #include "launch/launcher_contract.h"
 
 #ifdef _WIN32
@@ -93,7 +94,7 @@ Config Config::from_environment() {
         config.config_dir_ = std::filesystem::path(appdata) / "fumarole";
 #else
         if (home.empty()) {
-            throw std::runtime_error("HOME is not set");
+            throw std::runtime_error("neither FUMAROLE_CONFIG_DIR nor HOME is set");
         }
         const std::string& xdg_config = lucent::config::text("XDG_CONFIG_HOME");
         config.config_dir_ = (xdg_config.empty() ? std::filesystem::path(home) / ".config"
@@ -114,7 +115,7 @@ Config Config::from_environment() {
         std::optional<std::filesystem::path> data =
             lucent::platform::resolve_data_directory("fumarole", environment);
         if (!data) {
-            throw std::runtime_error("no data directory for this platform");
+            throw std::runtime_error("no data directory here; set FUMAROLE_DATA_DIR");
         }
         config.data_dir_ = *data;
     }
@@ -141,6 +142,11 @@ Config Config::from_environment() {
         config.native_binaries_dir_ = executable->parent_path() / "linux";
 #endif
     }
+    if (const std::string& windows = lucent::config::text("FUMAROLE_WINDOWS_DIR");
+        !windows.empty()) {
+        config.windows_binaries_dir_ = configured_dir(windows);
+    }
+    config.dll_overrides_ = lucent::config::text(launch::kDllOverridesVariable);
     config.search_path_ = split_search_path(lucent::config::text("PATH"));
 
 #ifndef _WIN32
@@ -150,12 +156,14 @@ Config Config::from_environment() {
             config.user_name_ = entry->pw_name;
         }
     }
-    const std::filesystem::path home_path(home);
-    config.steam_roots_ = {
-        home_path / ".local" / "share" / "Steam",
-        home_path / ".steam" / "steam",
-        home_path / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam",
-    };
+    if (!home.empty()) {
+        const std::filesystem::path home_path(home);
+        config.steam_roots_ = {
+            home_path / ".local" / "share" / "Steam",
+            home_path / ".steam" / "steam",
+            home_path / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam",
+        };
+    }
 #endif
     return config;
 }

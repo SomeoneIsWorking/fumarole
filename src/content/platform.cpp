@@ -7,7 +7,7 @@ namespace fumarole::content {
 std::string host_os() {
 #if defined(__APPLE__)
     return "macos";
-#elif defined(_WIN32)
+#elif defined(_WIN32) || defined(__ANDROID__)
     return "windows";
 #else
     return "linux";

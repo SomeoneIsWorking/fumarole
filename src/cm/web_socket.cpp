@@ -1,5 +1,7 @@
 #include "cm/web_socket.h"
 
+#include "net/tls_roots.h"
+
 #include <curl/curl.h>
 
 #ifdef _WIN32
@@ -17,6 +19,10 @@ namespace {
 
 CURL* handle(void* curl) {
     return static_cast<CURL*>(curl);
+}
+
+bool has_flag(const curl_ws_frame& frame, unsigned flag) {
+    return (static_cast<unsigned>(frame.flags) & flag) != 0;
 }
 
 curl_socket_t socket_of(CURL* curl) {
@@ -52,6 +58,7 @@ WebSocket::WebSocket(const std::string& url) : curl_(curl_easy_init()) {
         throw std::runtime_error("curl_easy_init failed");
     }
     CURL* curl = handle(curl_);
+    net::use_system_roots(curl);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY, 2L);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
@@ -112,12 +119,13 @@ std::optional<std::string> WebSocket::receive(std::chrono::milliseconds timeout)
             const curl_ws_frame* meta = nullptr;
             CURLcode rc = curl_ws_recv(handle(curl_), buffer.data(), buffer.size(), &got, &meta);
             if (rc == CURLE_OK && meta != nullptr) {
-                if ((meta->flags & CURLWS_CLOSE) != 0) {
+                if (has_flag(*meta, CURLWS_CLOSE)) {
                     throw std::runtime_error("WebSocket closed by server");
                 }
-                if ((meta->flags & (CURLWS_BINARY | CURLWS_TEXT | CURLWS_CONT)) != 0) {
+                if (has_flag(*meta, CURLWS_BINARY) || has_flag(*meta, CURLWS_TEXT) ||
+                    has_flag(*meta, CURLWS_CONT)) {
                     partial_.append(buffer.data(), got);
-                    if (meta->bytesleft == 0 && (meta->flags & CURLWS_CONT) == 0) {
+                    if (meta->bytesleft == 0 && !has_flag(*meta, CURLWS_CONT)) {
                         std::string message;
                         message.swap(partial_);
                         return message;

@@ -34,7 +34,7 @@ std::filesystem::path install_relative(const std::filesystem::path& install,
 std::string native_os() {
 #if defined(__APPLE__)
     return "macos";
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
     return "linux";
 #else
     return {};

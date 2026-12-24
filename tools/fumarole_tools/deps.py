@@ -26,23 +26,26 @@ class Dependency:
     cmake_args: tuple[str, ...]
     # Directory of the top-level CMakeLists.txt inside the release tarball.
     source_subdir: str = "."
-    # Extra arguments when building for Windows, and for the macOS and Linux steamclients.
+    # Extra arguments when building for Windows, for the macOS and Linux steamclients, and for Android.
     windows_args: tuple[str, ...] = ()
     macos_args: tuple[str, ...] = ()
     linux_args: tuple[str, ...] = ()
+    android_args: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Toolchain:
     """A compiler and target: the host (clang), Windows through llvm-mingw, the macOS
-    steamclient (clang, universal arm64 + x86_64), or the Linux steamclient (clang in the
-    `tools/containers/linux-steamclient` image, x86_64 or i386)."""
+    steamclient (clang, universal arm64 + x86_64), the Linux steamclient (clang in the
+    `tools/containers/linux-steamclient` image, x86_64 or i386), or Android (the NDK's clang)."""
 
     # Windows architecture ("x86", "x86_64"), or None for the host.
     windows_arch: str | None = None
     macos_universal: bool = False
     # Linux steamclient architecture ("x86_64", "i386"), built in the container.
     linux_arch: str | None = None
+    # Android ABI ("arm64-v8a").
+    android_abi: str | None = None
 
     def run(self, command: list[str]) -> None:
         """Runs a build step for this toolchain: on the host, or inside the Linux build image with
@@ -54,6 +57,8 @@ class Toolchain:
     def tag(self) -> str:
         if self.linux_arch is not None:
             return f"linux-{self.linux_arch}-{_linux_image_id()}"
+        if self.android_abi is not None:
+            return f"ndk{NDK_VERSION}-{self.android_abi}-api{ANDROID_API}"
         if self.macos_universal:
             return f"clang{_clang_major(APPLE_CLANGXX)}-macos-universal"
         if self.windows_arch is None:
@@ -66,6 +71,18 @@ class Toolchain:
             return [f"-DCMAKE_TOOLCHAIN_FILE={toolchain}"]
         if self.linux_arch is not None:
             return ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
+        if self.android_abi is not None:
+            return [
+                f"-DCMAKE_TOOLCHAIN_FILE={ndk_root() / 'build' / 'cmake' / 'android.toolchain.cmake'}",
+                f"-DANDROID_ABI={self.android_abi}",
+                f"-DANDROID_PLATFORM=android-{ANDROID_API}",
+                "-DANDROID_STL=c++_static",
+                "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                # The toolchain file looks for packages in its own sysroot only.
+                "-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH",
+                "-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH",
+                "-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH",
+            ]
         if self.macos_universal:
             # Many Mac ports are Intel-only and run under Rosetta; native ones are arm64.
             return [
@@ -109,12 +126,17 @@ LLVM_MINGW_RELEASES = {
     ),
 }
 
+# The NDK openSU's APK is built with, and the oldest Android it runs on.
+NDK_VERSION = "28.2.13676358"
+ANDROID_API = 28
+
 HOST = Toolchain()
 MACOS_UNIVERSAL = Toolchain(macos_universal=True)
 WINDOWS_X86 = Toolchain("x86")
 WINDOWS_X64 = Toolchain("x86_64")
 LINUX_X64 = Toolchain(linux_arch="x86_64")
 LINUX_I386 = Toolchain(linux_arch="i386")
+ANDROID_ARM64 = Toolchain(android_abi="arm64-v8a")
 
 LINUX_CONTAINERFILE = ROOT / "tools" / "containers" / "linux-steamclient" / "Containerfile"
 LUCENT_ROOT = Path.home() / "repo" / "lucent"
@@ -143,6 +165,7 @@ PROTOBUF = Dependency(
     ),
     # The host build's protoc generates the code; the runtime is all Windows needs.
     windows_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF",),
+    android_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF",),
     macos_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF",),
 )
 
@@ -241,6 +264,14 @@ CURL = Dependency(
         "-DCURL_CA_PATH=none",
         "-DCURL_DISABLE_LDAP=ON",
     ),
+    # Android has a folder of certificates, whose place depends on its version (src/net/tls_roots.h).
+    android_args=(
+        "-DCURL_USE_MBEDTLS=ON",
+        "-DCURL_USE_OPENSSL=OFF",
+        "-DCURL_CA_BUNDLE=none",
+        "-DCURL_CA_PATH=none",
+        "-DCURL_DISABLE_LDAP=ON",
+    ),
 )
 
 LIBPNG = Dependency(
@@ -304,6 +335,18 @@ def _in_linux_image(command: list[str]) -> list[str]:
         "--env", "CMAKE_BUILD_PARALLEL_LEVEL",
         *mounts, "-w", str(ROOT), _linux_image(), *command,
     ]
+
+
+def ndk_root() -> Path:
+    """The pinned Android NDK in the Android SDK (ANDROID_HOME)."""
+    sdk = Path(os.environ.get("ANDROID_HOME") or Path.home() / ".local" / "share" / "android")
+    root = sdk / "ndk" / NDK_VERSION
+    if not root.is_dir():
+        raise SystemExit(
+            f"no Android NDK at {root}; install it with "
+            f'`sdkmanager --sdk_root={sdk} "ndk;{NDK_VERSION}"`, or name the SDK in ANDROID_HOME'
+        )
+    return root
 
 
 def llvm_mingw_root() -> Path:
@@ -411,6 +454,8 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
         extra = dep.linux_args
     elif toolchain.windows_arch:
         extra = dep.windows_args
+    elif toolchain.android_abi:
+        extra = dep.android_args
     else:
         extra = ()
     toolchain.run(

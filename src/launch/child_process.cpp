@@ -1,5 +1,7 @@
 #include "launch/child_process.h"
 
+#include "platform/program.h"
+
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -7,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <stdexcept>
+#include <utility>
 
 namespace fumarole::launch {
 
@@ -19,12 +22,9 @@ constexpr int kExecFailed = 127;
 
 int run_and_wait(const std::filesystem::path& program, std::vector<std::string> arguments,
                  const std::vector<std::pair<std::string, std::string>>& environment) {
-    std::string path = program.string();
-    std::vector<char*> argv{path.data()};
-    for (std::string& argument : arguments) {
-        argv.push_back(argument.data());
-    }
-    argv.push_back(nullptr);
+    const std::string path = program.string();
+    arguments.insert(arguments.begin(), path);
+    const platform::Program command(std::move(arguments));
     pid_t child = ::fork();
     if (child < 0) {
         throw std::runtime_error("cannot run " + path + ": " + std::strerror(errno));
@@ -33,7 +33,7 @@ int run_and_wait(const std::filesystem::path& program, std::vector<std::string> 
         for (const auto& [name, value] : environment) {
             ::setenv(name.c_str(), value.c_str(), 1);
         }
-        ::execv(path.c_str(), argv.data());
+        command.exec();
         ::_exit(kExecFailed);
     }
     int status = 0;

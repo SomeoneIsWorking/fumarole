@@ -6,7 +6,11 @@ and the licences of everything inside. Writes build/package/fumarole and
 build/package/fumarole-<commit>-linux-x86_64.tar.xz with its .sha256, and prints that checksum, by which
 openSU's packages pin it. Run bootstrap.py first; refuses a tree with uncommitted changes.
 
-Usage: uv run --frozen python -m tools.fumarole_tools.package [--allow-dirty]
+With --android it is the program for Android on arm64, named libfumarole.so as an app may only execute
+what is in its native library folder, with the Windows files and the licences:
+build/package/fumarole-<commit>-android-arm64.tar.xz (docs/plans/android.md).
+
+Usage: uv run --frozen python -m tools.fumarole_tools.package [--android] [--allow-dirty]
 """
 
 from __future__ import annotations
@@ -25,8 +29,8 @@ from tools.fumarole_tools import deps
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "build" / "package"
 STAGED = ROOT / "build" / "agent" / "src"
-BUILT = ROOT / "build" / "standalone"
-NAME = "linux-x86_64"
+# The Windows files `fumarole launch` stages (src/launch/wine_launch.cpp).
+WINDOWS_FILES = ("fumarole-launch.exe", "fumarole-launch64.exe", "steamclient.dll", "steamclient64.dll")
 
 
 def commit(allow_dirty: bool) -> str:
@@ -48,31 +52,62 @@ def licences() -> str:
     return ("\n\n" + "=" * 80 + "\n\n").join(parts) + "\n"
 
 
-def stage() -> Path:
-    windows, linux = STAGED / "windows", STAGED / "linux"
-    if not windows.is_dir() or not (linux / "linux64" / "steamclient.so").is_file():
-        raise SystemExit(f"no steamclients in {STAGED}; run bootstrap.py first")
+def build_program(name: str, toolchain: deps.Toolchain, extra: list[str]) -> Path:
+    """The program with its libraries inside, built for `toolchain` in build/<name>."""
+    built = ROOT / "build" / name
     configure_and_build(
-        BUILT,
-        deps.LINUX_X64,
-        ["-DFUMAROLE_STANDALONE=ON", f"-DLUCENT_ROOT={deps.LUCENT_ROOT}"],
+        built,
+        toolchain,
+        ["-DFUMAROLE_STANDALONE=ON", f"-DLUCENT_ROOT={deps.LUCENT_ROOT}", *extra],
         standalone=True,
     )
+    return built / "src" / "fumarole"
+
+
+def new_home() -> Path:
+    """The package's directory, holding the Windows files so far."""
+    missing = [name for name in WINDOWS_FILES if not (STAGED / "windows" / name).is_file()]
+    if missing:
+        raise SystemExit(f"no {', '.join(missing)} in {STAGED / 'windows'}; run bootstrap.py first")
     home = OUT / "fumarole"
     if home.exists():
         shutil.rmtree(home)
-    home.mkdir(parents=True)
-    shutil.copy2(BUILT / "src" / "fumarole", home / "fumarole")
-    shutil.copytree(windows, home / "windows")
-    shutil.copytree(linux, home / "linux")
-    for program in (home / "fumarole", *sorted((home / "linux").rglob("*.so"))):
+    (home / "windows").mkdir(parents=True)
+    for name in WINDOWS_FILES:
+        shutil.copy2(STAGED / "windows" / name, home / "windows" / name)
+    return home
+
+
+def strip(*programs: Path) -> None:
+    for program in programs:
         subprocess.run(["llvm-strip", "--strip-unneeded", str(program)], check=True)
+
+
+def stage_linux() -> Path:
+    linux = STAGED / "linux"
+    if not (linux / "linux64" / "steamclient.so").is_file():
+        raise SystemExit(f"no steamclients in {linux}; run bootstrap.py first")
+    program = build_program("standalone", deps.LINUX_X64, [])
+    home = new_home()
+    shutil.copy2(program, home / "fumarole")
+    shutil.copytree(linux, home / "linux")
+    strip(home / "fumarole", *sorted((home / "linux").rglob("*.so")))
     (home / "LICENSES.txt").write_text(licences())
     return home
 
 
-def archive(home: Path, version: str) -> Path:
-    path = OUT / f"fumarole-{version}-{NAME}.tar.xz"
+def stage_android() -> Path:
+    protoc = deps.prefix_of(deps.PROTOBUF, deps.HOST) / "bin" / "protoc"
+    program = build_program("android-arm64", deps.ANDROID_ARM64, [f"-DFUMAROLE_PROTOC={protoc}"])
+    home = new_home()
+    shutil.copy2(program, home / "libfumarole.so")
+    strip(home / "libfumarole.so")
+    (home / "LICENSES.txt").write_text(licences())
+    return home
+
+
+def archive(home: Path, version: str, system: str) -> Path:
+    path = OUT / f"fumarole-{version}-{system}.tar.xz"
 
     def plain(entry: tarfile.TarInfo) -> tarfile.TarInfo:
         entry.uid = entry.gid = 0
@@ -92,12 +127,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
+    parser.add_argument("--android", action="store_true", help="package the program for Android on arm64")
     parser.add_argument("--allow-dirty", action="store_true", help="package uncommitted changes, to try them")
     args = parser.parse_args()
     if not sys.platform.startswith("linux"):
         raise SystemExit("packages are built on Linux only so far")
     version = commit(args.allow_dirty)
-    archive(stage(), version)
+    if args.android:
+        archive(stage_android(), version, "android-arm64")
+    else:
+        archive(stage_linux(), version, "linux-x86_64")
     return 0
 
 

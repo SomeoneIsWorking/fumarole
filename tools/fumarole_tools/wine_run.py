@@ -10,7 +10,7 @@ kernel faults seen meanwhile. Other games in the shared prefix keep running. Wit
 runs plain `fumarole launch` instead, which waits for Wine and syncs after the game ends; the run
 ends it with SIGTERM. Valve's Steam client is not involved.
 
-Usage: wine_run.py <appid> [--alongside APPID ...] [--stagger S] [--stop-first-at S] [--seconds S] [--wine WINE] [--unity-log] [--no-cloud-upload]
+Usage: wine_run.py <appid> [--alongside APPID ...] [--stagger S] [--stop-first-at S] [--seconds S] [--wine WINE] [--desktop SPEC] [--unity-log] [--no-cloud-upload]
                    [--keep local|cloud] [--host] [--quit-keys ...] [--keys STEP ...]
                    [--dll-overrides O] [--args ...]
 """
@@ -32,12 +32,9 @@ SCRATCH = ROOT / "scratch" / "wine"
 FUMAROLE = ROOT / "build" / "agent" / "src" / "fumarole"
 
 
-def launch_command(app_id: int, run_dir: Path, wine: str | None, args: list[str],
-                   cloud: list[str]) -> dict:
+def launch_command(app_id: int, run_dir: Path, args: list[str], flags: list[str]) -> dict:
     log = run_dir / "fumarole.log"
-    command = [str(FUMAROLE), "launch", str(app_id), "--json", "--log", str(log), *cloud]
-    if wine:
-        command += ["--wine", wine]
+    command = [str(FUMAROLE), "launch", str(app_id), "--json", "--log", str(log), *flags]
     command += ["--", *args]
     with (run_dir / "launch.log").open("w") as log:
         result = subprocess.run(command, stdout=subprocess.PIPE, stderr=log, text=True, check=False)
@@ -195,6 +192,15 @@ def cloud_flags(options: argparse.Namespace) -> list[str]:
     return flags + (["--keep", options.keep] if options.keep else [])
 
 
+def launch_flags(options: argparse.Namespace) -> list[str]:
+    flags = cloud_flags(options)
+    if options.wine:
+        flags += ["--wine", options.wine]
+    if options.desktop:
+        flags += ["--desktop", options.desktop]
+    return flags
+
+
 def stop_own_game(launch: dict, env: dict, gamescope_pid: int) -> None:
     """Ends this run's game only: through its launcher's `--stop` (fumarole-launch.exe), or for a
     native build, which has no stop command, with SIGTERM to its `fumarole steam-host`."""
@@ -240,11 +246,10 @@ def run_together(options: argparse.Namespace, run_dir: Path, env: dict, game_arg
     must keep running to the end.
     """
     app_ids = [options.app_id, *options.alongside]
-    launches = [launch_command(app_id, run_dir, options.wine, game_args, cloud_flags(options))
+    launches = [launch_command(app_id, run_dir, game_args, launch_flags(options))
                 for app_id in app_ids]
     first = launches[0]
-    holder = [first["command"][0], first["command"][1].rsplit("\\", 1)[0] + "\\fumarole-launch.exe",
-              "--hold-prefix"]
+    holder = [*first["stop_command"][:2], "--hold-prefix"]
     shared_env = {**env, **first["env"]}
     command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--", "env",
                "WAYLAND_DISPLAY=", *holder]
@@ -301,6 +306,8 @@ def main() -> int:
     parser.add_argument("app_id", type=int)
     parser.add_argument("--seconds", type=float, default=40.0)
     parser.add_argument("--wine")
+    parser.add_argument("--desktop", metavar="SPEC",
+                        help="run the game in a Wine virtual desktop, e.g. shell,1280x720")
     # Unity's player log into the run directory.
     parser.add_argument("--unity-log", action="store_true")
     # Upload is the default, as in Steam; this turns it off for the run's syncs.
@@ -348,15 +355,12 @@ def main() -> int:
         return 0
     if options.host:
         command = [*gamescope_command, str(FUMAROLE), "launch", str(options.app_id), "--log",
-                   str(run_dir / "fumarole.log"), *cloud_flags(options)]
-        if options.wine:
-            command += ["--wine", options.wine]
+                   str(run_dir / "fumarole.log"), *launch_flags(options)]
         command += ["--", *game_args]
         cwd = str(ROOT)
         launch = None
     else:
-        launch = launch_command(options.app_id, run_dir, options.wine, game_args,
-                                cloud_flags(options))
+        launch = launch_command(options.app_id, run_dir, game_args, launch_flags(options))
         env.update(launch["env"])
         if options.dll_overrides:
             env["WINEDLLOVERRIDES"] = f'{env["WINEDLLOVERRIDES"]};{options.dll_overrides}'

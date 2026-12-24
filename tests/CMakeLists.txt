@@ -32,3 +32,8 @@ add_executable(launch_option_test launch_option_test.cpp)
 target_link_libraries(launch_option_test PRIVATE fumarole_core)
 target_compile_options(launch_option_test PRIVATE -Wall -Wextra)
 add_test(NAME launch_option COMMAND launch_option_test)
+
+add_executable(wine_command_test wine_command_test.cpp)
+target_link_libraries(wine_command_test PRIVATE fumarole_core)
+target_compile_options(wine_command_test PRIVATE -Wall -Wextra)
+add_test(NAME wine_command COMMAND wine_command_test "${CMAKE_CURRENT_BINARY_DIR}/wine-command")

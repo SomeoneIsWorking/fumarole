@@ -39,6 +39,8 @@ struct WineLaunchRequest {
     // A program given Wine's arguments in its place: umu-run, which starts a Proton build's own
     // launcher (DXVK, VKD3D-Proton, its fixes). `wine` still names the build's Wine.
     std::optional<std::filesystem::path> wrapper;
+    // The Wine virtual desktop the game runs in (launch/wine_desktop.h); none: Wine's own windows.
+    std::optional<std::string> desktop;
     // The steamclient's log; default `<data>/logs/<appid>.log`.
     std::optional<std::filesystem::path> log;
     // Appended after the launch option's arguments.
@@ -86,6 +88,7 @@ class WineLauncher {
     std::filesystem::path windows_binaries_dir_;
     std::vector<std::filesystem::path> search_path_;
     std::string user_name_;
+    std::string dll_overrides_;
 };
 
 // A host path as Wine's Z: drive (the host root) names it.

@@ -15,7 +15,8 @@ struct Platform {
     std::string language = account::kClientLanguage;
 };
 
-// The host OS in Steam's oslist spelling.
+// The OS whose builds this system takes first, in Steam's oslist spelling: its own, on Android
+// Windows.
 std::string host_os();
 
 // Whether Steam's comma-separated `oslist` names `os`.

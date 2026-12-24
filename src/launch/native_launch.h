@@ -34,7 +34,8 @@ struct NativeLaunchRequest {
     std::vector<std::string> extra_arguments;
 };
 
-// The OS whose builds run natively here: "macos" or "linux"; empty on Windows.
+// The OS whose builds run natively here: "macos" or "linux"; empty where Windows
+// builds are all that runs (Windows, Android).
 std::string native_os();
 
 // Whether `launch` runs an install of `os` here: Windows builds under Wine, and this OS's own.
