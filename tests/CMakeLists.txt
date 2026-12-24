@@ -52,3 +52,8 @@ add_executable(library_answer_test library_answer_test.cpp)
 target_link_libraries(library_answer_test PRIVATE fumarole_session)
 target_compile_options(library_answer_test PRIVATE -Wall -Wextra)
 add_test(NAME library_answer COMMAND library_answer_test)
+
+add_executable(popcap_wrapper_test popcap_wrapper_test.cpp)
+target_link_libraries(popcap_wrapper_test PRIVATE fumarole_core)
+target_compile_options(popcap_wrapper_test PRIVATE -Wall -Wextra)
+add_test(NAME popcap_wrapper COMMAND popcap_wrapper_test "${CMAKE_CURRENT_BINARY_DIR}/popcap-wrapper")

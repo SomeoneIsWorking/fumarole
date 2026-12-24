@@ -194,14 +194,30 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         launcher/launch_job.cpp
         launcher/active_process.cpp
         launcher/session_display.cpp
+        launcher/popcap_prefix.cpp
+        launcher/registry_link.cpp
+        launch/popcap_wrapper.cpp
+        fs/read_file.cpp
         launch/pe_image.cpp
         launch/wine_file_marker.cpp
         kv/key_values.cpp)
     set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME ${_launcher_name})
-    target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 user32 msi)
+    target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 user32 msi ntdll)
     target_link_options(fumarole_launch PRIVATE -municode)
     target_include_directories(fumarole_launch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(fumarole_launch PRIVATE ${_warnings})
+
+    # What the launcher does in the prefix for PopCap's wrapper, on made-up games.
+    add_executable(popcap_prefix_check
+        launcher/popcap_prefix_check.cpp
+        launcher/popcap_prefix.cpp
+        launcher/registry_link.cpp
+        launcher/report.cpp
+        launch/popcap_wrapper.cpp
+        fs/read_file.cpp)
+    target_link_libraries(popcap_prefix_check PRIVATE advapi32 user32 ntdll)
+    target_include_directories(popcap_prefix_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(popcap_prefix_check PRIVATE ${_warnings})
 
     # `fumarole launch` takes the Windows binaries from `windows/` beside the host executable.
     set(FUMAROLE_WINDOWS_STAGE_DIR "" CACHE PATH "The host build's windows/ directory")

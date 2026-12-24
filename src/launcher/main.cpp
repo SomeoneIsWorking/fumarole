@@ -10,6 +10,7 @@
 #include "launcher/active_process.h"
 #include "launcher/install_scripts.h"
 #include "launcher/launch_job.h"
+#include "launcher/popcap_prefix.h"
 #include "launcher/process_inject.h"
 #include "launcher/report.h"
 #include "launcher/session_display.h"
@@ -121,6 +122,8 @@ int run_game(const std::wstring& game) {
             return 1;
         }
     }
+
+    ready_popcap_prefix(game);
 
     const std::wstring here = own_directory();
     if (!ActiveProcess().register_launcher(here)) {

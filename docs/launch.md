@@ -140,6 +140,20 @@ with `steamclient.so` (Native games, below). Any other build is refused
      the closing quote, and the game stops at "Invalid command line parameter: -changedir" (Zuma's
      Revenge, 3620; Plants vs. Zombies has the same wrapper). Given `-changedir`, the wrapper passes
      it first and the game starts. The same defect shows on Windows.
+   - PopCap settings (`src/launcher/popcap_prefix.*`): `fumarole-launch` readies the prefix before it
+     starts a wrapped game whose `compat.cfg` has `GetAppDefaultRes` (Zuma's Revenge). The wrapper runs
+     the game as `popcapgame1.exe` (or `2`, `3`; the names are read from its executable), and the game
+     - reads `HiRes` at start from `Software\PopCap\<Game>` but its options write
+       `Software\SteamPopCap\<Game>` (`partner.xml` `RegistryKey`): the first becomes a registry
+       link to the second, with what it held merged in where the second had nothing;
+     - offers Hi-Res from the screen's height, so it gets the `~ HIGHDPIAWARE` layer;
+     - offers it only on an NVIDIA or ATI card: on any other, the process gets
+       `Software\Wine\AppDefaults\<process>\X11 Driver` `ReportedGpu` = `1002:73df`. Only Wine for
+       Android's win32u reads that value; other Wines ignore it.
+
+     Every PopCap game of a prefix runs under the same names, so one without that `compat.cfg` function
+     (Zuma Deluxe) has the layer and the GPU removed again. A value that is not fumarole's own stays.
+     `popcap_prefix_check.exe` checks all of it in a new prefix.
    - Prefix update (`prefix_update.*`): Wine updates a prefix on the first start of a Wine build it
      was not last updated for (`.update-timestamp` against the mtime of the build's `wine.inf`,
      `WinePrefix::needs_update`). Wine's session starts its drivers before that update has written

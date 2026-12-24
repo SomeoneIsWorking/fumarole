@@ -122,7 +122,10 @@
 | `src/launch/pe_image.*` | Whether a PE file is a .NET program (CLR runtime header); shared by the host and fumarole-launch. |
 | `src/launch/child_process.*` | Running a host program with extra environment and waiting for its exit status. |
 | `src/launch/fna_route.*` | XNA games on the runner's FNA: whether a game takes the route, the loader it starts through and its environment. |
-| `src/launch/popcap_wrapper.*` | Whether a game's PopCap Steam wrapper needs `-changedir` given to it (`properties/partner.xml` `VistaCompliant`). See `docs/launch.md`. |
+| `src/launch/popcap_wrapper.*` | Whether a game's PopCap Steam wrapper needs `-changedir` given to it (`properties/partner.xml` `VistaCompliant`), and what its game needs set in the prefix, from the game's own files. See `docs/launch.md`. |
+| `src/launcher/popcap_prefix.*` | Sets a PopCap game's registry link, DPI layer and reported GPU in the prefix before it starts. |
+| `src/launcher/registry_link.*` | Makes one registry key a link to another, merging what it held. |
+| `src/launcher/popcap_prefix_check.cpp` | `popcap_prefix_check.exe <empty folder>`: checks the two above in a new prefix. |
 | `src/launcher/installer_status.h` | Which exit codes of a redistributable's installer mean it is installed. |
 | `src/launcher/dotnet_on_wine.*` | A Wine prefix readied for Microsoft's .NET Framework installer: wine-mono removed, native `mscoree`, Windows XP while it runs. |
 | `src/launcher/msi_registration.*` | A Windows Installer product's cached package, and removing an orphaned product's registration. |
