@@ -34,3 +34,10 @@ fixed it is not needed.
 - The fix in the Wine fork's vkd3d: in a state block, `primary_expr` takes `KW_LINEAR` and `KW_POINT` as the constants
   `linear` and `point`, as it takes an identifier.
 - LIMBO started on that Wine without Microsoft's files.
+
+## Fixed in the Wine for Android fork (2026-12-24)
+
+`hlsl.y` takes the two lower-case words as filter names inside a state block (openSU's Wine fork, branch `android`,
+"vkd3d-shader/hlsl: Accept lower-case linear and point as state block values"). The minimal shader compiles with
+`linear` and `point` as `ps_3_0`, a parameter's `linear` modifier still does, and `linear` used as a value elsewhere is
+an error. Left: LIMBO itself on that Wine, and the same change in the Wine used on PCs and Macs.
