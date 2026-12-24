@@ -11,3 +11,6 @@ Cause: CMake goes on past a fatal error in a toolchain file and prints its gener
 after it. Fixed: `deps._xwin_root` finds and checks the splat before CMake runs and passes
 `FUMAROLE_XWIN_ROOT`; with `HOME` pointed at an empty folder, bootstrap stops on the one line
 naming the `xwin` command.
+
+Since 2026-12-24 the Windows toolchain is llvm-mingw, which bootstrap downloads itself; the check
+and the `xwin` command are gone.

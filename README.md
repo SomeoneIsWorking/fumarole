@@ -19,7 +19,7 @@ libcurl has none, so on macOS `brew install curl libpng qrencode`; the build pic
 Homebrew's curl over Apple's on its own.
 
 Windows games under Wine: the Windows trees build `steamclient.dll`, `steamclient64.dll` and
-`fumarole-launch.exe` with clang-cl against an `xwin splat` SDK (see `docs/steamclient.md`).
+`fumarole-launch.exe` with a pinned llvm-mingw that `./run.sh` downloads (see `docs/steamclient.md`).
 The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, where
 `fumarole launch` finds them.
 

@@ -60,10 +60,8 @@ target_link_libraries(fumarole_content
 if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     if(WIN32)
         target_sources(fumarole_session PRIVATE platform/wine.cpp)
-        set(_warnings /W4)
-    else()
-        set(_warnings -Wall -Wextra)
     endif()
+    set(_warnings -Wall -Wextra)
     target_compile_options(fumarole_session PRIVATE ${_warnings})
     target_compile_options(fumarole_content PRIVATE ${_warnings})
 
@@ -187,8 +185,9 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         kv/key_values.cpp)
     set_target_properties(fumarole_launch PROPERTIES OUTPUT_NAME ${_launcher_name})
     target_link_libraries(fumarole_launch PRIVATE advapi32 shell32 user32 msi)
+    target_link_options(fumarole_launch PRIVATE -municode)
     target_include_directories(fumarole_launch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    target_compile_options(fumarole_launch PRIVATE /W4)
+    target_compile_options(fumarole_launch PRIVATE ${_warnings})
 
     # `fumarole launch` takes the Windows binaries from `windows/` beside the host executable.
     set(FUMAROLE_WINDOWS_STAGE_DIR "" CACHE PATH "The host build's windows/ directory")

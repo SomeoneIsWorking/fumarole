@@ -21,5 +21,5 @@ unpacked.
 Shown 2026-12-24 on Fedora: the unpacked package needs only the C library (glibc 2.38 symbols), signs in and lists the
 library.
 
-Left: the macOS package. `bootstrap.py` needs the Windows SDK there before it reaches the Mac steamclient; the Windows
-files should come ready-made from the Linux package.
+Left: the macOS package. `bootstrap.py` builds everything it needs on the Mac, the Windows files
+included.

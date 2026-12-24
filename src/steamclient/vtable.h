@@ -11,7 +11,7 @@
 
 // Steamworks interfaces are MSVC C++ objects: on x86 every method is thiscall (`this` in ECX,
 // arguments on the stack, popped by the callee); on x64 the one Microsoft convention applies.
-#if defined(_M_IX86)
+#if defined(_WIN32) && defined(__i386__)
 #define FUMAROLE_THISCALL __thiscall
 #else
 #define FUMAROLE_THISCALL
@@ -21,7 +21,7 @@ namespace fumarole::steamclient {
 
 // Whether a method pops its own stack arguments: MSVC's x86 thiscall does; Itanium's i386 and
 // every 64-bit convention leave them to the caller.
-#if defined(_M_IX86)
+#if defined(_WIN32) && defined(__i386__)
 inline constexpr bool kCalleePopsArguments = true;
 #else
 inline constexpr bool kCalleePopsArguments = false;

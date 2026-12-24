@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import os
+import platform
 import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,7 +34,7 @@ class Dependency:
 
 @dataclass(frozen=True)
 class Toolchain:
-    """A compiler and target: the host (clang), Windows through clang-cl and xwin, the macOS
+    """A compiler and target: the host (clang), Windows through llvm-mingw, the macOS
     steamclient (clang, universal arm64 + x86_64), or the Linux steamclient (clang in the
     `tools/containers/linux-steamclient` image, x86_64 or i386)."""
 
@@ -56,7 +58,7 @@ class Toolchain:
             return f"clang{_clang_major(APPLE_CLANGXX)}-macos-universal"
         if self.windows_arch is None:
             return f"clang{_clang_major('clang++')}"
-        return f"clang-cl{_clang_major('clang-cl')}-{self.windows_arch}"
+        return f"llvm-mingw{LLVM_MINGW_VERSION}-{self.windows_arch}"
 
     def cmake_args(self) -> list[str]:
         if self.linux_arch == "i386":
@@ -74,23 +76,38 @@ class Toolchain:
             ]
         if self.windows_arch is None:
             return ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
-        _windows_tools_on_path()
-        toolchain = ROOT / "cmake" / "toolchains" / "windows-clang-cl.cmake"
+        toolchain = ROOT / "cmake" / "toolchains" / "windows-llvm-mingw.cmake"
         return [
             f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
             f"-DFUMAROLE_WINDOWS_ARCH={self.windows_arch}",
-            f"-DFUMAROLE_XWIN_ROOT={_xwin_root(self.windows_arch)}",
+            f"-DFUMAROLE_LLVM_MINGW_ROOT={llvm_mingw_root()}",
         ]
 
 
 # The oldest macOS steamclient.dylib loads on: Ventura 13.3, the first whose libc++ formats floats
 # (std::format, which lucent's logging uses).
 MACOS_DEPLOYMENT_TARGET = "13.3"
-# The universal tree uses Apple's clang by path: building the Windows trees first puts Homebrew's
-# keg-only llvm on PATH (_windows_tools_on_path), and a `clang++` that changes between runs makes
-# CMake throw the tree's cache away, -D options and all.
+# The universal tree uses Apple's clang by path: a `clang++` that changes between runs (Homebrew's
+# llvm on PATH) makes CMake throw the tree's cache away, -D options and all.
 APPLE_CLANG = "/usr/bin/clang"
 APPLE_CLANGXX = "/usr/bin/clang++"
+
+# clang, lld, libc++ and mingw-w64 for the Windows trees (sha256 as GitHub lists them).
+LLVM_MINGW_VERSION = "20261215"
+LLVM_MINGW_URL = "https://github.com/mstorsjo/llvm-mingw/releases/download"
+_LLVM_MINGW_MACOS = (
+    "macos-universal", "b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c"
+)
+LLVM_MINGW_RELEASES = {
+    ("darwin", "arm64"): _LLVM_MINGW_MACOS,
+    ("darwin", "x86_64"): _LLVM_MINGW_MACOS,
+    ("linux", "x86_64"): (
+        "ubuntu-22.04-x86_64", "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be"
+    ),
+    ("linux", "aarch64"): (
+        "ubuntu-22.04-aarch64", "8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5"
+    ),
+}
 
 HOST = Toolchain()
 MACOS_UNIVERSAL = Toolchain(macos_universal=True)
@@ -108,7 +125,6 @@ ABSEIL = Dependency(
     url="https://github.com/abseil/abseil-cpp/releases/download/20260107.1/abseil-cpp-20260107.1.tar.gz",
     sha256="4314e2a7cbac89cac25a2f2322870f343d81579756ceff7f431803c2c9090195",
     cmake_args=("-DABSL_BUILD_TESTING=OFF", "-DABSL_PROPAGATE_CXX_STD=ON"),
-    windows_args=("-DABSL_MSVC_STATIC_RUNTIME=ON",),
 )
 
 PROTOBUF = Dependency(
@@ -126,7 +142,7 @@ PROTOBUF = Dependency(
         "-Dprotobuf_WITH_ZLIB=OFF",
     ),
     # The host build's protoc generates the code; the runtime is all Windows needs.
-    windows_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF", "-Dprotobuf_MSVC_STATIC_RUNTIME=ON"),
+    windows_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF",),
     macos_args=("-Dprotobuf_BUILD_PROTOC_BINARIES=OFF",),
 )
 
@@ -161,7 +177,6 @@ ZSTD = Dependency(
         "-DZSTD_BUILD_TESTS=OFF",
         "-DZSTD_LEGACY_SUPPORT=OFF",
     ),
-    windows_args=("-DZSTD_USE_STATIC_RUNTIME=ON",),
     source_subdir="build/cmake",
 )
 
@@ -184,7 +199,6 @@ MBEDTLS = Dependency(
         "-DUSE_SHARED_MBEDTLS_LIBRARY=OFF",
         "-DUSE_STATIC_MBEDTLS_LIBRARY=ON",
     ),
-    windows_args=("-DMSVC_STATIC_RUNTIME=ON",),
 )
 
 CURL = Dependency(
@@ -209,7 +223,7 @@ CURL = Dependency(
         "-DCURL_ZSTD=OFF",
         "-DCURL_ZLIB=OFF",
     ),
-    windows_args=("-DCURL_USE_SCHANNEL=ON", "-DCURL_STATIC_CRT=ON"),
+    windows_args=("-DCURL_USE_SCHANNEL=ON",),
     # Secure Transport is gone from curl (8.15); mbedTLS builds universal with CMake. Its CA
     # certificates are macOS's bundle.
     # Every distribution has /etc/ssl/certs/ca-certificates.crt (Fedora links its bundle there).
@@ -292,45 +306,35 @@ def _in_linux_image(command: list[str]) -> list[str]:
     ]
 
 
-def _windows_tools_on_path() -> None:
-    """Puts clang-cl, llvm-rc and llvm-mt on PATH for the Windows trees.
-
-    Homebrew's llvm is keg-only on macOS: its tools live in $(brew --prefix llvm)/bin, which is not
-    on PATH. That directory goes first, for this process and the cmake and compilers it starts.
-    """
-    if shutil.which("clang-cl") or sys.platform != "darwin":
-        return
-    brew = subprocess.run(["brew", "--prefix", "llvm"], capture_output=True, text=True)
-    llvm_bin = Path(brew.stdout.strip()) / "bin" if brew.returncode == 0 else None
-    if llvm_bin is None or not (llvm_bin / "clang-cl").exists():
-        where = llvm_bin or "$(brew --prefix llvm)/bin"
-        raise SystemExit(
-            f"The Windows steamclient needs clang-cl, llvm-rc and llvm-mt; none at {where}. "
-            "Install them with `brew install llvm lld`."
-        )
-    os.environ["PATH"] = f"{llvm_bin}{os.pathsep}{os.environ.get('PATH', '')}"
-
-
-def _xwin_root(arch: str) -> Path:
-    """The `xwin splat` tree holding `arch`'s MSVC CRT and Windows SDK; refused when missing.
-
-    CMake goes on past a toolchain file's fatal error and buries it under generator errors, so the
-    tree is checked here, before CMake runs.
-    """
-    name = "xwin-x86" if arch == "x86" else "xwin"
-    root = Path.home() / ".local" / "share" / name
-    if not (root / "crt" / "lib" / arch).is_dir():
-        raise SystemExit(
-            f"No {arch} Windows SDK at {root}. Install xwin (`cargo install xwin --locked`) and "
-            f"run `xwin --accept-license --arch {arch} splat --output {root}`; that accepts "
-            "Microsoft's licence for the MSVC CRT and Windows SDK."
-        )
+def llvm_mingw_root() -> Path:
+    """The pinned llvm-mingw release for this host, downloaded the first time it is asked for."""
+    host = (sys.platform, platform.machine())
+    if host not in LLVM_MINGW_RELEASES:
+        raise SystemExit(f"llvm-mingw {LLVM_MINGW_VERSION} has no release for {' '.join(host)}")
+    name, sha256 = LLVM_MINGW_RELEASES[host]
+    root = _prefix_base() / f"llvm-mingw-{LLVM_MINGW_VERSION}"
+    if not root.exists():
+        url = f"{LLVM_MINGW_URL}/{LLVM_MINGW_VERSION}/llvm-mingw-{LLVM_MINGW_VERSION}-ucrt-{name}.tar.xz"
+        with tempfile.TemporaryDirectory(dir=_prefix_base()) as work:
+            archive = _fetch(url, sha256, Path(work) / "download")
+            _extract(archive, Path(work) / "release").rename(root)
     return root
 
 
+def llvm_mingw_licences() -> str:
+    """The licences of what llvm-mingw links into the Windows binaries: LLVM's libc++, libunwind and
+    compiler-rt, and mingw-w64's runtime and winpthreads."""
+    root = llvm_mingw_root()
+    mingw = root / "x86_64-w64-mingw32" / "share" / "mingw32"
+    texts = (
+        root / "LICENSE.TXT",
+        mingw / "COPYING.MinGW-w64-runtime.txt",
+        mingw / "COPYING.winpthreads.txt",
+    )
+    return "\n\n".join(text.read_text(errors="replace").strip() for text in texts)
+
+
 def _clang_major(compiler: str) -> str:
-    if compiler == "clang-cl":
-        _windows_tools_on_path()
     out = subprocess.run([compiler, "--version"], check=True, capture_output=True, text=True)
     return out.stdout.split("version", 1)[1].split()[0].split(".")[0]
 
@@ -348,19 +352,23 @@ def prefix_of(dep: Dependency, toolchain: Toolchain) -> Path:
     return prefix_root(toolchain) / f"{dep.name}-{dep.version}"
 
 
-def _download(dep: Dependency, into: Path) -> Path:
+def _fetch(url: str, sha256: str, into: Path) -> Path:
     into.mkdir(parents=True, exist_ok=True)
-    archive = into / Path(dep.url).name
+    archive = into / Path(url).name
     if not archive.exists():
         tmp = archive.with_suffix(".part")
-        with urllib.request.urlopen(dep.url) as response, tmp.open("wb") as out:
+        with urllib.request.urlopen(url) as response, tmp.open("wb") as out:
             shutil.copyfileobj(response, out)
         tmp.rename(archive)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if digest != dep.sha256:
+    if digest != sha256:
         archive.unlink()
-        raise RuntimeError(f"{dep.name} {dep.version}: sha256 {digest} != pinned {dep.sha256}")
+        raise RuntimeError(f"{archive.name}: sha256 {digest} != pinned {sha256}")
     return archive
+
+
+def _download(dep: Dependency, into: Path) -> Path:
+    return _fetch(dep.url, dep.sha256, into)
 
 
 def _extract(archive: Path, into: Path) -> Path:

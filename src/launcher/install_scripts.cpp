@@ -10,6 +10,7 @@
 
 #include <windows.h>
 
+#include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -136,9 +137,10 @@ class ManagedDirectXOff {
             return;
         }
         if (had_value_) {
+            const std::size_t bytes = (previous_.size() + 1) * sizeof(wchar_t);
             RegSetValueExW(key_, kValue, 0, REG_SZ,
                            reinterpret_cast<const BYTE*>(previous_.c_str()),
-                           static_cast<DWORD>((previous_.size() + 1) * sizeof(wchar_t)));
+                           static_cast<DWORD>(bytes));
         } else {
             RegDeleteValueW(key_, kValue);
         }
@@ -222,7 +224,7 @@ bool run_entry(const kv::Node& entry, const std::wstring& install_dir) {
 
 bool run_script(const std::wstring& script, const std::wstring& install_dir,
                 bool game_uses_dotnet) {
-    std::ifstream file(script, std::ios::binary);
+    std::ifstream file(std::filesystem::path(script), std::ios::binary);
     if (!file) {
         report(L"cannot read " + script);
         return false;

@@ -134,7 +134,7 @@
 | `src/cli/prefix_command.*` | `prefix start\|stop`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |
 | `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd, mbedTLS; Windows, macOS and Linux steamclients: those, zlib and curl, Linux's in the podman image) into the shared prefix. |
-| `cmake/toolchains/windows-clang-cl.cmake` | clang-cl + xwin cross toolchain for the Windows trees. |
+| `cmake/toolchains/windows-llvm-mingw.cmake` | llvm-mingw cross toolchain for the Windows trees. |
 | `cmake/toolchains/linux-i386-clang.cmake`, `tools/containers/linux-steamclient/Containerfile` | The Linux steamclient's build image and its 32-bit toolchain. |
 | `tools/fumarole_tools/package.py` | The package other programs carry: a `fumarole` with its libraries inside (`FUMAROLE_STANDALONE`), its steamclients and the licences, as a `.tar.xz` with its checksum. |
 | `tools/fumarole_tools/flat_api.py` | Generates `interface_specs.h` from a Ghidra decompile of a game's `steam_api.dll`. |

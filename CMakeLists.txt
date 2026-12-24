@@ -27,7 +27,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     find_package(ZLIB REQUIRED)
     find_package(CURL CONFIG REQUIRED)
     if(WIN32)
-        add_compile_definitions(_WIN32_WINNT=0x0A00 WIN32_LEAN_AND_MEAN NOMINMAX)
+        add_compile_definitions(_WIN32_WINNT=0x0A00 WIN32_LEAN_AND_MEAN= NOMINMAX)
     endif()
     # The host build's protoc generates the message code.
     set(FUMAROLE_PROTOC "" CACHE FILEPATH "Host protoc of the same protobuf release")

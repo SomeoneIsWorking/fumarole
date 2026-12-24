@@ -172,7 +172,7 @@ FUMAROLE_EXPORT int SteamCleanup(TSteamError* error) {
 }
 
 #ifdef _WIN32
-BOOL WINAPI DllMain(HINSTANCE /*module*/, DWORD reason, LPVOID reserved) {
+extern "C" BOOL WINAPI DllMain(HINSTANCE /*module*/, DWORD reason, LPVOID reserved) {
     // Injected into a SteamStub game, redirect the genuine steamclient's CreateInterface to
     // fumarole's (a no-op for an ordinary game, which does not set the variable).
     if (reason == DLL_PROCESS_ATTACH) {

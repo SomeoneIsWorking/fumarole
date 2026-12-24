@@ -44,6 +44,7 @@ def licences() -> str:
     parts.append(f"Lucent\n\n{(deps.LUCENT_ROOT / 'LICENSE').read_text().strip()}")
     for dep in deps.STANDALONE_DEPS:
         parts.append(f"{dep.name} {dep.version}\n\n{deps.licences(dep, ROOT / 'build' / 'deps')}")
+    parts.append(f"llvm-mingw {deps.LLVM_MINGW_VERSION}\n\n{deps.llvm_mingw_licences()}")
     return ("\n\n" + "=" * 80 + "\n\n").join(parts) + "\n"
 
 

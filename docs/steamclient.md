@@ -226,11 +226,14 @@ so far needed it.
 
 ## Build
 
-`bootstrap.py` builds `build/windows-x86` and `build/windows-x64` with clang-cl, lld-link, the
-static MSVC CRT and an `xwin splat` SDK per arch (`~/.local/share/xwin-x86`, `~/.local/share/xwin`;
-`cmake/toolchains/windows-clang-cl.cmake`). zlib, abseil, protobuf (runtime only; the host protoc
-generates), curl (Schannel, WebSockets), and for Workshop downloads xz, zstd and mbedTLS are pinned in `deps.py` and built per arch into
-`fumarole-deps/clang-cl<N>-<arch>`.
+`bootstrap.py` builds `build/windows-x86` and `build/windows-x64` with llvm-mingw (clang, lld, libc++
+and mingw-w64's headers and import libraries; `cmake/toolchains/windows-llvm-mingw.cmake`), on Linux
+and macOS alike. `deps.py` pins the release by version and checksum and unpacks it into
+`fumarole-deps/llvm-mingw-<version>`. zlib, abseil, protobuf (runtime only; the host protoc
+generates), curl (Schannel, WebSockets), and for Workshop downloads xz, zstd and mbedTLS are pinned
+there too and built per arch into `fumarole-deps/llvm-mingw<version>-<arch>`. The C++ runtime is
+linked in; the C runtime is the system's `ucrtbase` (`api-ms-win-crt-*`), which Wine has built in.
+Debug information goes into a `.pdb` in the build tree.
 
 The macOS tree, `build/macos-steamclient` (`-DFUMAROLE_MACOS_STEAMCLIENT=ON`), builds only
 `steamclient.dylib`, universal, with Apple's `/usr/bin/clang` for a 13.3 deployment target, and
