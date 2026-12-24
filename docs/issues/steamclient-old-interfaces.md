@@ -1,7 +1,7 @@
 # SteamClient015 and older are not served
 
 Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` is served (2026-12-16); `SteamClient009`
-(Lara Croft and the Guardian of Light) is open. Escape Goat's `SteamUser017`, `SteamUtils006` and
+(Lara Croft and the Guardian of Light) and `SteamClient010` (LIMBO) are open. Escape Goat's `SteamUser017`, `SteamUtils006` and
 `STEAMREMOTESTORAGE_INTERFACE_VERSION011` are served (2026-12-16,
 [escape-goat-no-window-umu](escape-goat-no-window-umu.md)).
 
@@ -36,6 +36,11 @@ fetches Controller, UGC, AppList, Music and MusicRemote at 017's slots. Fedora 2
 11.23, `wine_run 601150 --no-cloud-upload --keep local`: the log now reads `interface
 SteamClient014`, then `signed in` and the user stats from Steam. The DRM then refuses the launch:
 [steamstub-load-error-3](steamstub-load-error-3.md).
+
+LIMBO (48000, 32-bit Windows build), reported 2026-12-24 from the Mac (arm64 Wine): the game says Steam has to
+be running. fumarole signs in and posts callback 1101, then logs `unknown interface version SteamClient010`.
+Guacamelee (`SteamClient015`) works on the same Wine. Expected: LIMBO reaches its title screen. Which older
+interfaces it asks for after that one is not known yet.
 
 These `steam_api.dll`s predate the flat API, so their slot order has to come from decompiling the
 dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` exports.
