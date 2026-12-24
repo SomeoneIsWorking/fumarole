@@ -1,9 +1,8 @@
 #include "crypto/sha1.h"
 
-#include <openssl/evp.h>
+#include <mbedtls/sha1.h>
 
 #include <fstream>
-#include <memory>
 #include <stdexcept>
 #include <vector>
 
@@ -13,37 +12,39 @@ namespace {
 
 constexpr std::size_t kReadBuffer = std::size_t{1} << 20U;
 
-struct DigestFree {
-    void operator()(EVP_MD_CTX* context) const {
-        EVP_MD_CTX_free(context);
-    }
-};
+const unsigned char* as_bytes(const char* data) {
+    return reinterpret_cast<const unsigned char*>(data);
+}
 
 class Sha1 {
   public:
-    Sha1() : context_(EVP_MD_CTX_new()) {
-        if (!context_ || EVP_DigestInit_ex(context_.get(), EVP_sha1(), nullptr) != 1) {
+    Sha1() {
+        mbedtls_sha1_init(&context_);
+        if (mbedtls_sha1_starts(&context_) != 0) {
             throw std::runtime_error("SHA-1 is unavailable");
         }
     }
+    ~Sha1() {
+        mbedtls_sha1_free(&context_);
+    }
+    Sha1(const Sha1&) = delete;
+    Sha1& operator=(const Sha1&) = delete;
+
     void update(const char* data, std::size_t size) {
-        if (EVP_DigestUpdate(context_.get(), data, size) != 1) {
+        if (mbedtls_sha1_update(&context_, as_bytes(data), size) != 0) {
             throw std::runtime_error("SHA-1 update failed");
         }
     }
     std::string finish() {
         std::string digest(kSha1Size, '\0');
-        unsigned length = 0;
-        if (EVP_DigestFinal_ex(context_.get(), reinterpret_cast<unsigned char*>(digest.data()),
-                               &length) != 1 ||
-            length != kSha1Size) {
+        if (mbedtls_sha1_finish(&context_, reinterpret_cast<unsigned char*>(digest.data())) != 0) {
             throw std::runtime_error("SHA-1 final failed");
         }
         return digest;
     }
 
   private:
-    std::unique_ptr<EVP_MD_CTX, DigestFree> context_;
+    mbedtls_sha1_context context_{};
 };
 
 } // namespace

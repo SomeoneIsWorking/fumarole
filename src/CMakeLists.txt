@@ -254,7 +254,7 @@ else()
 endif()
 target_link_libraries(fumarole_core
     PUBLIC fumarole_content
-    PRIVATE CURL::libcurl ZLIB::ZLIB PNG::PNG PkgConfig::QRENCODE OpenSSL::Crypto)
+    PRIVATE CURL::libcurl ZLIB::ZLIB PNG::PNG Qrencode::Qrencode MbedTLS::mbedcrypto)
 target_compile_options(fumarole_session PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_content PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
@@ -266,3 +266,6 @@ add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp
     cli/prefix_command.cpp cli/workshop_command.cpp cli/friends_command.cpp cli/session_input.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)
 target_compile_options(fumarole PRIVATE -Wall -Wextra)
+if(FUMAROLE_STANDALONE AND NOT APPLE)
+    target_link_options(fumarole PRIVATE -static-libstdc++ -static-libgcc)
+endif()

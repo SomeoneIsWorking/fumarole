@@ -229,13 +229,31 @@ CURL = Dependency(
     ),
 )
 
-# What each toolchain needs: the host build links the system's curl, zlib and OpenSSL; the
+LIBPNG = Dependency(
+    name="libpng",
+    version="1.6.59",
+    url="https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz",
+    sha256="2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5",
+    cmake_args=("-DPNG_SHARED=OFF", "-DPNG_STATIC=ON", "-DPNG_TESTS=OFF", "-DPNG_TOOLS=OFF"),
+)
+
+QRENCODE = Dependency(
+    name="libqrencode",
+    version="4.1.1",
+    url="https://github.com/fukuchi/libqrencode/archive/refs/tags/v4.1.1.tar.gz",
+    sha256="5385bc1b8c2f20f3b91d258bf8ccc8cf62023935df2d2676b5b67049f31a049c",
+    cmake_args=("-DWITH_TOOLS=OFF", "-DWITH_TESTS=OFF", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"),
+)
+
+# What each toolchain needs: the host build links the system's curl and zlib; the
 # Windows steamclient carries its own.
 HOST_DEPS = (ABSEIL, PROTOBUF, XZ, ZSTD, MBEDTLS)
 WINDOWS_DEPS = (ZLIB, ABSEIL, PROTOBUF, CURL, XZ, ZSTD, MBEDTLS)
 MACOS_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL, XZ, ZSTD)
 # The Linux steamclient carries its own too, protoc included (it runs in the build image).
 LINUX_STEAMCLIENT_DEPS = (ZLIB, MBEDTLS, ABSEIL, PROTOBUF, CURL, XZ, ZSTD)
+# The program in a package carries the same and draws the sign-in code.
+STANDALONE_DEPS = (*LINUX_STEAMCLIENT_DEPS, LIBPNG, QRENCODE)
 
 
 def _linux_image_id() -> str:
@@ -355,6 +373,19 @@ def _extract(archive: Path, into: Path) -> Path:
     return top
 
 
+def licences(dep: Dependency, work: Path) -> str:
+    """The licence texts at the top of a dependency's release."""
+    texts = []
+    with tarfile.open(_download(dep, work / "downloads")) as tar:
+        for member in tar.getmembers():
+            parts = Path(member.name).parts
+            if len(parts) == 2 and member.isfile() and parts[1].upper().startswith(("LICENSE", "COPYING")):
+                texts.append(tar.extractfile(member).read().decode("utf-8", "replace").strip())
+    if not texts:
+        raise SystemExit(f"{dep.name} {dep.version} has no licence file at its top")
+    return "\n\n".join(texts)
+
+
 def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], work: Path) -> Path:
     prefix = prefix_of(dep, toolchain)
     stamp = prefix / ".fumarole-built"
@@ -398,8 +429,10 @@ def build(dep: Dependency, toolchain: Toolchain, deps: tuple[Dependency, ...], w
     return prefix
 
 
-def provision(toolchain: Toolchain, work: Path) -> list[Path]:
-    if toolchain.macos_universal:
+def provision(toolchain: Toolchain, work: Path, standalone: bool = False) -> list[Path]:
+    if standalone:
+        deps = STANDALONE_DEPS
+    elif toolchain.macos_universal:
         deps = MACOS_STEAMCLIENT_DEPS
     elif toolchain.linux_arch:
         deps = LINUX_STEAMCLIENT_DEPS

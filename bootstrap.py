@@ -20,8 +20,10 @@ from tools.fumarole_tools import deps
 ROOT = Path(__file__).resolve().parent
 
 
-def configure_and_build(build_dir: Path, toolchain: deps.Toolchain, extra: list[str]) -> None:
-    prefixes = deps.provision(toolchain, ROOT / "build" / "deps")
+def configure_and_build(
+    build_dir: Path, toolchain: deps.Toolchain, extra: list[str], standalone: bool = False
+) -> None:
+    prefixes = deps.provision(toolchain, ROOT / "build" / "deps", standalone)
     toolchain.run(
         [
             "cmake", "-S", str(ROOT), "-B", str(build_dir), "-G", "Ninja",

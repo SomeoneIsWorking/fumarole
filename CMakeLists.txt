@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(fumarole LANGUAGES C CXX)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,6 +16,9 @@ option(FUMAROLE_MACOS_STEAMCLIENT "Build only steamclient.dylib (macOS, universa
 # The Linux steamclient.so for games' own Linux builds: one tree per architecture (x86_64, i386),
 # built in tools/containers/linux-steamclient from the pinned prefix.
 option(FUMAROLE_LINUX_STEAMCLIENT "Build only steamclient.so (Linux)" OFF)
+# The program for packages: its libraries inside, from the pinned prefix, so it runs on any system as
+# new as the build image.
+option(FUMAROLE_STANDALONE "Build the program with its libraries inside" OFF)
 
 if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     # The Windows build is the in-process steamclient for games under Wine, the macOS and Linux
@@ -27,6 +31,12 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     endif()
     # The host build's protoc generates the message code.
     set(FUMAROLE_PROTOC "" CACHE FILEPATH "Host protoc of the same protobuf release")
+elseif(FUMAROLE_STANDALONE)
+    set(ZLIB_USE_STATIC_LIBS ON)
+    find_package(ZLIB REQUIRED)
+    find_package(CURL CONFIG REQUIRED)
+    find_package(PNG REQUIRED)
+    find_package(Qrencode REQUIRED)
 else()
     find_package(PkgConfig REQUIRED)
     if(APPLE)
@@ -43,15 +53,14 @@ else()
     find_package(CURL QUIET)
     find_package(ZLIB QUIET)
     find_package(PNG QUIET)
-    find_package(OpenSSL QUIET)
-    pkg_check_modules(QRENCODE QUIET IMPORTED_TARGET libqrencode)
-    if(NOT CURL_FOUND OR NOT ZLIB_FOUND OR NOT PNG_FOUND OR NOT QRENCODE_FOUND OR NOT OpenSSL_FOUND)
+    find_package(Qrencode QUIET)
+    if(NOT CURL_FOUND OR NOT ZLIB_FOUND OR NOT PNG_FOUND OR NOT Qrencode_FOUND)
         message(FATAL_ERROR
-            "fumarole needs libcurl, zlib, libpng, libqrencode and OpenSSL development files. "
+            "fumarole needs libcurl, zlib, libpng and libqrencode development files. "
             "Install them with `sudo dnf install libcurl-devel zlib-ng-compat-devel libpng-devel "
-            "qrencode-devel openssl-devel` (Fedora) or `sudo apt install libcurl4-openssl-dev "
-            "zlib1g-dev libpng-dev libqrencode-dev libssl-dev` (Debian/Ubuntu) or `brew install "
-            "curl libpng qrencode openssl` (macOS)")
+            "qrencode-devel` (Fedora) or `sudo apt install libcurl4-openssl-dev zlib1g-dev "
+            "libpng-dev libqrencode-dev` (Debian/Ubuntu) or `brew install curl libpng qrencode` "
+            "(macOS)")
     endif()
     # Steam's CM servers are reached over secure WebSockets; a libcurl built without them signs in
     # to nothing ("Unsupported protocol").

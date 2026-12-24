@@ -12,10 +12,10 @@ Status: first proof. See `docs/project-state.md`.
 
 `./run.sh` provisions the pinned dependencies (abseil, protobuf) into a shared prefix, then
 configures and builds with Clang and Ninja into `build/agent`, and the Windows steamclient into
-`build/windows-x86` and `build/windows-x64`. It needs libcurl, zlib, libpng,
-libqrencode and OpenSSL development files; xz (liblzma), zstd and mbedTLS are provisioned like abseil and
+`build/windows-x86` and `build/windows-x64`. It needs libcurl, zlib, libpng
+and libqrencode development files; xz (liblzma), zstd and mbedTLS are provisioned like abseil and
 protobuf. libcurl must have WebSockets (wss), which Steam's servers are reached over. Apple's
-libcurl has none, so on macOS `brew install curl libpng qrencode openssl`; the build picks
+libcurl has none, so on macOS `brew install curl libpng qrencode`; the build picks
 Homebrew's curl over Apple's on its own.
 
 Windows games under Wine: the Windows trees build `steamclient.dll`, `steamclient64.dll` and
@@ -26,6 +26,10 @@ The Windows trees copy them into `build/agent/src/windows`, beside `fumarole`, w
 Games' own Linux builds: on Linux `./run.sh` also builds `steamclient.so` (x86_64 and i386) in a
 podman image (`tools/containers/linux-steamclient`, built on first use) into
 `build/agent/src/linux`; it needs podman.
+
+For another program's package, `uv run --frozen python -m tools.fumarole_tools.package` writes
+`build/package/fumarole-<commit>-linux-x86_64.tar.xz`: a `fumarole` with its libraries inside, for glibc
+2.39 or newer, its steamclients beside it and the licences of all of it. The releases hold this file.
 
 ## Use
 
