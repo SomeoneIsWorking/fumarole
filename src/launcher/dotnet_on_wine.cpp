@@ -10,6 +10,7 @@
 
 #include <msi.h>
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <cwchar>
@@ -31,6 +32,37 @@ constexpr std::array<const wchar_t*, 2> kStandInKeys = {
     L"Software\\Valve\\Steam\\Apps\\CommonRedist\\.NET",
     L"Software\\Valve\\Steam\\Apps\\CommonRedist\\XNA",
 };
+
+// What each version since 4.5 registers as `Release`, the lowest of its builds (Microsoft's "How to
+// determine which .NET Framework versions are installed").
+struct DotnetRelease {
+    DotnetVersion version;
+    DWORD release;
+};
+constexpr std::array<DotnetRelease, 11> kReleases = {{
+    {{4, 5, 0}, 378389},
+    {{4, 5, 1}, 378675},
+    {{4, 5, 2}, 379893},
+    {{4, 6, 0}, 393295},
+    {{4, 6, 1}, 394254},
+    {{4, 6, 2}, 394802},
+    {{4, 7, 0}, 460798},
+    {{4, 7, 1}, 461308},
+    {{4, 7, 2}, 461808},
+    {{4, 8, 0}, 528040},
+    {{4, 8, 1}, 533320},
+}};
+
+// The release Microsoft's .NET 4 registered, 0 for 4.0 or none.
+DWORD installed_release() {
+    DWORD release = 0;
+    DWORD size = sizeof release;
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full",
+                     L"Release", RRF_RT_REG_DWORD, nullptr, &release, &size) != ERROR_SUCCESS) {
+        return 0;
+    }
+    return release;
+}
 
 std::wstring windows_dir() {
     std::array<wchar_t, MAX_PATH> buffer{};
@@ -155,8 +187,8 @@ std::optional<DotnetVersion> dotnet_version(const std::wstring& hasrunkey) {
         return std::nullopt;
     }
     DotnetVersion version;
-    if (swscanf_s(hasrunkey.c_str() + at + kMarker.size(), L"%d.%d", &version.major,
-                  &version.minor) != 2) {
+    if (swscanf_s(hasrunkey.c_str() + at + kMarker.size(), L"%d.%d.%d", &version.major,
+                  &version.minor, &version.patch) < 2) {
         return std::nullopt;
     }
     return version;
@@ -170,6 +202,17 @@ bool microsoft_mscoree_installed() {
     const std::wstring path = windows_dir() + L"\\system32\\mscoree.dll";
     return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES &&
            !launch::is_wine_file(path);
+}
+
+bool dotnet_missing(DotnetVersion version) {
+    if (lays_mscoree(version) || !microsoft_mscoree_installed()) {
+        return lays_mscoree(version) && !microsoft_mscoree_installed();
+    }
+    const auto known = std::ranges::find_if(kReleases, [&](const DotnetRelease& release) {
+        return release.version.major == version.major && release.version.minor == version.minor &&
+               release.version.patch == version.patch;
+    });
+    return known != kReleases.end() && installed_release() < known->release;
 }
 
 bool prepare_for_dotnet() {

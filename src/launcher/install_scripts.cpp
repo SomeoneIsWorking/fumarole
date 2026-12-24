@@ -213,8 +213,8 @@ bool run_entry(const kv::Node& entry, const std::wstring& install_dir) {
             return false;
         }
     }
-    if (dotnet && lays_mscoree(*dotnet) && !microsoft_mscoree_installed()) {
-        note(L"the .NET installer finished but Microsoft's mscoree.dll is not in place");
+    if (dotnet && dotnet_missing(*dotnet)) {
+        note(L"the .NET installer finished but the .NET it installs is not in place");
         return false;
     }
     return true;
@@ -240,9 +240,7 @@ bool run_script(const std::wstring& script, const std::wstring& install_dir,
         const std::wstring hasrunkey = widen(entry.text("hasrunkey"));
         std::optional<RegistryKey> key = parse_key(hasrunkey);
         const std::optional<DotnetVersion> dotnet = dotnet_version(hasrunkey);
-        // Proton's wine.inf writes the .NET keys for wine-mono; Microsoft's runtime is what counts.
-        const bool runtime_missing =
-            dotnet && lays_mscoree(*dotnet) && running_on_wine() && !microsoft_mscoree_installed();
+        const bool runtime_missing = dotnet && running_on_wine() && dotnet_missing(*dotnet);
         const bool done = key && key_exists(*key) && !runtime_missing;
         if (dotnet && running_on_wine() && !game_uses_dotnet) {
             note(L"install script " + script + L": " + widen(entry.key) +

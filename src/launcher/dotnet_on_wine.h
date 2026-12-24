@@ -10,6 +10,7 @@ namespace fumarole::launcher {
 struct DotnetVersion {
     int major = 0;
     int minor = 0;
+    int patch = 0;
 };
 std::optional<DotnetVersion> dotnet_version(const std::wstring& hasrunkey);
 
@@ -20,6 +21,12 @@ bool lays_mscoree(DotnetVersion version);
 // Whether Microsoft's .NET runtime is in place: a mscoree.dll in the system directory that is not
 // Wine's placeholder.
 bool microsoft_mscoree_installed();
+
+// Whether .NET Framework `version` is missing under Wine whatever its `hasrunkey` says: a Proton
+// runner's wine.inf writes that key for every version, for wine-mono, whenever it updates the
+// prefix. Beside Microsoft's runtime a later version counts by the release its installer
+// registered; without it wine-mono stands in for one.
+bool dotnet_missing(DotnetVersion version);
 
 // Readies a Wine prefix for Microsoft's .NET Framework installer, as Windows would be: wine-mono's
 // MSI products removed (they register .NET 4, so the installer would install nothing), the
