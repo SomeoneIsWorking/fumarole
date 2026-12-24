@@ -282,6 +282,13 @@ void one_install(Checks& checks, Machine& machine) {
                   "a finished one gives it back");
     installs.store().save(game);
     const kv::Node state = kv::parse_text(fs::read_file(manifest)).children.front();
+    InstallRecord steams = game;
+    steams.steam_state = state;
+    for (InstalledDepot& depot : steams.depots) {
+        depot.manifest_id = 1;
+    }
+    checks.expect(installs.install_scripts(steams).at(kWindowsDepot) == "setup\\install.vdf",
+                  "a build Steam installed has the scripts Steam's record names");
     std::string keys;
     for (const kv::Node& child : state.children) {
         keys += child.key + " ";

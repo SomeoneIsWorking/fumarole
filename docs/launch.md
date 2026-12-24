@@ -88,8 +88,10 @@ with `steamclient.so` (Native games, below). Any other build is refused
      `Registry` once for a script, folder and language (kept under `HKCU\Software\fumarole\InstallScripts`), so a
      setting the player changed since stays, and `Registry If Not Present` for what is missing at every start. A value with
      `%CDKEY%` is left out. Their `Run Process` entries do not run
-     ([own-install-script-installers](issues/own-install-script-installers.md)). A game only Steam has a record of has no
-     manifests here, so its scripts are not read.
+     ([own-install-script-installers](issues/own-install-script-installers.md)). For a game Steam installed, Steam's own
+     record names the scripts (`InstallScripts`).
+   - A Windows game whose files ask the Steam client itself (`launch/steam_only.*`: Valve's Custom Executable Generation) is
+     refused with a message that says so; it starts only through Steam ([ceg-games-need-steam](issues/ceg-games-need-steam.md)).
    - When there are scripts, the prefix's `system32` and `syswow64` links are first replaced by
      copies of what they point at (`WinePrefix::own_system_files`): a prefix Proton made links its
      DLLs into the Proton build's read-only files, which no installer can replace, and a delete

@@ -170,6 +170,12 @@ std::map<std::uint32_t, std::string> Installs::install_scripts(const InstallReco
         const std::optional<Manifest> manifest =
             store_.load_manifest(depot.depot_id, depot.manifest_id);
         if (!manifest) {
+            // Steam installed it: its record names the script.
+            if (const std::string_view listed =
+                    record.steam_state.text("InstallScripts/" + std::to_string(depot.depot_id));
+                !listed.empty()) {
+                scripts.emplace(depot.depot_id, listed);
+            }
             continue;
         }
         const auto script = std::ranges::find_if(manifest->files(), [](const FileMapping& file) {

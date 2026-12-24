@@ -13,6 +13,7 @@
 #include "content/redistributables.h"
 #include "launch/launch_option.h"
 #include "launch/native_launch.h"
+#include "launch/steam_only.h"
 #include "launch/steamstub_shell.h"
 #include "launch/wine_desktop.h"
 #include "workshop/item_sync.h"
@@ -173,6 +174,10 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                          record->platform.os, record->path.string());
         }
         refuse_foreign_build(*record);
+        if (record->platform.os == "windows" && launch::needs_steam_itself(info, record->path)) {
+            throw std::runtime_error(record->name + " starts only through Steam: its copy " +
+                                     "protection asks the Steam client");
+        }
         option = picked_option(arguments, info, record->platform, [&licences](std::uint32_t app) {
             return licences.owns(app);
         });

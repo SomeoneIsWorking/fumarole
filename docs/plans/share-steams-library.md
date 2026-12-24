@@ -12,7 +12,7 @@ Asked 2026-12-01 (Fedora) and again 2026-12-24: fumarole and the Steam client sh
 installed belongs to both. Only the launch half was recorded and built then
 ([launch-steam-installs](launch-steam-installs.md)): fumarole runs what Steam installed, but its own installs went to a
 folder of its own in the home drive, where Steam does not see them. On the user's PC the library is
-`/mnt/Boy/SteamLibrary`, and it is the default for new installs.
+the second drive's Steam library, and it is the default for new installs.
 
 ## Design
 
@@ -36,7 +36,7 @@ folder of its own in the home drive, where Steam does not see them. On the user'
 
 ## Proof
 
-On Fedora: I Am Fish and Hello Neighbor in `/mnt/Boy/SteamLibrary` start through fumarole; with the Steam client started
+On Fedora: I Am Fish and Hello Neighbor in the second drive's Steam library start through fumarole; with the Steam client started
 afterwards, both are listed as installed with nothing to download; a small game installed by fumarole likewise, and
 uninstalled again leaves the library as it was.
 
@@ -54,7 +54,7 @@ Found while building it:
 - Steam's manifest names no OS. Which build Steam keeps comes from `config.vdf`'s and Valve's Proton mappings, so a
   build is Steam's only where those agree.
 - Another OS's build needs a folder name of its own: `common/<installdir> (<os>)`.
-- Steam's own library is the one in its folder, so `/mnt/Boy/SteamLibrary` becomes the default through
+- Steam's own library is the one in its folder, so the second drive's Steam library becomes the default through
   `fumarole libraries --default`.
 - fumarole's depot choice took Steam China's depots too ([issue 32](../issues/steam-china-depot-installed.md)).
 - 2026-12-24: `install --into DIR` takes the folder a front end's player named: a Steam library is shared, any other

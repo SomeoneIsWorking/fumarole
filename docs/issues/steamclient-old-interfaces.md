@@ -1,7 +1,7 @@
 # SteamClient015 and older are not served
 
 Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` is served (2026-12-16); `SteamClient009`
-(Lara Croft and the Guardian of Light) is served since 2026-12-24; that game still ends by itself after signing in.
+(Lara Croft and the Guardian of Light) is served since 2026-12-24; that game then needs Steam itself ([ceg-games-need-steam](ceg-games-need-steam.md)).
 LIMBO's `SteamClient010` set is served since 2026-12-24 and the
 game reaches its title screen. Escape Goat's `SteamUser017`, `SteamUtils006` and
 `STEAMREMOTESTORAGE_INTERFACE_VERSION011` are served (2026-12-16,
@@ -66,8 +66,8 @@ frame is the title screen ("Press any key to start"). In a new prefix the game n
 Lara Croft and the Guardian of Light (35130, 32-bit Windows build) names `SteamClient009`, `SteamUser013`,
 `SteamFriends006` and `STEAMUSERSTATS_INTERFACE_VERSION007` besides versions already served; the four are generated
 from the same dump, every slot with its words. Fedora 2026-12-24, wine-staging 11.23, `wine_run 35130`, run
-`20261224-234322`: its ten interfaces are served, it signs in and `BIsSubscribed(35130)` is true; the game then ends
-by itself with status 0 before a frame, cause not found yet.
+`20261224-234322`: its ten interfaces are served, it signs in and `BIsSubscribed(35130)` is true; its copy
+protection then ends it ([ceg-games-need-steam](ceg-games-need-steam.md)).
 
 These `steam_api.dll`s predate the flat API, so their slot order has to come from decompiling the
 dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` exports.

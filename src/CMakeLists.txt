@@ -286,6 +286,7 @@ add_library(fumarole_core STATIC
     launch/wine_desktop.cpp
     launch/wine_launch.cpp
     launch/prefix_session.cpp
+    launch/steam_only.cpp
     launch/steamstub_shell.cpp
     launch/stop_catcher.cpp
     launch/process_group.cpp

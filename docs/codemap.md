@@ -118,6 +118,7 @@
 | `src/launcher/active_process.*` | The prefix's `ActiveProcess` key: fumarole's paths, the live `pid` handed between launchers, a SteamStub game's per-pid view. |
 | `src/launcher/process_inject.*` | Loading a DLL into the suspended game (`CreateRemoteThread(LoadLibraryW)`), for the SteamStub shell. |
 | `src/launcher/owned_handle.h` | A Windows kernel handle closed when it goes. |
+| `src/launch/steam_only.*` | Which games only the Steam client can start. |
 | `src/launcher/registry_string.*` | Reading and writing a registry text value for the launcher. |
 | `src/launcher/script_file.*` | What reading an `installscript.vdf` takes: the host's list of scripts, a script's text, registry key names. |
 | `src/launcher/script_registry.*`, `script_registry_check.cpp` | The registry values a game's own install scripts name; `script_registry_check.exe <empty folder>` applies a made-up script and reads them back. See `docs/launch.md`. |
