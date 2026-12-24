@@ -24,15 +24,19 @@ def configure_and_build(
     build_dir: Path, toolchain: deps.Toolchain, extra: list[str], standalone: bool = False
 ) -> None:
     prefixes = deps.provision(toolchain, ROOT / "build" / "deps", standalone)
+    # CMake cannot move a configured tree to another toolchain.
+    stamp = build_dir / ".fumarole-toolchain"
+    moved = build_dir.is_dir() and (not stamp.is_file() or stamp.read_text() != toolchain.tag())
     toolchain.run(
         [
-            "cmake", "-S", str(ROOT), "-B", str(build_dir), "-G", "Ninja",
+            "cmake", *(["--fresh"] if moved else []), "-S", str(ROOT), "-B", str(build_dir), "-G", "Ninja",
             "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
             *toolchain.cmake_args(),
             "-DCMAKE_PREFIX_PATH=" + ";".join(str(p) for p in prefixes),
             *extra,
         ]
     )
+    stamp.write_text(toolchain.tag())
     toolchain.run(["cmake", "--build", str(build_dir)])
 
 

@@ -21,5 +21,9 @@ unpacked.
 Shown 2026-12-24 on Fedora: the unpacked package needs only the C library (glibc 2.38 symbols), signs in and lists the
 library.
 
+Shown 2026-12-24 on Fedora for the Windows files llvm-mingw builds: `steamclient_vtable_check.exe` builds all 142
+versions on x86 and x64, and Snakebird (x86) and I Am Fish (x64) reach their title menus, started by openSU from a copy
+of the player's prefix. A build tree another toolchain configured starts afresh in `bootstrap.py`; CMake cannot move one.
+
 Left: the macOS package. `bootstrap.py` builds everything it needs on the Mac, the Windows files
 included.
