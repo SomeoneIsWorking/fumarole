@@ -29,7 +29,7 @@ int type_rank(std::string_view type) {
     return kUntyped;
 }
 
-bool owns_required_dlc(std::string_view list, const account::Licences& licences) {
+bool owns_required_dlc(std::string_view list, const Owns& owns) {
     size_t start = 0;
     while (start < list.size()) {
         size_t end = list.find(',', start);
@@ -39,7 +39,7 @@ bool owns_required_dlc(std::string_view list, const account::Licences& licences)
         std::string_view id = list.substr(start, end - start);
         std::uint32_t app = 0;
         auto [ptr, ec] = std::from_chars(id.data(), id.data() + id.size(), app);
-        if (ec != std::errc() || ptr != id.data() + id.size() || !licences.owns(app)) {
+        if (ec != std::errc() || ptr != id.data() + id.size() || !owns(app)) {
             return false;
         }
         start = end + 1;
@@ -47,24 +47,22 @@ bool owns_required_dlc(std::string_view list, const account::Licences& licences)
     return true;
 }
 
-bool applies(const kv::Node& entry, const content::Platform& platform,
-             const account::Licences& licences) {
+bool applies(const kv::Node& entry, const content::Platform& platform, const Owns& owns) {
     return !entry.text("executable").empty() && content::targets(entry, platform) &&
            entry.text("config/betakey").empty() && entry.text("config/steamdeck") != "1" &&
-           owns_required_dlc(entry.text("config/ownsdlc"), licences);
+           owns_required_dlc(entry.text("config/ownsdlc"), owns);
 }
 
 // The entries that apply, best type first, each type in key order.
-std::vector<std::pair<int, LaunchOption>> ranked_options(const kv::Node& app_info,
-                                                         const content::Platform& platform,
-                                                         const account::Licences& licences) {
+std::vector<std::pair<int, LaunchOption>>
+ranked_options(const kv::Node& app_info, const content::Platform& platform, const Owns& owns) {
     std::vector<std::pair<int, LaunchOption>> options;
     const kv::Node* launch = app_info.path("config/launch");
     if (launch == nullptr) {
         return options;
     }
     for (const kv::Node& entry : launch->children) {
-        if (applies(entry, platform, licences)) {
+        if (applies(entry, platform, owns)) {
             options.emplace_back(type_rank(entry.text("type")),
                                  LaunchOption{entry.key, std::string(entry.text("executable")),
                                               std::string(entry.text("arguments")),
@@ -80,9 +78,8 @@ std::vector<std::pair<int, LaunchOption>> ranked_options(const kv::Node& app_inf
 
 std::optional<LaunchOption> choose_launch_option(const kv::Node& app_info,
                                                  const content::Platform& platform,
-                                                 const account::Licences& licences) {
-    std::vector<std::pair<int, LaunchOption>> options =
-        ranked_options(app_info, platform, licences);
+                                                 const Owns& owns) {
+    std::vector<std::pair<int, LaunchOption>> options = ranked_options(app_info, platform, owns);
     if (options.empty()) {
         return std::nullopt;
     }
@@ -91,10 +88,23 @@ std::optional<LaunchOption> choose_launch_option(const kv::Node& app_info,
 
 std::vector<LaunchOption> offered_launch_options(const kv::Node& app_info,
                                                  const content::Platform& platform,
-                                                 const account::Licences& licences) {
+                                                 const Owns& owns) {
+    std::vector<std::pair<int, LaunchOption>> ranked = ranked_options(app_info, platform, owns);
     std::vector<LaunchOption> offered;
-    for (auto& [rank, option] : ranked_options(app_info, platform, licences)) {
+    if (ranked.empty()) {
+        return offered;
+    }
+    const LaunchOption chosen = ranked.front().second;
+    const auto another_program = [&chosen](const LaunchOption& option) {
+        return !option.description.empty() && option.executable != chosen.executable;
+    };
+    for (auto& [rank, option] : ranked) {
         if (rank != kUntyped) {
+            offered.push_back(std::move(option));
+        } else if (another_program(option)) {
+            if (offered.empty()) {
+                offered.push_back(chosen);
+            }
             offered.push_back(std::move(option));
         }
     }

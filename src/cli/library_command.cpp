@@ -103,11 +103,14 @@ std::vector<CheckedInstall> check(account::Session& session, const account::Lice
     const std::map<std::uint32_t, kv::Node> infos =
         account::ProductInfo(session.client()).apps(ids);
     std::vector<CheckedInstall> checked;
-    const auto add = [&checked, &licences](content::InstallRecord record, const char* source,
-                                           const kv::Node& info) {
+    const launch::Owns owns = [&licences](std::uint32_t app) {
+        return licences.owns(app);
+    };
+    const auto add = [&checked, &owns](content::InstallRecord record, const char* source,
+                                       const kv::Node& info) {
         const bool behind = content::behind(record.depots, info);
         std::vector<launch::LaunchOption> options =
-            launch::offered_launch_options(info, record.platform, licences);
+            launch::offered_launch_options(info, record.platform, owns);
         checked.push_back(
             {std::move(record), source, content::latest_build(info), behind, std::move(options)});
     };

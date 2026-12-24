@@ -27,3 +27,8 @@ add_executable(steam_library_test steam_library_test.cpp)
 target_link_libraries(steam_library_test PRIVATE fumarole_core)
 target_compile_options(steam_library_test PRIVATE -Wall -Wextra)
 add_test(NAME steam_library COMMAND steam_library_test "${CMAKE_CURRENT_BINARY_DIR}/steam-library")
+
+add_executable(launch_option_test launch_option_test.cpp)
+target_link_libraries(launch_option_test PRIVATE fumarole_core)
+target_compile_options(launch_option_test PRIVATE -Wall -Wextra)
+add_test(NAME launch_option COMMAND launch_option_test)

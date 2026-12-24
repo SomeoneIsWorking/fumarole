@@ -22,9 +22,10 @@ with `steamclient.so` (Native games, below). Any other build is refused
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every
    `config/ownsdlc` app owned; then type `default`, `option1`, `option2`, ..., then untyped or
-   `none`, first in key order on a tie. `--option KEY` starts another of the `default` and `optionN`
-   entries, which `library --json` and `updates --json` list per install (`launch`: key and
-   description, in Steam's order). The same session signals the launch to Steam Cloud and
+   `none`, first in key order on a tie. `--option KEY` starts another of the
+   options `library --json` and `updates --json` list per install (`launch`: key and description,
+   best first): the `default` and `optionN` entries, which Steam asks about, and any other program an
+   untyped entry describes, such as a configuration tool, which Steam keeps in the game's menu. The same session signals the launch to Steam Cloud and
    syncs the app's cloud files (`docs/cloud.md`), then records its Workshop subscriptions (`docs/workshop.md`; a failure there is a warning); a failed sync fails the launch, conflicts stop it
    with exit status 3 until `--keep local|cloud` settles them. The session logs off before Wine
    starts.

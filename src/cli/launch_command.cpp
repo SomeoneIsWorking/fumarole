@@ -98,11 +98,11 @@ void refuse_foreign_build(const content::InstallRecord& record) {
 std::optional<launch::LaunchOption> picked_option(const LaunchArguments& arguments,
                                                   const kv::Node& info,
                                                   const content::Platform& platform,
-                                                  const account::Licences& licences) {
+                                                  const launch::Owns& owns) {
     if (arguments.option.empty()) {
-        return launch::choose_launch_option(info, platform, licences);
+        return launch::choose_launch_option(info, platform, owns);
     }
-    for (launch::LaunchOption& offered : launch::offered_launch_options(info, platform, licences)) {
+    for (launch::LaunchOption& offered : launch::offered_launch_options(info, platform, owns)) {
         if (offered.key == arguments.option) {
             return std::move(offered);
         }
@@ -172,7 +172,9 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                          record->platform.os, record->path.string());
         }
         refuse_foreign_build(*record);
-        option = picked_option(arguments, info, record->platform, licences);
+        option = picked_option(arguments, info, record->platform, [&licences](std::uint32_t app) {
+            return licences.owns(app);
+        });
         redistributables = content::redistributables_of(info, record->platform, store);
         for (std::uint32_t depot : redistributables.missing) {
             lucent::warn("launch",

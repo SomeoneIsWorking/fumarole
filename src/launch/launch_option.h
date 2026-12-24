@@ -1,9 +1,10 @@
 #pragma once
 
-#include "account/licences.h"
 #include "content/platform.h"
 #include "kv/key_values.h"
 
+#include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,17 +24,21 @@ struct LaunchOption {
     std::string description;
 };
 
+// Whether the account owns an app.
+using Owns = std::function<bool(std::uint32_t)>;
+
 // The option Steam starts without asking on the public branch: entries for the platform with no
 // beta key, not Steam Deck only, and whose `ownsdlc` DLC the account owns; type `default` first,
 // then `option1`, `option2`, ..., then untyped and `none`, each in key order.
-std::optional<LaunchOption> choose_launch_option(const kv::Node& app_info,
-                                                 const content::Platform& platform,
-                                                 const account::Licences& licences);
+std::optional<LaunchOption>
+choose_launch_option(const kv::Node& app_info, const content::Platform& platform, const Owns& owns);
 
-// The options Steam lets the player pick between when it starts the game: of those above, the
-// `default` and `optionN` ones, in that order.
+// What the player may pick between when the game starts, best first: of those above the `default`
+// and `optionN` ones, which Steam asks about, and the other programs an untyped entry describes,
+// such as a configuration tool, which Steam keeps in its menu for the game. Where only the latter
+// stand beside the option of `choose_launch_option`, that one comes first.
 std::vector<LaunchOption> offered_launch_options(const kv::Node& app_info,
                                                  const content::Platform& platform,
-                                                 const account::Licences& licences);
+                                                 const Owns& owns);
 
 } // namespace fumarole::launch
