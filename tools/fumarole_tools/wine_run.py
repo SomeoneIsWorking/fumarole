@@ -10,7 +10,7 @@ kernel faults seen meanwhile. Other games in the shared prefix keep running. Wit
 runs plain `fumarole launch` instead, which waits for Wine and syncs after the game ends; the run
 ends it with SIGTERM. Valve's Steam client is not involved.
 
-Usage: wine_run.py <appid> [--alongside APPID ...] [--stagger S] [--stop-first-at S] [--seconds S] [--wine WINE] [--desktop SPEC] [--unity-log] [--no-cloud-upload]
+Usage: wine_run.py <appid> [--alongside APPID ...] [--stagger S] [--stop-first-at S] [--seconds S] [--wine WINE] [--desktop SPEC] [--size WxH] [--unity-log] [--no-cloud-upload]
                    [--keep local|cloud] [--host] [--quit-keys ...] [--keys STEP ...]
                    [--dll-overrides O] [--args ...]
 """
@@ -30,6 +30,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRATCH = ROOT / "scratch" / "wine"
 FUMAROLE = ROOT / "build" / "agent" / "src" / "fumarole"
+
+
+def headless_gamescope(size: str) -> list[str]:
+    width, height = size.split("x")
+    return ["gamescope", "--backend", "headless", "-W", width, "-H", height, "--"]
 
 
 def launch_command(app_id: int, run_dir: Path, args: list[str], flags: list[str]) -> dict:
@@ -251,8 +256,7 @@ def run_together(options: argparse.Namespace, run_dir: Path, env: dict, game_arg
     first = launches[0]
     holder = [*first["stop_command"][:2], "--hold-prefix"]
     shared_env = {**env, **first["env"]}
-    command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--", "env",
-               "WAYLAND_DISPLAY=", *holder]
+    command = [*headless_gamescope(options.size), "env", "WAYLAND_DISPLAY=", *holder]
     with (run_dir / "holder.log").open("w") as output:
         gamescope = subprocess.Popen(command, env=shared_env, stdout=output,
                                      stderr=subprocess.STDOUT, start_new_session=True)
@@ -308,6 +312,7 @@ def main() -> int:
     parser.add_argument("--wine")
     parser.add_argument("--desktop", metavar="SPEC",
                         help="run the game in a Wine virtual desktop, e.g. shell,1280x720")
+    parser.add_argument("--size", default="1280x720", metavar="WxH", help="the hidden screen")
     # Unity's player log into the run directory.
     parser.add_argument("--unity-log", action="store_true")
     # Upload is the default, as in Steam; this turns it off for the run's syncs.
@@ -346,8 +351,7 @@ def main() -> int:
     env["TMPDIR"] = str(tmp)
     # Gamescope 3.16 takes an empty WAYLAND_DISPLAY as a socket name and exits.
     env.pop("WAYLAND_DISPLAY", None)
-    gamescope_command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--",
-                         "env", "WAYLAND_DISPLAY="]
+    gamescope_command = [*headless_gamescope(options.size), "env", "WAYLAND_DISPLAY="]
     if options.alongside:
         since = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         run_together(options, run_dir, env, game_args)
