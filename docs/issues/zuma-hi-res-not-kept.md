@@ -22,6 +22,16 @@ Hi-Res turned on in the options is still on after a second start.
 `docs/launch.md`). `popcap_prefix_check.exe` passes 10 of 10 in new prefixes, x86 on an ATI card (no GPU reported) and
 x64 on a software one (`1002:73df` reported).
 
+## Proof
+
+Fedora 2026-12-24, wine-staging 11.23, an ATI card, a new data folder and prefix, `wine_run 3620 --size 1920x1080`. The
+prefix was given what the defect leaves: `HiRes` 0 in `Software\PopCap\ZumasRevenge`, 1 in the `SteamPopCap` key.
+
+- First start (`20261224-220531`): the registry trace has the link made 3.4 s before `popcapgame1.exe` first opens
+  `Software\PopCap\ZumasRevenge`; the title screen is in Hi-Res.
+- Second start (`20261224-221016`): the link is left as it is, `HiRes` is still 1, the title screen is in Hi-Res.
+
 ## Left
 
-- The game itself, started twice, on Fedora and on the tablet.
+- The tablet: `ReportedGpu` offering Hi-Res on its own GPU, and Hi-Res turned on in the options there. No run here
+  pressed the options' checkbox.
