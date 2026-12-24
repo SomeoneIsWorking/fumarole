@@ -126,6 +126,9 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         # A game's view of the friends list through its own steam_api's flat API.
         add_executable(friends_probe probe/friends_probe.cpp)
         target_compile_options(friends_probe PRIVATE ${_warnings})
+        # A 2010 steam_api's calls on SteamClient010, slot by slot.
+        add_executable(old_client_probe probe/old_client_probe.cpp)
+        target_compile_options(old_client_probe PRIVATE ${_warnings})
     endif()
 
     if(FUMAROLE_LINUX_STEAMCLIENT)

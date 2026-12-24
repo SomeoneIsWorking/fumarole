@@ -1,7 +1,8 @@
 # SteamClient015 and older are not served
 
 Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` is served (2026-12-16); `SteamClient009`
-(Lara Croft and the Guardian of Light) and `SteamClient010` (LIMBO) are open. Escape Goat's `SteamUser017`, `SteamUtils006` and
+(Lara Croft and the Guardian of Light) is open. LIMBO's `SteamClient010` set is served since 2026-12-24; its run
+is below. Escape Goat's `SteamUser017`, `SteamUtils006` and
 `STEAMREMOTESTORAGE_INTERFACE_VERSION011` are served (2026-12-16,
 [escape-goat-no-window-umu](escape-goat-no-window-umu.md)).
 
@@ -39,8 +40,21 @@ SteamClient014`, then `signed in` and the user stats from Steam. The DRM then re
 
 LIMBO (48000, 32-bit Windows build), reported 2026-12-24 from the Mac (arm64 Wine): the game says Steam has to
 be running. fumarole signs in and posts callback 1101, then logs `unknown interface version SteamClient010`.
-Guacamelee (`SteamClient015`) works on the same Wine. Expected: LIMBO reaches its title screen. Which older
-interfaces it asks for after that one is not known yet.
+Guacamelee (`SteamClient015`) works on the same Wine. Expected: LIMBO reaches its title screen.
+
+LIMBO's `steam_api.dll`, disassembled: `SteamAPI_Init` takes a pipe and a user (slots 0 and 2), then
+`SteamUser014` (5), `SteamFriends008` (8), `SteamUtils005` (9), `SteamMatchMaking008` (10),
+`SteamMatchMakingServers002` (12), `STEAMUSERSTATS_INTERFACE_VERSION009` (14), `STEAMAPPS_INTERFACE_VERSION004` (16),
+`SteamNetworking004` (17) and `STEAMREMOTESTORAGE_INTERFACE_VERSION004` (18), and fails when one is null;
+`SteamAPI_Shutdown` calls slots 4, 1 and 22. The dll also names `SteamGameServer010`, `SteamGameServerStats001`,
+`SteamMasterServerUpdater001` and `SteamContentServer002` for servers, whose functions `limbo.exe` does not import.
+
+`legacy_sdk_specs.h` has the eight that were missing (010, 014, 008, 008, 009, 004, 004 and `SteamGameServer010`),
+generated from the adapter dump of Valve's `steamclient.dll`; no slot is without its words. The slots above are the
+ones the game's dll uses. Slot 11 of `SteamClient010` (the master server updater) stays a stub, as in 008.
+
+`old_client_probe.exe` calls all 24 slots of `SteamClient010` by number and checks the stack after each: 24 checks,
+0 failed on x86 and x64 under Wine. `steamclient_vtable_check.exe` builds all 150 versions on both.
 
 These `steam_api.dll`s predate the flat API, so their slot order has to come from decompiling the
 dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` exports.

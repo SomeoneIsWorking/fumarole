@@ -21,6 +21,25 @@ inline constexpr SlotSpec kSteamApps003Slots[] = {
 inline constexpr InterfaceSpec kSteamApps003{"ISteamApps", "STEAMAPPS_INTERFACE_VERSION003",
                                              kSteamApps003Slots};
 
+inline constexpr SlotSpec kSteamApps004Slots[] = {
+    {"BIsSubscribed", 0, false},
+    {"BIsLowViolence", 0, false},
+    {"Slot2", 0, false},
+    {"BIsVACBanned", 0, false},
+    {"GetCurrentGameLanguage", 0, false},
+    {"GetAvailableGameLanguages", 0, false},
+    {"BIsSubscribedApp", 1, false},
+    {"BIsDlcInstalled", 1, false},
+    {"GetEarliestPurchaseUnixTime", 1, false},
+    {"BIsSubscribedFromFreeWeekend", 0, false},
+    {"GetDLCCount", 0, false},
+    {"BGetDLCDataByIndex", 5, false},
+    {"InstallDLC", 1, false},
+    {"UninstallDLC", 1, false},
+};
+inline constexpr InterfaceSpec kSteamApps004{"ISteamApps", "STEAMAPPS_INTERFACE_VERSION004",
+                                             kSteamApps004Slots};
+
 inline constexpr SlotSpec kSteamApps005Slots[] = {
     {"BIsSubscribed", 0, false},
     {"BIsLowViolence", 0, false},
@@ -99,6 +118,35 @@ inline constexpr SlotSpec kSteamClient008Slots[] = {
 };
 inline constexpr InterfaceSpec kSteamClient008{"ISteamClient", "SteamClient008",
                                                kSteamClient008Slots};
+
+inline constexpr SlotSpec kSteamClient010Slots[] = {
+    {"CreateSteamPipe", 0, false},
+    {"BReleaseSteamPipe", 1, false},
+    {"ConnectToGlobalUser", 1, false},
+    {"CreateLocalUser", 2, false},
+    {"ReleaseUser", 2, false},
+    {"GetISteamUser", 3, false},
+    {"GetISteamGameServer", 3, false},
+    {"SetLocalIPBinding", 2, false},
+    {"GetISteamFriends", 3, false},
+    {"GetISteamUtils", 2, false},
+    {"GetISteamMatchmaking", 3, false},
+    {"Slot11", 3, false},
+    {"GetISteamMatchmakingServers", 3, false},
+    {"GetISteamGenericInterface", 3, false},
+    {"GetISteamUserStats", 3, false},
+    {"GetISteamGameServerStats", 3, false},
+    {"GetISteamApps", 3, false},
+    {"GetISteamNetworking", 3, false},
+    {"GetISteamRemoteStorage", 3, false},
+    {"RunFrame", 0, false},
+    {"GetIPCCallCount", 0, false},
+    {"SetWarningMessageHook", 1, false},
+    {"BShutdownIfAllPipesClosed", 0, false},
+    {"GetISteamHTTP", 3, false},
+};
+inline constexpr InterfaceSpec kSteamClient010{"ISteamClient", "SteamClient010",
+                                               kSteamClient010Slots};
 
 inline constexpr SlotSpec kSteamClient012Slots[] = {
     {"CreateSteamPipe", 0, false},
@@ -268,6 +316,45 @@ inline constexpr SlotSpec kSteamFriends005Slots[] = {
 };
 inline constexpr InterfaceSpec kSteamFriends005{"ISteamFriends", "SteamFriends005",
                                                 kSteamFriends005Slots};
+
+inline constexpr SlotSpec kSteamFriends008Slots[] = {
+    {"GetPersonaName", 0, false},
+    {"SetPersonaName", 1, false},
+    {"GetPersonaState", 0, false},
+    {"GetFriendCount", 1, false},
+    {"GetFriendByIndex", 3, true},
+    {"GetFriendRelationship", 2, false},
+    {"GetFriendPersonaState", 2, false},
+    {"GetFriendPersonaName", 2, false},
+    {"GetFriendGamePlayed", 3, false},
+    {"GetFriendPersonaNameHistory", 3, false},
+    {"HasFriend", 3, false},
+    {"GetClanCount", 0, false},
+    {"GetClanByIndex", 2, true},
+    {"GetClanName", 2, false},
+    {"GetClanTag", 2, false},
+    {"GetFriendCountFromSource", 2, false},
+    {"GetFriendFromSourceByIndex", 4, true},
+    {"IsUserInSource", 4, false},
+    {"SetInGameVoiceSpeaking", 3, false},
+    {"ActivateGameOverlay", 1, false},
+    {"ActivateGameOverlayToUser", 3, false},
+    {"ActivateGameOverlayToWebPage", 1, false},
+    {"Slot22", 1, false},
+    {"SetPlayedWith", 2, false},
+    {"ActivateGameOverlayInviteDialog", 2, false},
+    {"GetSmallFriendAvatar", 2, false},
+    {"GetMediumFriendAvatar", 2, false},
+    {"GetLargeFriendAvatar", 2, false},
+    {"RequestUserInformation", 3, false},
+    {"RequestClanOfficerList", 2, false},
+    {"GetClanOwner", 3, true},
+    {"GetClanOfficerCount", 2, false},
+    {"GetClanOfficerByIndex", 4, true},
+    {"Slot33", 0, false},
+};
+inline constexpr InterfaceSpec kSteamFriends008{"ISteamFriends", "SteamFriends008",
+                                                kSteamFriends008Slots};
 
 inline constexpr SlotSpec kSteamFriends011Slots[] = {
     {"GetPersonaName", 0, false},
@@ -498,6 +585,34 @@ inline constexpr SlotSpec kSteamGameServer009Slots[] = {
 inline constexpr InterfaceSpec kSteamGameServer009{"ISteamGameServer", "SteamGameServer009",
                                                    kSteamGameServer009Slots};
 
+inline constexpr SlotSpec kSteamGameServer010Slots[] = {
+    {"LogOnAnonymous", 0, false},
+    {"LogOff", 0, false},
+    {"BLoggedOn", 0, false},
+    {"BSecure", 0, false},
+    {"GetSteamID", 1, true},
+    {"SendUserConnectAndAuthenticate_DEPRECATED", 4, false},
+    {"CreateUnauthenticatedUserConnection", 1, true},
+    {"SendUserDisconnect_DEPRECATED", 2, false},
+    {"BUpdateUserData", 4, false},
+    {"Slot9", 8, false},
+    {"Slot10", 6, false},
+    {"SetSpectatorPort", 1, false},
+    {"SetGameTags", 1, false},
+    {"GetGameplayStats", 0, false},
+    {"GetServerReputation", 0, false},
+    {"RequestUserGroupStatus", 4, false},
+    {"GetPublicIP", 0, false},
+    {"SetGameData", 1, false},
+    {"UserHasLicenseForApp", 3, false},
+    {"GetAuthSessionTicket", 3, false},
+    {"BeginAuthSession", 4, false},
+    {"EndAuthSession", 2, false},
+    {"CancelAuthTicket", 1, false},
+};
+inline constexpr InterfaceSpec kSteamGameServer010{"ISteamGameServer", "SteamGameServer010",
+                                                   kSteamGameServer010Slots};
+
 inline constexpr SlotSpec kSteamGameServer011Slots[] = {
     {"InitGameServer", 6, false},
     {"SetProduct", 1, false},
@@ -703,6 +818,47 @@ inline constexpr SlotSpec kSteamMatchmaking007Slots[] = {
 inline constexpr InterfaceSpec kSteamMatchmaking007{"ISteamMatchmaking", "SteamMatchMaking007",
                                                     kSteamMatchmaking007Slots};
 
+inline constexpr SlotSpec kSteamMatchmaking008Slots[] = {
+    {"GetFavoriteGameCount", 0, false},
+    {"GetFavoriteGame", 7, false},
+    {"AddFavoriteGame", 6, false},
+    {"RemoveFavoriteGame", 5, false},
+    {"RequestLobbyList", 0, false},
+    {"AddRequestLobbyListStringFilter", 3, false},
+    {"AddRequestLobbyListNumericalFilter", 3, false},
+    {"AddRequestLobbyListNearValueFilter", 2, false},
+    {"AddRequestLobbyListFilterSlotsAvailable", 1, false},
+    {"AddRequestLobbyListDistanceFilter", 1, false},
+    {"AddRequestLobbyListResultCountFilter", 1, false},
+    {"GetLobbyByIndex", 2, true},
+    {"CreateLobby", 2, false},
+    {"JoinLobby", 2, false},
+    {"LeaveLobby", 2, false},
+    {"InviteUserToLobby", 4, false},
+    {"GetNumLobbyMembers", 2, false},
+    {"GetLobbyMemberByIndex", 4, true},
+    {"GetLobbyData", 3, false},
+    {"SetLobbyData", 4, false},
+    {"GetLobbyDataCount", 2, false},
+    {"GetLobbyDataByIndex", 7, false},
+    {"DeleteLobbyData", 3, false},
+    {"GetLobbyMemberData", 5, false},
+    {"SetLobbyMemberData", 4, false},
+    {"SendLobbyChatMsg", 4, false},
+    {"GetLobbyChatEntry", 7, false},
+    {"RequestLobbyData", 2, false},
+    {"SetLobbyGameServer", 6, false},
+    {"GetLobbyGameServer", 5, false},
+    {"SetLobbyMemberLimit", 3, false},
+    {"GetLobbyMemberLimit", 2, false},
+    {"SetLobbyType", 3, false},
+    {"SetLobbyJoinable", 3, false},
+    {"GetLobbyOwner", 3, true},
+    {"SetLobbyOwner", 4, false},
+};
+inline constexpr InterfaceSpec kSteamMatchmaking008{"ISteamMatchmaking", "SteamMatchMaking008",
+                                                    kSteamMatchmaking008Slots};
+
 inline constexpr SlotSpec kSteamMatchmakingServers001Slots[] = {
     {"Slot0", 4, false},       {"Slot1", 2, false},
     {"Slot2", 4, false},       {"Slot3", 4, false},
@@ -740,6 +896,21 @@ inline constexpr SlotSpec kSteamNetworking003Slots[] = {
 };
 inline constexpr InterfaceSpec kSteamNetworking003{"ISteamNetworking", "SteamNetworking003",
                                                    kSteamNetworking003Slots};
+
+inline constexpr SlotSpec kSteamNetworking004Slots[] = {
+    {"SendP2PPacket", 6, false},           {"IsP2PPacketAvailable", 2, false},
+    {"ReadP2PPacket", 5, false},           {"AcceptP2PSessionWithUser", 2, false},
+    {"CloseP2PSessionWithUser", 2, false}, {"GetP2PSessionState", 3, false},
+    {"CreateListenSocket", 4, false},      {"CreateP2PConnectionSocket", 5, false},
+    {"CreateConnectionSocket", 3, false},  {"DestroySocket", 2, false},
+    {"DestroyListenSocket", 2, false},     {"SendDataOnSocket", 4, false},
+    {"IsDataAvailableOnSocket", 2, false}, {"RetrieveDataFromSocket", 4, false},
+    {"IsDataAvailable", 3, false},         {"RetrieveData", 5, false},
+    {"GetSocketInfo", 5, false},           {"GetListenSocketInfo", 3, false},
+    {"GetSocketConnectionType", 1, false}, {"GetMaxPacketSize", 1, false},
+};
+inline constexpr InterfaceSpec kSteamNetworking004{"ISteamNetworking", "SteamNetworking004",
+                                                   kSteamNetworking004Slots};
 
 inline constexpr SlotSpec kSteamNetworkingSockets008Slots[] = {
     {"CreateListenSocketIP", 3, false},
@@ -2185,6 +2356,31 @@ inline constexpr SlotSpec kSteamUser012Slots[] = {
 };
 inline constexpr InterfaceSpec kSteamUser012{"ISteamUser", "SteamUser012", kSteamUser012Slots};
 
+inline constexpr SlotSpec kSteamUser014Slots[] = {
+    {"GetHSteamUser", 0, false},
+    {"BLoggedOn", 0, false},
+    {"GetSteamID", 1, true},
+    {"InitiateGameConnection_DEPRECATED", 7, false},
+    {"TerminateGameConnection_DEPRECATED", 2, false},
+    {"TrackAppUsageEvent", 4, false},
+    {"GetUserDataFolder", 2, false},
+    {"StartVoiceRecording", 0, false},
+    {"StopVoiceRecording", 0, false},
+    {"Slot9", 2, false},
+    {"Slot10", 8, false},
+    {"Slot11", 5, false},
+    {"GetAuthSessionTicket", 3, false},
+    {"BeginAuthSession", 4, false},
+    {"EndAuthSession", 2, false},
+    {"CancelAuthTicket", 1, false},
+    {"UserHasLicenseForApp", 3, false},
+    {"BIsBehindNAT", 0, false},
+    {"AdvertiseGame", 4, false},
+    {"RequestEncryptedAppTicket", 2, false},
+    {"GetEncryptedAppTicket", 3, false},
+};
+inline constexpr InterfaceSpec kSteamUser014{"ISteamUser", "SteamUser014", kSteamUser014Slots};
+
 inline constexpr SlotSpec kSteamUser016Slots[] = {
     {"GetHSteamUser", 0, false},
     {"BLoggedOn", 0, false},
@@ -2307,6 +2503,43 @@ inline constexpr SlotSpec kSteamUserStats006Slots[] = {
 };
 inline constexpr InterfaceSpec kSteamUserStats006{
     "ISteamUserStats", "STEAMUSERSTATS_INTERFACE_VERSION006", kSteamUserStats006Slots};
+
+inline constexpr SlotSpec kSteamUserStats009Slots[] = {
+    {"RequestCurrentStats", 0, false},
+    {"GetStatFloat", 2, false},
+    {"GetStatInt32", 2, false},
+    {"SetStatFloat", 2, false},
+    {"SetStatInt32", 2, false},
+    {"UpdateAvgRateStat", 4, false},
+    {"GetAchievement", 2, false},
+    {"SetAchievement", 1, false},
+    {"ClearAchievement", 1, false},
+    {"GetAchievementAndUnlockTime", 3, false},
+    {"StoreStats", 0, false},
+    {"GetAchievementIcon", 1, false},
+    {"GetAchievementDisplayAttribute", 2, false},
+    {"IndicateAchievementProgress", 3, false},
+    {"RequestUserStats", 2, false},
+    {"GetUserStatFloat", 4, false},
+    {"GetUserStatInt32", 4, false},
+    {"GetUserAchievement", 4, false},
+    {"GetUserAchievementAndUnlockTime", 5, false},
+    {"ResetAllStats", 1, false},
+    {"FindOrCreateLeaderboard", 3, false},
+    {"FindLeaderboard", 1, false},
+    {"GetLeaderboardName", 2, false},
+    {"GetLeaderboardEntryCount", 2, false},
+    {"GetLeaderboardSortMethod", 2, false},
+    {"GetLeaderboardDisplayType", 2, false},
+    {"DownloadLeaderboardEntries", 5, false},
+    {"DownloadLeaderboardEntriesForUsers", 4, false},
+    {"GetDownloadedLeaderboardEntry", 6, false},
+    {"UploadLeaderboardScore", 6, false},
+    {"AttachLeaderboardUGC", 4, false},
+    {"GetNumberOfCurrentPlayers", 0, false},
+};
+inline constexpr InterfaceSpec kSteamUserStats009{
+    "ISteamUserStats", "STEAMUSERSTATS_INTERFACE_VERSION009", kSteamUserStats009Slots};
 
 inline constexpr SlotSpec kSteamUserStats010Slots[] = {
     {"RequestCurrentStats", 0, false},
@@ -2434,26 +2667,32 @@ inline constexpr InterfaceSpec kSteamUtils006{"ISteamUtils", "SteamUtils006", kS
 
 inline constexpr const InterfaceSpec* kLegacy[] = {
     &kSteamApps003,
+    &kSteamApps004,
     &kSteamApps005,
     &kSteamApps006,
     &kSteamClient008,
+    &kSteamClient010,
     &kSteamClient012,
     &kSteamClient014,
     &kSteamClient015,
     &kSteamController007,
     &kSteamFriends005,
+    &kSteamFriends008,
     &kSteamFriends011,
     &kSteamFriends013,
     &kSteamFriends014,
     &kSteamGameServer009,
+    &kSteamGameServer010,
     &kSteamGameServer011,
     &kSteamGameServer013,
     &kSteamHTTP001,
     &kSteamInput001,
     &kSteamMasterServerUpdater001,
     &kSteamMatchmaking007,
+    &kSteamMatchmaking008,
     &kSteamMatchmakingServers001,
     &kSteamNetworking003,
+    &kSteamNetworking004,
     &kSteamNetworkingSockets008,
     &kSteamNetworkingUtils003,
     &kSteamRemoteStorage001,
@@ -2483,10 +2722,12 @@ inline constexpr const InterfaceSpec* kLegacy[] = {
     &kSteamUGC018,
     &kSteamUGC019,
     &kSteamUser012,
+    &kSteamUser014,
     &kSteamUser016,
     &kSteamUser017,
     &kSteamUser020,
     &kSteamUserStats006,
+    &kSteamUserStats009,
     &kSteamUserStats010,
     &kSteamUtils004,
     &kSteamUtils005,
