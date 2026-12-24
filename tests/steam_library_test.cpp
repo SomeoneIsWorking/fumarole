@@ -516,8 +516,24 @@ void depot_targets(Checks& checks) {
                   "one for Steam China is not");
 }
 
+void steam_build_system(Checks& checks) {
+    SteamInstall install;
+    install.depots.push_back({.depot_id = 11});
+    const auto system = [&install](const char* info) {
+        return record_of(install, kv::parse_text(info)).platform.os;
+    };
+    checks.expect(system("\"depots\"{\"11\"{}}") == "windows",
+                  "Steam's install of an app that names no system is a Windows one");
+    checks.expect(system("\"common\"{\"oslist\" \"macos\"} \"depots\"{\"11\"{}}") == "macos",
+                  "of one that names a system, that one");
+    checks.expect(system("\"common\"{\"oslist\" \"windows,linux\"} \"depots\"{\"11\"{}}") ==
+                      host_os(),
+                  "of one that names several, the host's");
+}
+
 int run(const stdfs::path& dir) {
     Checks checks;
+    steam_build_system(checks);
     depot_targets(checks);
     Machine placed(dir / "placing");
     placing(checks, placed);

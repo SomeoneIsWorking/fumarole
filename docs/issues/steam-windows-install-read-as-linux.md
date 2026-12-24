@@ -1,6 +1,6 @@
 # A Windows game Steam installed is refused as a Linux install
 
-Status: fixed (2026-12-04).
+Status: fixed (2026-12-04, again 2026-12-24).
 
 Found 2026-12-04 (Fedora desktop) while switching Painted Wall's Steam to fumarole, after the
 user's "You can switch fedora to fumarole too": Guacamelee! Super Turbo Championship Edition
@@ -30,3 +30,10 @@ failed on `names game.exe, which is not in ...`: app info names `game.exe`, the 
 name is missing, as Windows does. `fumarole launch 275390 --json` reads "Steam's windows install"
 and plans `...\DrinkBox_Game4\Game.exe`; under Wine the game then stops at
 [SteamClient014](steamclient-old-interfaces.md).
+
+## Again, 2026-12-24
+
+With a new data folder, `launch 3620` (Zuma's Revenge, in Steam's library) read "Steam's linux install" and ran
+`ZumasRevenge.exe` without Wine, which ended with 127. Neither its depot nor the app names a system; `list` and
+`install` take such an app as Windows (`account::app_oslist`), but `record_of` read only `common/oslist` and fell back to
+the host's. It asks `app_oslist` now (`steam_library_test`).

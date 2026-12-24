@@ -1,5 +1,6 @@
 #include "content/steam_installs.h"
 
+#include "account/licences.h"
 #include "content/platform.h"
 #include "fs/read_file.h"
 
@@ -170,7 +171,7 @@ InstallRecord record_of(const SteamInstall& install, const kv::Node& app_info) {
         }
     }
     if (record.platform.os.empty()) {
-        record.platform.os = one_os(app_info.text("common/oslist")).value_or(host_os());
+        record.platform.os = one_os(account::app_oslist(app_info)).value_or(host_os());
     }
     return record;
 }
