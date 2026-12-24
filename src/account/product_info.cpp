@@ -1,5 +1,6 @@
 #include "account/product_info.h"
 
+#include "account/pics_answer.h"
 #include "config/config.h"
 
 #include <steammessages_clientserver_appinfo.pb.h>
@@ -17,13 +18,10 @@ namespace fumarole::account {
 namespace {
 
 constexpr auto kPicsTimeout = std::chrono::seconds(60);
-// Package buffers carry a 4-byte change number before the binary KeyValues.
-constexpr size_t kPackageBufferPrefix = 4;
 
-std::vector<CMsgClientPICSProductInfoResponse>
-product_info(cm::Client& client, const CMsgClientPICSProductInfoRequest& request) {
+PicsAnswer product_info(cm::Client& client, const CMsgClientPICSProductInfoRequest& request) {
     auto job = client.start_job(cm::EMsg::ClientPICSProductInfoRequest, request);
-    std::vector<CMsgClientPICSProductInfoResponse> parts;
+    PicsAnswer parts;
     while (true) {
         parts.push_back(job->next(kPicsTimeout).parse<CMsgClientPICSProductInfoResponse>());
         if (!parts.back().response_pending()) {
@@ -62,7 +60,9 @@ std::map<std::uint32_t, kv::Node> ProductInfo::apps(std::span<const std::uint32_
     request.set_meta_data_only(true);
     std::map<std::uint32_t, std::string> texts;
     std::map<std::uint32_t, AppInfoVersion> wanted;
-    for (const auto& part : product_info(client_, request)) {
+    const PicsAnswer versions = product_info(client_, request);
+    check_names_apps(versions, app_ids);
+    for (const auto& part : versions) {
         for (const auto& app : part.apps()) {
             AppInfoVersion version{app.appid(), app.sha(), app.size()};
             if (std::optional<std::string> text = store_.kept(version)) {
@@ -125,29 +125,16 @@ kv::Node ProductInfo::app(std::uint32_t app_id) {
 
 std::map<std::uint32_t, kv::Node> ProductInfo::packages(std::span<const PackageRequest> packages) {
     CMsgClientPICSProductInfoRequest request;
+    std::vector<std::uint32_t> asked;
+    asked.reserve(packages.size());
     for (const PackageRequest& package : packages) {
+        asked.push_back(package.package_id);
         auto* entry = request.add_packages();
         entry->set_packageid(package.package_id);
         entry->set_access_token(package.access_token);
     }
     request.set_meta_data_only(false);
-    std::map<std::uint32_t, kv::Node> out;
-    for (const auto& part : product_info(client_, request)) {
-        for (const auto& package : part.packages()) {
-            if (package.missing_token() || package.buffer().size() <= kPackageBufferPrefix) {
-                lucent::warn("pics", "package {} came back without info", package.packageid());
-                continue;
-            }
-            std::span<const std::byte> bytes(
-                reinterpret_cast<const std::byte*>(package.buffer().data()) + kPackageBufferPrefix,
-                package.buffer().size() - kPackageBufferPrefix);
-            kv::Node root = kv::parse_binary(bytes);
-            if (!root.children.empty()) {
-                out[package.packageid()] = std::move(root.children.front());
-            }
-        }
-    }
-    return out;
+    return package_infos(product_info(client_, request), asked);
 }
 
 } // namespace fumarole::account

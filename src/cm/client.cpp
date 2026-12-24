@@ -50,6 +50,10 @@ Packet Job::next(std::chrono::milliseconds timeout) {
 }
 
 void Job::deliver(Packet packet) {
+    if (packet.emsg == EMsg::DestJobFailed) {
+        fail("Steam could not serve the request");
+        return;
+    }
     {
         std::lock_guard lock(mutex_);
         packets_.push_back(std::move(packet));

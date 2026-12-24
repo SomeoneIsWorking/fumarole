@@ -22,11 +22,11 @@ class ProductInfo {
 
     // App info roots ("appinfo") by app id; app access tokens are requested first. Only versions
     // the store does not hold are asked for, and those Steam names without their text come from its
-    // web host.
+    // web host. An answer that leaves an app out is an error.
     std::map<std::uint32_t, kv::Node> apps(std::span<const std::uint32_t> app_ids);
     // One app's info root; throws if Steam returns none.
     kv::Node app(std::uint32_t app_id);
-    // Package info (the package's own node) by package id; packages without info are absent.
+    // Package info by package id (`package_infos`).
     std::map<std::uint32_t, kv::Node> packages(std::span<const PackageRequest> packages);
 
   private:

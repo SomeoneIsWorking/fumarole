@@ -30,6 +30,19 @@ std::uint32_t to_u32(std::string_view text) {
 
 } // namespace
 
+std::vector<PackageRequest> active_packages(const CMsgClientLicenseList& list) {
+    if (list.licenses().empty()) {
+        throw std::runtime_error("Steam sent a licence list without licences; try again later");
+    }
+    std::vector<PackageRequest> packages;
+    for (const auto& licence : list.licenses()) {
+        if ((licence.flags() & kLicenceInactive) == 0) {
+            packages.push_back({licence.package_id(), licence.access_token()});
+        }
+    }
+    return packages;
+}
+
 Licences::Licences(Session& session) : session_(session), product_info_(session.client()) {
     resolve();
 }
@@ -43,13 +56,7 @@ bool Licences::obtain(std::uint32_t app_id) {
 
 void Licences::resolve() {
     const CMsgClientLicenseList& list = session_.licence_list();
-    std::vector<PackageRequest> requests;
-    for (const auto& licence : list.licenses()) {
-        if ((licence.flags() & kLicenceInactive) != 0) {
-            continue;
-        }
-        requests.push_back({licence.package_id(), licence.access_token()});
-    }
+    const std::vector<PackageRequest> requests = account::active_packages(list);
     active_packages_ = requests.size();
     for (const auto& [package_id, package] : product_info_.packages(requests)) {
         if (const kv::Node* apps = package.find("appids")) {

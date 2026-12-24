@@ -54,7 +54,8 @@
 - Licences: Steam sends `ClientLicenseList` after logon. Licences flagged pending, expired,
   cancelled or not activated are dropped; the rest are resolved to app ids from the `appids` of
   their PICS package info (binary KeyValues after a 4-byte prefix), using each licence's access
-  token.
+  token. A list without licences, or an answer that leaves out a package or an app asked for, is an
+  error (`pics_answer.*`), so a refused or limited request never reads as a smaller library.
 - Free licences: `Licences::obtain` asks for an app the account has no licence for with
   `ClientRequestFreeLicense` (EMsg 5572/5573). Steam grants it for a demo or a free-to-play game
   and sends the licence list again; for any other app `granted_appids` is empty.

@@ -24,6 +24,7 @@
 | `src/account/refresh_token.*` | A refresh token's own expiry, from its `exp` claim. |
 | `src/account/stored_sign_in.*` | The stored sign-in for a logon: none, run out, accepted, or refused for now or for too long. `tests/logon_refusal_test.cpp` checks it. |
 | `src/account/web_login.*` | The account's Steam web login (`steamLoginSecure`) from its refresh token, for `fumarole web-session`. See `docs/account.md`. |
+| `src/account/pics_answer.*` | What a PICS answer holds: package infos, and an error when it leaves out what was asked. |
 | `src/account/product_info.*` | PICS product info: app and package KeyValues, app access tokens. |
 | `src/account/app_info_store.*` | App info texts by checksum: kept in `<data>/appinfo`, else from Steam's web host. |
 | `src/account/licences.*` | Licences to owned app and depot ids (package info); app names; the systems an app ships for (`app_oslist`: its `common/oslist`, else its depots', else Windows). |

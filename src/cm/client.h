@@ -47,13 +47,13 @@ struct Packet {
 // Responses addressed to one job id; a request can be answered by several packets.
 class Job {
   public:
+    // The next answer; throws when none comes in time or the job failed.
     Packet next(std::chrono::milliseconds timeout);
-
-  private:
-    friend class Client;
+    // An answer from Steam. DestJobFailed, which has no body, fails the job.
     void deliver(Packet packet);
     void fail(const std::string& reason);
 
+  private:
     std::mutex mutex_;
     std::condition_variable ready_;
     std::deque<Packet> packets_;

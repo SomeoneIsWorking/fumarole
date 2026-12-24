@@ -24,6 +24,10 @@ struct AppInfo {
 // its common/oslist, else the systems its depots name, else Windows, as Steam takes such an app.
 std::string app_oslist(const kv::Node& app);
 
+// The packages of the list's active licences. Throws for a list without licences: Steam grants
+// every account its package 0, so such a list is no answer.
+std::vector<PackageRequest> active_packages(const CMsgClientLicenseList& list);
+
 // What the account owns: its active licences resolved to app ids through PICS package info.
 class Licences {
   public:

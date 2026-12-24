@@ -8,6 +8,7 @@ namespace fumarole::cm {
 enum class EMsg : std::uint16_t {
     Invalid = 0,
     Multi = 1,
+    DestJobFailed = 113,
     ServiceMethod = 146,
     ServiceMethodResponse = 147,
     ServiceMethodCallFromClient = 151,

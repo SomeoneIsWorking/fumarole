@@ -11,7 +11,8 @@ Owns the connection to a Steam connection manager (CM).
   `u32 length` + frame records, dispatched recursively.
 - Routing on the reader thread: a packet whose `jobid_target` names a live `Job` goes to that job
   (a job may receive several packets, as PICS does with `response_pending`); otherwise to a
-  one-shot `expect()` and to the `on()` handler for its EMsg.
+  one-shot `expect()` and to the `on()` handler for its EMsg. `DestJobFailed`, which has no body,
+  fails its job.
 - Service calls set `target_job_name` (`Service.Method#1`) and go out as
   `ServiceMethodCallFromClientNonAuthed` (before logon) or `ServiceMethodCallFromClient`.
 - Calls Steam routes to an app's back end (the leaderboard service) go out through

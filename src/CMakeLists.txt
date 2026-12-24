@@ -18,6 +18,7 @@ add_library(fumarole_session STATIC
     account/stored_sign_in.cpp
     account/session.cpp
     account/app_info_store.cpp
+    account/pics_answer.cpp
     account/product_info.cpp
     account/licences.cpp
     account/tickets.cpp
