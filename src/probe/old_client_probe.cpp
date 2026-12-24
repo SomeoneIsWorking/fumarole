@@ -131,7 +131,7 @@ int run(const char* dll_path, const char* empty_folder) {
         return 1;
     }
     auto create = reinterpret_cast<void*(__cdecl*)(const char*, int*)>(
-        reinterpret_cast<void*>(GetProcAddress(dll, "CreateInterface")));
+        GetProcAddress(dll, "CreateInterface"));
     void* client = create == nullptr ? nullptr : create("SteamClient010", nullptr);
     if (client == nullptr) {
         std::fprintf(stderr, "no SteamClient010\n");
