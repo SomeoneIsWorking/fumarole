@@ -40,6 +40,7 @@ macOS Wine.
 | Android on arm64 (`package --android`, openSU's app runs it) | partial: it builds against Android 9 and needs only Android's libc, libm, libdl and liblog; it has not run on a device yet ([plan](plans/android.md)) |
 | Inventory item definitions | missing: answered as not available |
 | `fumarole install` (depot choice, keys, request codes, manifests, parallel chunks, flags, resume) | verified: Snakebird (357300) Windows depot, 188 files byte-identical to Valve's install of the same manifest; Terraria (105600) Windows depot, 16017 files, interrupted and resumed (1495 chunks kept); about 4 MiB/s fetched on a ~5 MiB/s line |
+| Chunks from a copy nearby (`FUMAROLE_NEARBY`, `nearby_source.*`) | partial: right, wrong, missing and failing pieces covered by `nearby_source_test`; no real install from another device yet (openSU plan 526) |
 | `fumarole verify` | verified: 0 missing / 0 wrong on both; a flipped byte is reported and the next `install` refetches one chunk |
 | Steam's library shared with the desktop client (`install --library`, `move`, `libraries`, Steam's manifests written) | partial: on a made-up Steam with copies of real games, moves killed at many points, manifests, uninstall and the refusals while Steam runs hold (2026-12-24); no install or update from Steam into a real library yet, and the Steam client has not read a manifest fumarole wrote ([plan](plans/share-steams-library.md)) |
 | CDN auth tokens (403 from third-party CDNs) | missing: fails with the 403 |

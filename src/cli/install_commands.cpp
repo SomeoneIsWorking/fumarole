@@ -117,6 +117,7 @@ int installed(const Config& config, bool json) {
 int install(const Config& config, const InstallArguments& arguments) {
     const content::Installs installs = installs_here(config);
     content::InstallRequest request = arguments.request;
+    request.nearby = config.nearby();
     // Before the sign-in: a wrong folder is refused at once.
     if (request.library) {
         request.library = installs.libraries().resolve(*request.library);
@@ -139,14 +140,16 @@ int install(const Config& config, const InstallArguments& arguments) {
     content::Installer installer(session, installs, config.data_dir() / "apps");
     content::InstallReport report = installer.install(request);
     double seconds = std::max(report.seconds, 0.001);
-    lucent::info("install",
-                 "app {} installed: {} files, {} chunks fetched ({:.1f} MiB), {} already present, "
-                 "{:.1f} MiB written in {:.1f} s ({:.1f} MiB/s fetched)",
-                 report.record.app_id, report.totals.files, report.totals.chunks_fetched,
-                 static_cast<double>(report.totals.bytes_fetched) / kMegabyte,
-                 report.totals.chunks_present,
-                 static_cast<double>(report.totals.bytes_written) / kMegabyte, seconds,
-                 static_cast<double>(report.totals.bytes_fetched) / kMegabyte / seconds);
+    lucent::info(
+        "install",
+        "app {} installed: {} files, {} chunks fetched ({:.1f} MiB, {:.1f} of them from a nearby "
+        "copy), {} already present, "
+        "{:.1f} MiB written in {:.1f} s ({:.1f} MiB/s fetched)",
+        report.record.app_id, report.totals.files, report.totals.chunks_fetched,
+        static_cast<double>(report.totals.bytes_fetched) / kMegabyte,
+        static_cast<double>(report.totals.bytes_nearby) / kMegabyte, report.totals.chunks_present,
+        static_cast<double>(report.totals.bytes_written) / kMegabyte, seconds,
+        static_cast<double>(report.totals.bytes_fetched) / kMegabyte / seconds);
     if (arguments.json) {
         print_install_json(installs, report);
     }

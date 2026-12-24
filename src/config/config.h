@@ -71,6 +71,11 @@ class Config {
     const std::string& dll_overrides() const {
         return dll_overrides_;
     }
+    // FUMAROLE_NEARBY: the URL of a copy of the game being installed that is within reach, such as
+    // a paired openSU's; empty for none.
+    const std::string& nearby() const {
+        return nearby_;
+    }
     // PATH's directories, in order.
     const std::vector<std::filesystem::path>& search_path() const {
         return search_path_;
@@ -88,6 +93,7 @@ class Config {
     std::filesystem::path windows_binaries_dir_;
     std::filesystem::path native_binaries_dir_;
     std::vector<std::filesystem::path> search_path_;
+    std::string nearby_;
     std::string user_name_;
     std::string dll_overrides_;
 };

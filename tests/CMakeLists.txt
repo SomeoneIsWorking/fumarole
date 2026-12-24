@@ -37,3 +37,8 @@ add_executable(wine_command_test wine_command_test.cpp)
 target_link_libraries(wine_command_test PRIVATE fumarole_core)
 target_compile_options(wine_command_test PRIVATE -Wall -Wextra)
 add_test(NAME wine_command COMMAND wine_command_test "${CMAKE_CURRENT_BINARY_DIR}/wine-command")
+
+add_executable(nearby_source_test nearby_source_test.cpp)
+target_link_libraries(nearby_source_test PRIVATE fumarole_content fumarole_session)
+target_compile_options(nearby_source_test PRIVATE -Wall -Wextra)
+add_test(NAME nearby_source COMMAND nearby_source_test)

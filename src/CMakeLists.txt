@@ -55,7 +55,9 @@ add_library(fumarole_content STATIC
     content/cdn.cpp
     content/depot_download.cpp
     content/manifest_fetch.cpp
+    content/nearby_source.cpp
     workshop/item_sync.cpp
+    crypto/sha1.cpp
     fs/file_lock.cpp
     fs/random_access_file.cpp
 )
@@ -211,7 +213,6 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
 endif()
 
 add_library(fumarole_core STATIC
-    crypto/sha1.cpp
     fs/folder_copy.cpp
     cloud/save_locations.cpp
     cloud/cloud_paths.cpp

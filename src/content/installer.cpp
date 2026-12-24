@@ -163,7 +163,8 @@ InstallReport Installer::install(const InstallRequest& requested) {
 
     InstallReport report;
     auto start = std::chrono::steady_clock::now();
-    report.totals = fetch(depots, record.path, request, request.app_id);
+    NearbySource nearby(request.nearby);
+    report.totals = fetch(depots, record.path, request, request.app_id, &nearby);
     install_shared(info, request, licences);
     report.seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
@@ -209,7 +210,7 @@ void Installer::store_manifests(const InstallRecord& record, const kv::Node& app
 
 DownloadStats Installer::fetch(const std::vector<DepotChoice>& depots,
                                const std::filesystem::path& dir, const InstallRequest& request,
-                               std::uint32_t progress_app_id) const {
+                               std::uint32_t progress_app_id, NearbySource* nearby) const {
     ContentService service(session_.client());
     ServerPool servers(service.servers(session_.cell_id()), progress_app_id);
     std::uint64_t app_total = 0;
@@ -233,13 +234,14 @@ DownloadStats Installer::fetch(const std::vector<DepotChoice>& depots,
                                   .bytes_per_second = rate});
             };
         }
-        DownloadStats stats =
-            DepotDownload(manifest, key, dir, servers).run(kDownloadWorkers, depot_progress);
+        DownloadStats stats = DepotDownload(manifest, key, dir, servers, nearby)
+                                  .run(kDownloadWorkers, depot_progress);
         depots_done += manifest.original_size();
         totals.files += stats.files;
         totals.chunks_fetched += stats.chunks_fetched;
         totals.chunks_present += stats.chunks_present;
         totals.bytes_fetched += stats.bytes_fetched;
+        totals.bytes_nearby += stats.bytes_nearby;
         totals.bytes_written += stats.bytes_written;
     }
     return totals;

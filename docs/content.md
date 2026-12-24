@@ -40,6 +40,11 @@ side.
    The output must have the manifest's `cb_original` and Adler-32 seeded with 0 equal to its `crc`.
    Chunks are deduplicated by SHA-1 within a depot and fetched by 16 threads, each with its own
    keep-alive HTTP handle; every target `(file, offset)` is written with `pwrite`.
+   A copy nearby (`nearby_source.*`): with `FUMAROLE_NEARBY=<url>` each chunk of the app's own depots is
+   asked for first at `<url>/<file in the game>` with a `Range` for its bytes. Only a `206` of the right
+   size and SHA-1 counts; anything else comes from Steam. Four misses in a file end the asking for that
+   file, five failures to answer in a row end it for the install. openSU sets it to a server on the
+   device's loopback that reads a paired device's install.
 7. Files: directories are created, files created at their manifest size; afterwards permissions
    follow the flags (`0x20` executable: a+x; `0x8` read-only: no write bit), `0x200` symlinks
    point at the link target with `/` separators. Windows-only flags (hidden) are ignored. A file

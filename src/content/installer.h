@@ -30,6 +30,8 @@ struct InstallRequest {
     bool for_fumarole = false;
     // An update: throws when the build is not installed.
     bool only_installed = false;
+    // Where a copy of the game within reach is asked for its chunks (`NearbySource`); or empty.
+    std::string nearby;
     ReportProgress progress;
 
     [[nodiscard]] bool placed() const {
@@ -70,7 +72,8 @@ class Installer {
     std::filesystem::path default_path(const kv::Node& app_info, const std::string& os) const;
     // Downloads `depots` into `dir`, reporting progress for `progress_app_id`.
     DownloadStats fetch(const std::vector<DepotChoice>& depots, const std::filesystem::path& dir,
-                        const InstallRequest& request, std::uint32_t progress_app_id) const;
+                        const InstallRequest& request, std::uint32_t progress_app_id,
+                        NearbySource* nearby = nullptr) const;
     // The app's shared-install depots into their source app's install (`Steamworks Shared`), whose
     // record keeps every shared depot any game asked for.
     void install_shared(const kv::Node& app_info, const InstallRequest& request,

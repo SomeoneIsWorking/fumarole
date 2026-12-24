@@ -54,8 +54,8 @@ std::string link_target(std::string_view target) {
 } // namespace
 
 DepotDownload::DepotDownload(const Manifest& manifest, const DepotKey& key,
-                             std::filesystem::path dir, ServerPool& servers)
-    : manifest_(manifest), key_(key), dir_(std::move(dir)), servers_(servers) {
+                             std::filesystem::path dir, ServerPool& servers, NearbySource* nearby)
+    : manifest_(manifest), key_(key), dir_(std::move(dir)), servers_(servers), nearby_(nearby) {
 }
 
 DownloadStats DepotDownload::run(unsigned workers, const Progress& progress, lucent::StopToken stop,
@@ -116,6 +116,16 @@ void DepotDownload::plan() {
                  manifest_.depot_id(), stats_.files, jobs_.size(), stats_.chunks_present);
 }
 
+std::optional<std::vector<std::uint8_t>> DepotDownload::from_nearby(net::HttpClient& http,
+                                                                    const Job& job) const {
+    if (nearby_ == nullptr) {
+        return std::nullopt;
+    }
+    const Target& target = job.targets.front();
+    return nearby_->chunk(http, manifest_.files().Get(static_cast<int>(target.file)).filename(),
+                          target.offset, *job.chunk);
+}
+
 void DepotDownload::write(const Job& job, std::span<const std::uint8_t> data) const {
     for (const Target& target : job.targets) {
         const std::filesystem::path& path = paths_[target.file];
@@ -134,6 +144,7 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::St
     std::atomic<bool> failed{false};
     std::atomic<bool> ended{false};
     std::atomic<std::uint64_t> fetched{0};
+    std::atomic<std::uint64_t> nearby{0};
     std::atomic<std::uint64_t> written{0};
     std::mutex mutex;
     std::condition_variable finished_cv;
@@ -143,12 +154,20 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::St
     auto worker = [&] {
         try {
             CdnClient cdn(servers_);
+            net::HttpClient nearby_http;
             while (!failed && !ended && !stop.stop_requested()) {
                 std::size_t index = next++;
                 if (index >= jobs_.size()) {
                     break;
                 }
                 const Job& job = jobs_[index];
+                if (const auto data = from_nearby(nearby_http, job)) {
+                    write(job, *data);
+                    fetched += data->size();
+                    nearby += data->size();
+                    written += data->size() * job.targets.size();
+                    continue;
+                }
                 std::string body = cdn.chunk(manifest_.depot_id(), *job.chunk);
                 std::vector<std::uint8_t> data = decode_chunk(
                     std::span(reinterpret_cast<const std::uint8_t*>(body.data()), body.size()),
@@ -223,6 +242,7 @@ void DepotDownload::fetch(unsigned workers, const Progress& progress, lucent::St
     }
     stats_.chunks_fetched = jobs_.size();
     stats_.bytes_fetched = fetched;
+    stats_.bytes_nearby = nearby;
     stats_.bytes_written = written;
 }
 

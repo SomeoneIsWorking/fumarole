@@ -147,6 +147,7 @@ Config Config::from_environment() {
         config.windows_binaries_dir_ = configured_dir(windows);
     }
     config.dll_overrides_ = lucent::config::text(launch::kDllOverridesVariable);
+    config.nearby_ = lucent::config::text("FUMAROLE_NEARBY");
     config.search_path_ = split_search_path(lucent::config::text("PATH"));
 
 #ifndef _WIN32
