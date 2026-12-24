@@ -1,8 +1,8 @@
 # SteamClient015 and older are not served
 
 Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` is served (2026-12-16); `SteamClient009`
-(Lara Croft and the Guardian of Light) is open. LIMBO's `SteamClient010` set is served since 2026-12-24; its run
-is below. Escape Goat's `SteamUser017`, `SteamUtils006` and
+(Lara Croft and the Guardian of Light) is open. LIMBO's `SteamClient010` set is served since 2026-12-24 and the
+game reaches its title screen. Escape Goat's `SteamUser017`, `SteamUtils006` and
 `STEAMREMOTESTORAGE_INTERFACE_VERSION011` are served (2026-12-16,
 [escape-goat-no-window-umu](escape-goat-no-window-umu.md)).
 
@@ -55,6 +55,12 @@ ones the game's dll uses. Slot 11 of `SteamClient010` (the master server updater
 
 `old_client_probe.exe` calls all 24 slots of `SteamClient010` by number and checks the stack after each: 24 checks,
 0 failed on x86 and x64 under Wine. `steamclient_vtable_check.exe` builds all 150 versions on both.
+
+Proven on Fedora 2026-12-24, wine-staging 11.23, `wine_run 48000 --no-cloud-upload --keep local` with a scratch
+`FUMAROLE_DATA_DIR`, run `20261224-212909`: the log lists `SteamClient012` for the DRM, then the game's nine interfaces,
+no `unknown interface version`; `BIsSubscribed` is true, 13 achievements read, `savegame.txt` written and read back; the
+frame is the title screen ("Press any key to start"). In a new prefix the game needs Microsoft's shader compiler first:
+[limbo-needs-microsoft-d3dcompiler](limbo-needs-microsoft-d3dcompiler.md). Not yet run on the Mac.
 
 These `steam_api.dll`s predate the flat API, so their slot order has to come from decompiling the
 dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` exports.
