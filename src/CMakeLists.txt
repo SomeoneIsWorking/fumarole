@@ -5,6 +5,9 @@ add_library(fumarole_session STATIC
     fs/atomic_file.cpp
     fs/read_file.cpp
     fs/relative_path.cpp
+    crypto/hex.cpp
+    crypto/sha1.cpp
+    net/gunzip.cpp
     net/http_client.cpp
     cm/web_socket.cpp
     cm/directory.cpp
@@ -14,6 +17,7 @@ add_library(fumarole_session STATIC
     account/refresh_token.cpp
     account/stored_sign_in.cpp
     account/session.cpp
+    account/app_info_store.cpp
     account/product_info.cpp
     account/licences.cpp
     account/tickets.cpp
@@ -36,7 +40,7 @@ add_library(fumarole_session STATIC
 target_include_directories(fumarole_session PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(fumarole_session
     PUBLIC fumarole_steam_protobufs lucent::lucent
-    PRIVATE CURL::libcurl ZLIB::ZLIB)
+    PRIVATE CURL::libcurl MbedTLS::mbedcrypto ZLIB::ZLIB)
 
 if(ANDROID)
     target_sources(fumarole_session PRIVATE net/tls_roots_android.cpp)
@@ -48,7 +52,6 @@ endif()
 # may subscribe to an item while it runs.
 add_library(fumarole_content STATIC
     crypto/symmetric.cpp
-    crypto/hex.cpp
     content/manifest.cpp
     content/chunk.cpp
     content/content_service.cpp
@@ -57,7 +60,6 @@ add_library(fumarole_content STATIC
     content/manifest_fetch.cpp
     content/nearby_source.cpp
     workshop/item_sync.cpp
-    crypto/sha1.cpp
     fs/file_lock.cpp
     fs/random_access_file.cpp
 )

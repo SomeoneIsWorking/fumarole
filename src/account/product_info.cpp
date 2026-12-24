@@ -1,11 +1,15 @@
 #include "account/product_info.h"
 
+#include "config/config.h"
+
 #include <steammessages_clientserver_appinfo.pb.h>
 
 #include <lucent/log.h>
 
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fumarole::account {
@@ -30,7 +34,14 @@ product_info(cm::Client& client, const CMsgClientPICSProductInfoRequest& request
 
 } // namespace
 
+ProductInfo::ProductInfo(cm::Client& client)
+    : client_(client), store_(Config::from_environment().data_dir() / "appinfo") {
+}
+
 std::map<std::uint32_t, kv::Node> ProductInfo::apps(std::span<const std::uint32_t> app_ids) {
+    if (app_ids.empty()) {
+        return {};
+    }
     CMsgClientPICSAccessTokenRequest token_request;
     for (std::uint32_t app : app_ids) {
         token_request.add_appids(app);
@@ -48,17 +59,55 @@ std::map<std::uint32_t, kv::Node> ProductInfo::apps(std::span<const std::uint32_
         entry->set_appid(app);
         entry->set_access_token(token_of[app]);
     }
-    request.set_meta_data_only(false);
-    std::map<std::uint32_t, kv::Node> out;
+    request.set_meta_data_only(true);
+    std::map<std::uint32_t, std::string> texts;
+    std::map<std::uint32_t, AppInfoVersion> wanted;
     for (const auto& part : product_info(client_, request)) {
         for (const auto& app : part.apps()) {
-            if (app.buffer().empty()) {
-                continue;
+            AppInfoVersion version{app.appid(), app.sha(), app.size()};
+            if (std::optional<std::string> text = store_.kept(version)) {
+                texts.emplace(app.appid(), std::move(*text));
+            } else {
+                wanted.emplace(app.appid(), std::move(version));
             }
-            kv::Node root = kv::parse_text(app.buffer());
-            if (const kv::Node* info = root.find("appinfo")) {
-                out[app.appid()] = *info;
+        }
+    }
+    const std::size_t kept = texts.size();
+    if (!wanted.empty()) {
+        request.clear_apps();
+        for (const auto& [app, version] : wanted) {
+            auto* entry = request.add_apps();
+            entry->set_appid(app);
+            entry->set_access_token(token_of[app]);
+        }
+        request.set_meta_data_only(false);
+        for (const auto& part : product_info(client_, request)) {
+            for (const auto& app : part.apps()) {
+                const auto version = wanted.find(app.appid());
+                if (app.buffer().empty() || version == wanted.end()) {
+                    continue;
+                }
+                store_.keep(version->second, app.buffer());
+                texts.insert_or_assign(app.appid(), app.buffer());
+                wanted.erase(version);
             }
+        }
+    }
+    const std::size_t sent = texts.size() - kept;
+    std::vector<AppInfoVersion> left;
+    left.reserve(wanted.size());
+    for (auto& [app, version] : wanted) {
+        left.push_back(std::move(version));
+    }
+    texts.merge(store_.fetch(left));
+    lucent::info("appinfo", "{} apps: {} kept, {} from the CM, {} from the web", app_ids.size(),
+                 kept, sent, texts.size() - kept - sent);
+
+    std::map<std::uint32_t, kv::Node> out;
+    for (const auto& [app, text] : texts) {
+        kv::Node root = kv::parse_text(text);
+        if (const kv::Node* info = root.find("appinfo")) {
+            out[app] = *info;
         }
     }
     return out;

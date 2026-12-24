@@ -1,12 +1,11 @@
 #include "cm/client.h"
 
 #include "cm/directory.h"
+#include "net/gunzip.h"
 
 #include <steammessages_clientserver_login.pb.h>
 
 #include <lucent/log.h>
-
-#include <zlib.h>
 
 #include <cstring>
 #include <exception>
@@ -29,24 +28,6 @@ void append_u32(std::string& out, std::uint32_t value) {
     char bytes[4];
     std::memcpy(bytes, &value, 4);
     out.append(bytes, 4);
-}
-
-std::string gunzip(const std::string& data, size_t expected) {
-    std::string out(expected, '\0');
-    z_stream stream{};
-    if (inflateInit2(&stream, 16 + MAX_WBITS) != Z_OK) {
-        throw std::runtime_error("inflateInit2 failed");
-    }
-    stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(data.data()));
-    stream.avail_in = static_cast<uInt>(data.size());
-    stream.next_out = reinterpret_cast<Bytef*>(out.data());
-    stream.avail_out = static_cast<uInt>(out.size());
-    int rc = inflate(&stream, Z_FINISH);
-    inflateEnd(&stream);
-    if (rc != Z_STREAM_END || stream.total_out != expected) {
-        throw std::runtime_error("CMsgMulti payload did not inflate to its declared size");
-    }
-    return out;
 }
 
 constexpr std::uint64_t kAnonymousDesktopSteamId = 0x0110000100000000ULL;
@@ -302,7 +283,7 @@ void Client::handle_frame(std::string_view frame) {
     if (emsg == EMsg::Multi) {
         auto multi = packet.parse<CMsgMulti>();
         std::string payload = multi.size_unzipped() > 0
-                                  ? gunzip(multi.message_body(), multi.size_unzipped())
+                                  ? net::gunzip(multi.message_body(), multi.size_unzipped())
                                   : multi.message_body();
         size_t offset = 0;
         while (offset < payload.size()) {

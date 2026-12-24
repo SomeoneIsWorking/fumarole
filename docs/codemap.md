@@ -9,6 +9,7 @@
 | `src/kv/` | Valve KeyValues tree; text (VDF) and binary parsers; numbers in it. |
 | `src/crypto/symmetric.*` | Steam's symmetric decryption (ECB-wrapped IV, AES-256-CBC/PKCS7): saved login token, manifest names, depot chunks. |
 | `src/net/http_client.*` | Plain HTTP(S) GET over one reusable libcurl handle (CM directory, content servers). |
+| `src/net/gunzip.*` | Inflates gzip data of a declared size. |
 | `src/net/tls_roots*` | The system's root certificates for a curl handle, where libcurl's built-in place is not theirs (Android). |
 | `src/cm/web_socket.*` | WebSocket transport over libcurl, whole binary messages. |
 | `src/cm/directory.*` | CM server list from `ISteamDirectory/GetCMListForConnect`. |
@@ -24,6 +25,7 @@
 | `src/account/stored_sign_in.*` | The stored sign-in for a logon: none, run out, accepted, or refused for now or for too long. `tests/logon_refusal_test.cpp` checks it. |
 | `src/account/web_login.*` | The account's Steam web login (`steamLoginSecure`) from its refresh token, for `fumarole web-session`. See `docs/account.md`. |
 | `src/account/product_info.*` | PICS product info: app and package KeyValues, app access tokens. |
+| `src/account/app_info_store.*` | App info texts by checksum: kept in `<data>/appinfo`, else from Steam's web host. |
 | `src/account/licences.*` | Licences to owned app and depot ids (package info); app names; the systems an app ships for (`app_oslist`: its `common/oslist`, else its depots', else Windows). |
 | `src/account/tickets.*` | App ownership and encrypted app ticket requests, the ownership ticket layout and validity checks. |
 | `src/account/auth_tickets.*` | Auth session tickets: game connect token + session header + ownership ticket, registered by `ClientAuthList`. |

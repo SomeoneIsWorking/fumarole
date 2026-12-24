@@ -42,3 +42,8 @@ add_executable(nearby_source_test nearby_source_test.cpp)
 target_link_libraries(nearby_source_test PRIVATE fumarole_content fumarole_session)
 target_compile_options(nearby_source_test PRIVATE -Wall -Wextra)
 add_test(NAME nearby_source COMMAND nearby_source_test)
+
+add_executable(app_info_store_test app_info_store_test.cpp)
+target_link_libraries(app_info_store_test PRIVATE fumarole_session ZLIB::ZLIB)
+target_compile_options(app_info_store_test PRIVATE -Wall -Wextra)
+add_test(NAME app_info_store COMMAND app_info_store_test "${CMAKE_CURRENT_BINARY_DIR}/app-info-store")
