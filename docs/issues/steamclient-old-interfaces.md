@@ -1,7 +1,8 @@
 # SteamClient015 and older are not served
 
 Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` is served (2026-12-16); `SteamClient009`
-(Lara Croft and the Guardian of Light) is open. LIMBO's `SteamClient010` set is served since 2026-12-24 and the
+(Lara Croft and the Guardian of Light) is served since 2026-12-24; that game still ends by itself after signing in.
+LIMBO's `SteamClient010` set is served since 2026-12-24 and the
 game reaches its title screen. Escape Goat's `SteamUser017`, `SteamUtils006` and
 `STEAMREMOTESTORAGE_INTERFACE_VERSION011` are served (2026-12-16,
 [escape-goat-no-window-umu](escape-goat-no-window-umu.md)).
@@ -61,6 +62,12 @@ Proven on Fedora 2026-12-24, wine-staging 11.23, `wine_run 48000 --no-cloud-uplo
 no `unknown interface version`; `BIsSubscribed` is true, 13 achievements read, `savegame.txt` written and read back; the
 frame is the title screen ("Press any key to start"). In a new prefix the game needs Microsoft's shader compiler first:
 [limbo-needs-microsoft-d3dcompiler](limbo-needs-microsoft-d3dcompiler.md). Not yet run on the Mac.
+
+Lara Croft and the Guardian of Light (35130, 32-bit Windows build) names `SteamClient009`, `SteamUser013`,
+`SteamFriends006` and `STEAMUSERSTATS_INTERFACE_VERSION007` besides versions already served; the four are generated
+from the same dump, every slot with its words. Fedora 2026-12-24, wine-staging 11.23, `wine_run 35130`, run
+`20261224-234322`: its ten interfaces are served, it signs in and `BIsSubscribed(35130)` is true; the game then ends
+by itself with status 0 before a frame, cause not found yet.
 
 These `steam_api.dll`s predate the flat API, so their slot order has to come from decompiling the
 dll's accessors rather than `flat_api.py`'s `SteamAPI_<Interface>_<Method>` exports.
