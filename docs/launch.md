@@ -82,6 +82,14 @@ with `steamclient.so` (Native games, below). Any other build is refused
      through `cmd.exe /c`); exit codes 0, 1638, 1641 and 3010
      (`launcher/installer_status.h`) succeed, and the keys are created once the
      whole script succeeded. A failure stops the launch.
+   - The game's own install scripts (the files its manifests flag `0x100`) go to the launcher in
+     `FUMAROLE_REGISTRY_SCRIPTS`, in the same form, with the build's language in `FUMAROLE_APP_LANGUAGE`.
+     Only the registry values they name are applied (`launcher/script_registry.*`), before the game starts:
+     `Registry` once for a script, folder and language (kept under `HKCU\Software\fumarole\InstallScripts`), so a
+     setting the player changed since stays, and `Registry If Not Present` for what is missing at every start. A value with
+     `%CDKEY%` is left out. Their `Run Process` entries do not run
+     ([own-install-script-installers](issues/own-install-script-installers.md)). A game only Steam has a record of has no
+     manifests here, so its scripts are not read.
    - When there are scripts, the prefix's `system32` and `syswow64` links are first replaced by
      copies of what they point at (`WinePrefix::own_system_files`): a prefix Proton made links its
      DLLs into the Proton build's read-only files, which no installer can replace, and a delete

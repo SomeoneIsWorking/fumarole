@@ -176,7 +176,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         option = picked_option(arguments, info, record->platform, [&licences](std::uint32_t app) {
             return licences.owns(app);
         });
-        redistributables = content::redistributables_of(info, record->platform, store);
+        redistributables = content::redistributables_of(info, *record, installs);
         for (std::uint32_t depot : redistributables.missing) {
             lucent::warn("launch",
                          "app {}: redistributable depot {} is not installed; run `fumarole install "

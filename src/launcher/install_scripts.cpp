@@ -1,19 +1,16 @@
 #include "launcher/install_scripts.h"
 
 #include "kv/key_values.h"
-#include "launch/launcher_contract.h"
 #include "launch/pe_image.h"
 #include "launcher/dotnet_on_wine.h"
 #include "launcher/installer_status.h"
 #include "launcher/report.h"
+#include "launcher/script_file.h"
 #include "launcher/windows_host.h"
 
 #include <windows.h>
 
-#include <filesystem>
-#include <fstream>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,27 +19,6 @@ namespace fumarole::launcher {
 
 namespace {
 
-constexpr std::wstring_view kInstallDirToken = L"%INSTALLDIR%";
-
-std::wstring widen(std::string_view text) {
-    if (text.empty()) {
-        return {};
-    }
-    const int size =
-        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
-    std::wstring out(static_cast<size_t>(size), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), size);
-    return out;
-}
-
-std::wstring replace_all(std::wstring text, std::wstring_view token, const std::wstring& value) {
-    for (size_t at = text.find(token); at != std::wstring::npos;
-         at = text.find(token, at + value.size())) {
-        text.replace(at, token.size(), value);
-    }
-    return text;
-}
-
 bool ends_with_ascii_ci(std::wstring_view text, std::wstring_view suffix) {
     if (text.size() < suffix.size()) {
         return false;
@@ -50,29 +26,6 @@ bool ends_with_ascii_ci(std::wstring_view text, std::wstring_view suffix) {
     return CompareStringOrdinal(text.data() + text.size() - suffix.size(),
                                 static_cast<int>(suffix.size()), suffix.data(),
                                 static_cast<int>(suffix.size()), TRUE) == CSTR_EQUAL;
-}
-
-// A `hasrunkey` value, `HKEY_LOCAL_MACHINE\Software\...`, as a root and subkey.
-struct RegistryKey {
-    HKEY root = nullptr;
-    std::wstring path;
-};
-
-std::optional<RegistryKey> parse_key(const std::wstring& text) {
-    const size_t slash = text.find(L'\\');
-    if (slash == std::wstring::npos) {
-        return std::nullopt;
-    }
-    const std::wstring_view root(text.data(), slash);
-    RegistryKey key{nullptr, text.substr(slash + 1)};
-    if (root == L"HKEY_LOCAL_MACHINE") {
-        key.root = HKEY_LOCAL_MACHINE;
-    } else if (root == L"HKEY_CURRENT_USER") {
-        key.root = HKEY_CURRENT_USER;
-    } else {
-        return std::nullopt;
-    }
-    return key;
 }
 
 bool key_exists(const RegistryKey& key) {
@@ -224,14 +177,11 @@ bool run_entry(const kv::Node& entry, const std::wstring& install_dir) {
 
 bool run_script(const std::wstring& script, const std::wstring& install_dir,
                 bool game_uses_dotnet) {
-    std::ifstream file(std::filesystem::path(script), std::ios::binary);
-    if (!file) {
-        report(L"cannot read " + script);
+    const std::optional<std::string> text = script_text(script);
+    if (!text) {
         return false;
     }
-    std::ostringstream text;
-    text << file.rdbuf();
-    const kv::Node root = kv::parse_text(text.str());
+    const kv::Node root = kv::parse_text(*text);
     const kv::Node* entries = root.path("installscript/Run Process");
     if (entries == nullptr) {
         return true;
@@ -288,23 +238,14 @@ class ShimDialogsOff {
 } // namespace
 
 bool run_install_scripts(const std::wstring& spec, const std::wstring& game) {
-    std::vector<std::wstring> fields;
-    for (size_t start = 0;;) {
-        const size_t end = spec.find(launch::kInstallScriptsSeparator, start);
-        fields.push_back(spec.substr(start, end - start));
-        if (end == std::wstring::npos) {
-            break;
-        }
-        start = end + 1;
-    }
-    if (fields.size() % 2 != 0) {
-        note(L"malformed install scripts list");
+    const std::optional<std::vector<ScriptFile>> scripts = script_files(spec);
+    if (!scripts) {
         return false;
     }
     const ShimDialogsOff shim_dialogs_off;
     const bool game_uses_dotnet = launch::is_dotnet_program(game);
-    for (size_t i = 0; i < fields.size(); i += 2) {
-        if (!run_script(fields[i], fields[i + 1], game_uses_dotnet)) {
+    for (const ScriptFile& script : *scripts) {
+        if (!run_script(script.path, script.install_dir, game_uses_dotnet)) {
             return false;
         }
     }

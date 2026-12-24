@@ -188,7 +188,10 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         launcher/report.cpp
         launcher/windows_host.cpp
         launcher/install_scripts.cpp
+        launcher/script_file.cpp
+        launcher/script_registry.cpp
         launcher/dotnet_on_wine.cpp
+        launcher/registry_string.cpp
         launcher/msi_registration.cpp
         launcher/process_inject.cpp
         launcher/launch_job.cpp
@@ -211,6 +214,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     add_executable(popcap_prefix_check
         launcher/popcap_prefix_check.cpp
         launcher/popcap_prefix.cpp
+        launcher/registry_string.cpp
         launcher/registry_link.cpp
         launcher/report.cpp
         launch/popcap_wrapper.cpp
@@ -218,6 +222,18 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     target_link_libraries(popcap_prefix_check PRIVATE advapi32 user32 ntdll)
     target_include_directories(popcap_prefix_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(popcap_prefix_check PRIVATE ${_warnings})
+
+    # What the launcher writes from a game's own install script, on a made-up one.
+    add_executable(script_registry_check
+        launcher/script_registry_check.cpp
+        launcher/script_registry.cpp
+        launcher/registry_string.cpp
+        launcher/script_file.cpp
+        launcher/report.cpp
+        kv/key_values.cpp)
+    target_link_libraries(script_registry_check PRIVATE advapi32)
+    target_include_directories(script_registry_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(script_registry_check PRIVATE ${_warnings})
 
     # `fumarole launch` takes the Windows binaries from `windows/` beside the host executable.
     set(FUMAROLE_WINDOWS_STAGE_DIR "" CACHE PATH "The host build's windows/ directory")

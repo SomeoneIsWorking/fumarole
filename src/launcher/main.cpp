@@ -13,6 +13,7 @@
 #include "launcher/popcap_prefix.h"
 #include "launcher/process_inject.h"
 #include "launcher/report.h"
+#include "launcher/script_registry.h"
 #include "launcher/session_display.h"
 
 #include <windows.h>
@@ -123,6 +124,10 @@ int run_game(const std::wstring& game) {
         }
     }
 
+    if (const std::wstring scripts = environment_value(launch::kRegistryScriptsVariableW);
+        !scripts.empty()) {
+        write_script_registry(scripts, environment_value(launch::kAppLanguageVariableW));
+    }
     ready_popcap_prefix(game);
 
     const std::wstring here = own_directory();

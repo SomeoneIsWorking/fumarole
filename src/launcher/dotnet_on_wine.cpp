@@ -3,6 +3,7 @@
 #include "launch/wine_file_marker.h"
 
 #include "launcher/msi_registration.h"
+#include "launcher/registry_string.h"
 #include "launcher/report.h"
 #include "launcher/windows_host.h"
 
@@ -68,21 +69,6 @@ std::wstring windows_dir() {
     std::array<wchar_t, MAX_PATH> buffer{};
     UINT length = GetWindowsDirectoryW(buffer.data(), static_cast<UINT>(buffer.size()));
     return {buffer.data(), length};
-}
-
-std::optional<std::wstring> read_string(HKEY root, const wchar_t* key, const wchar_t* name) {
-    std::array<wchar_t, 256> buffer{};
-    DWORD size = sizeof buffer;
-    if (RegGetValueW(root, key, name, RRF_RT_REG_SZ, nullptr, buffer.data(), &size) !=
-        ERROR_SUCCESS) {
-        return std::nullopt;
-    }
-    return std::wstring(buffer.data());
-}
-
-bool write_string(HKEY root, const wchar_t* key, const wchar_t* name, const std::wstring& value) {
-    const DWORD bytes = static_cast<DWORD>(value.size() + 1) * static_cast<DWORD>(sizeof(wchar_t));
-    return RegSetKeyValueW(root, key, name, REG_SZ, value.c_str(), bytes) == ERROR_SUCCESS;
 }
 
 std::vector<std::wstring> wine_mono_products() {
@@ -219,7 +205,8 @@ bool prepare_for_dotnet() {
     if (!remove_wine_mono() || !forget_stand_ins() || !delete_placeholder_mscoree()) {
         return false;
     }
-    if (!write_string(HKEY_CURRENT_USER, kDllOverridesKey, L"mscoree", L"native")) {
+    if (write_registry_string(HKEY_CURRENT_USER, kDllOverridesKey, L"mscoree", L"native") !=
+        ERROR_SUCCESS) {
         report(L"cannot set mscoree native");
         return false;
     }
@@ -227,17 +214,17 @@ bool prepare_for_dotnet() {
 }
 
 DotnetWindowsScope::DotnetWindowsScope(DotnetVersion version)
-    : previous_(read_string(HKEY_CURRENT_USER, kWineKey, L"Version")) {
+    : previous_(read_registry_string(HKEY_CURRENT_USER, kWineKey, L"Version")) {
     const std::wstring windows =
         !lays_mscoree(version) ? L"win7" : (is_64bit_windows() ? L"winxp64" : L"winxp");
-    if (!write_string(HKEY_CURRENT_USER, kWineKey, L"Version", windows)) {
+    if (write_registry_string(HKEY_CURRENT_USER, kWineKey, L"Version", windows) != ERROR_SUCCESS) {
         report(L"cannot set the Windows version to " + windows);
     }
 }
 
 DotnetWindowsScope::~DotnetWindowsScope() {
     if (previous_) {
-        write_string(HKEY_CURRENT_USER, kWineKey, L"Version", *previous_);
+        write_registry_string(HKEY_CURRENT_USER, kWineKey, L"Version", *previous_);
     } else {
         RegDeleteKeyValueW(HKEY_CURRENT_USER, kWineKey, L"Version");
     }

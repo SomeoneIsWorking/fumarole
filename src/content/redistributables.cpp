@@ -34,11 +34,15 @@ std::optional<Manifest> installed_manifest(const InstallRecord& source, std::uin
 
 } // namespace
 
-Redistributables redistributables_of(const kv::Node& app_info, const Platform& platform,
-                                     const InstallStore& store) {
+Redistributables redistributables_of(const kv::Node& app_info, const InstallRecord& game,
+                                     const Installs& installs) {
+    const InstallStore& store = installs.store();
     Redistributables out;
-    for (const SharedDepot& shared : shared_depots(app_info, platform)) {
-        const std::optional<InstallRecord> source = store.load(shared.app_id, platform.os);
+    for (const auto& [depot, script] : installs.install_scripts(game)) {
+        out.own.push_back({game.path / fs::relative_path(script), game.path});
+    }
+    for (const SharedDepot& shared : shared_depots(app_info, game.platform)) {
+        const std::optional<InstallRecord> source = store.load(shared.app_id, game.platform.os);
         const std::optional<Manifest> manifest =
             source ? installed_manifest(*source, shared.depot_id, store) : std::nullopt;
         if (!source || !manifest) {

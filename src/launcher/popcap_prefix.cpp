@@ -2,6 +2,7 @@
 
 #include "launch/popcap_wrapper.h"
 #include "launcher/registry_link.h"
+#include "launcher/registry_string.h"
 #include "launcher/report.h"
 
 #include <windows.h>
@@ -52,15 +53,12 @@ bool has_accepted_gpu() {
 // Sets the value, or removes it when it is not `wanted`. A value that is not fumarole's stays.
 void keep_value(const std::wstring& key, const std::wstring& name, const std::wstring& value,
                 bool wanted) {
-    std::array<wchar_t, MAX_PATH> current{};
-    DWORD size = sizeof current;
-    const LONG found = RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name.c_str(), RRF_RT_REG_SZ,
-                                    nullptr, current.data(), &size);
+    const std::optional<std::wstring> current =
+        read_registry_string(HKEY_CURRENT_USER, key.c_str(), name.c_str());
     LONG error = ERROR_SUCCESS;
-    if (wanted && found == ERROR_FILE_NOT_FOUND) {
-        error = RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), name.c_str(), REG_SZ, value.c_str(),
-                                static_cast<DWORD>(value.size() + 1) * DWORD{sizeof(wchar_t)});
-    } else if (!wanted && found == ERROR_SUCCESS && value == current.data()) {
+    if (wanted && !current) {
+        error = write_registry_string(HKEY_CURRENT_USER, key.c_str(), name.c_str(), value);
+    } else if (!wanted && current == value) {
         error = RegDeleteKeyValueW(HKEY_CURRENT_USER, key.c_str(), name.c_str());
     }
     if (error != ERROR_SUCCESS) {

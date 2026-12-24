@@ -107,7 +107,7 @@
 | `src/launch/process_group.*` | A child started in its own process group or working directory, and waited for with stop signals passed on. |
 | `src/launch/prefix_session.*` | `prefix start\|stop`: the shared prefix's Wine session brought up and held (`--hold-prefix`), and ended (`wineserver -k`). |
 | `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
-| `src/content/redistributables.*` | The `installscript.vdf` files of an app's installed shared depots, and the depots it lists that are not installed. See `docs/content.md`. |
+| `src/content/redistributables.*` | The `installscript.vdf` files of an app's installed shared depots, the game's own scripts (the files its manifests flag `0x100`), and the shared depots it lists that are not installed. See `docs/content.md`. |
 | `src/launch/launcher_contract.h` | What the host and `fumarole-launch.exe` agree on: staged binary names, the install scripts variable. |
 | `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), folding in the old per-app prefixes, its own copies of linked system files, whether it holds Microsoft's mscoree and whether a Wine build will update it. |
 | `src/launch/prefix_update.*` | A prefix set up for a new Wine build in a session of its own, with mscoree off when it is Microsoft's. |
@@ -118,6 +118,9 @@
 | `src/launcher/active_process.*` | The prefix's `ActiveProcess` key: fumarole's paths, the live `pid` handed between launchers, a SteamStub game's per-pid view. |
 | `src/launcher/process_inject.*` | Loading a DLL into the suspended game (`CreateRemoteThread(LoadLibraryW)`), for the SteamStub shell. |
 | `src/launcher/owned_handle.h` | A Windows kernel handle closed when it goes. |
+| `src/launcher/registry_string.*` | Reading and writing a registry text value for the launcher. |
+| `src/launcher/script_file.*` | What reading an `installscript.vdf` takes: the host's list of scripts, a script's text, registry key names. |
+| `src/launcher/script_registry.*`, `script_registry_check.cpp` | The registry values a game's own install scripts name; `script_registry_check.exe <empty folder>` applies a made-up script and reads them back. See `docs/launch.md`. |
 | `src/launcher/install_scripts.*` | Steam's `installscript.vdf` `Run Process` entries, run once per `hasrunkey`. See `docs/launch.md`. |
 | `src/launch/pe_image.*` | Whether a PE file is a .NET program (CLR runtime header); shared by the host and fumarole-launch. |
 | `src/launch/child_process.*` | Running a host program with extra environment and waiting for its exit status. |

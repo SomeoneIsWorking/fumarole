@@ -47,6 +47,16 @@ constexpr std::pair<const char*, const char*> kBinaries[] = {
 constexpr const char* kStagedDir = "C:\\fumarole";
 constexpr int kSignalBase = 128;
 
+// `scripts` as the launcher takes them (launcher_contract.h).
+std::string script_list(const std::vector<content::InstallScript>& scripts) {
+    std::string list;
+    for (const content::InstallScript& entry : scripts) {
+        list += (list.empty() ? "" : "|") + wine_drive_path(entry.script) + "|" +
+                wine_drive_path(entry.install_dir);
+    }
+    return list;
+}
+
 // A name for one launch that no other launch in the prefix shares.
 std::string launch_token(std::uint32_t app_id) {
     std::random_device random;
@@ -294,13 +304,14 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                                 {kAppInstallDirVariable, wine_drive_path(record.path)},
                                 {kAppBuildIdVariable, record.build_id},
                                 {kLaunchTokenVariable, command.token}});
+    if (!redistributables.own.empty()) {
+        command.environment.emplace_back(kRegistryScriptsVariable,
+                                         script_list(redistributables.own));
+        command.environment.emplace_back(kAppLanguageVariable, record.platform.language);
+    }
     if (!redistributables.scripts.empty()) {
-        std::string scripts;
-        for (const content::InstallScript& entry : redistributables.scripts) {
-            scripts += (scripts.empty() ? "" : "|") + wine_drive_path(entry.script) + "|" +
-                       wine_drive_path(entry.install_dir);
-        }
-        command.environment.emplace_back(kInstallScriptsVariable, scripts);
+        command.environment.emplace_back(kInstallScriptsVariable,
+                                         script_list(redistributables.scripts));
         command.environment.emplace_back(kGameVariable, wine_drive_path(command.executable));
     }
     ready_prefix(command, !redistributables.scripts.empty());

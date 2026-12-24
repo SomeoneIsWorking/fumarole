@@ -28,6 +28,12 @@ inline constexpr const char* kAppBuildIdVariable = "FUMAROLE_APP_BUILD_ID";
 inline constexpr const char* kInstallScriptsVariable = "FUMAROLE_INSTALL_SCRIPTS";
 inline constexpr const wchar_t* kInstallScriptsVariableW = L"FUMAROLE_INSTALL_SCRIPTS";
 inline constexpr wchar_t kInstallScriptsSeparator = L'|';
+// The game's own install scripts, in the same form, and Steam's name of the game's language: the
+// registry values they name are written before the game starts.
+inline constexpr const char* kRegistryScriptsVariable = "FUMAROLE_REGISTRY_SCRIPTS";
+inline constexpr const wchar_t* kRegistryScriptsVariableW = L"FUMAROLE_REGISTRY_SCRIPTS";
+inline constexpr const char* kAppLanguageVariable = "FUMAROLE_APP_LANGUAGE";
+inline constexpr const wchar_t* kAppLanguageVariableW = L"FUMAROLE_APP_LANGUAGE";
 // The game's executable, which the scripts are judged by, also when the launcher starts it
 // through another program (FNA's loader).
 inline constexpr const char* kGameVariable = "FUMAROLE_GAME";
