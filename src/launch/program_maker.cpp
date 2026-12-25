@@ -162,7 +162,10 @@ void ProgramMaker::run(const content::InstallRecord& record, const WineCommand& 
     std::filesystem::create_directories(log_.parent_path());
     std::ofstream(log_, std::ios::trunc).close();
     std::ofstream said(log_, std::ios::binary | std::ios::app);
-    PipedChild child(words, environment, account::account_json(account) + "\n", log_);
+    // The program deletes it once read, and Steam's folder is emptied however this ends.
+    fs::write_file_atomically(steam_folder(ready.prefix) / kAccountFile,
+                              account::account_json(account) + "\n", fs::kPrivateFile);
+    PipedChild child(words, environment, "\n", log_);
     const auto deadline =
         std::chrono::steady_clock::now() + std::chrono::seconds(kProgramMakerSeconds) + kGrace;
     std::string reason;

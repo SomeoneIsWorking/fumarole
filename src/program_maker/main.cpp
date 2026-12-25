@@ -44,27 +44,36 @@ void wipe(std::string& secret) {
     secret.clear();
 }
 
-// The one line on stdin, read by the byte: what follows it stays for `watch_caller`.
-std::string account_line() {
-    std::string line;
-    line.reserve(kLongestAccount);
-    char byte = 0;
+// The line in the caller's file, which is gone afterwards.
+std::string account_line(const std::wstring& folder) {
+    const std::string name = launch::kAccountFile;
+    const std::wstring path = folder + L"\\" + std::wstring(name.begin(), name.end());
+    std::string line(kLongestAccount, '\0');
     DWORD count = 0;
-    while (line.size() < kLongestAccount &&
-           ReadFile(GetStdHandle(STD_INPUT_HANDLE), &byte, 1, &count, nullptr) != 0 && count == 1 &&
-           byte != '\n') {
-        line += byte;
+    {
+        const launcher::OwnedHandle file(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                                     nullptr, OPEN_EXISTING, 0, nullptr));
+        if (!file.valid() || ReadFile(file.get(), line.data(), static_cast<DWORD>(line.size()),
+                                      &count, nullptr) == 0) {
+            count = 0;
+        }
     }
+    DeleteFileW(path.c_str());
+    line.resize(count);
     return line;
 }
 
-// Sets `gone` once the caller has closed stdin.
+// Sets `gone` once the caller has closed stdin; never where there is no stdin.
 void watch_caller(const std::shared_ptr<std::atomic<bool>>& gone) {
     char byte = 0;
     DWORD count = 0;
+    bool watching = false;
     while (ReadFile(GetStdHandle(STD_INPUT_HANDLE), &byte, 1, &count, nullptr) != 0 && count == 1) {
+        watching = true;
     }
-    *gone = true;
+    if (watching) {
+        *gone = true;
+    }
 }
 
 // Whether a launcher or a holder has this Wine session (launcher/session_display.h).
@@ -128,7 +137,7 @@ int make(ValveLibrary& library, std::uint32_t app_id, const std::atomic<bool>& g
 }
 
 int run(const std::wstring& folder, std::uint32_t app_id) {
-    std::string line = account_line();
+    std::string line = account_line(folder);
     account::StoredAccount account = account::account_from_json(line);
     wipe(line);
     // Shared with a thread that may outlive this call.

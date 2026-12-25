@@ -157,9 +157,11 @@ content::InstallRecord game(const fs::path& install, std::uint64_t manifest) {
 // Stands in for Wine: checks what it is given as fumarole-make-program does and "makes" the
 // program from $MADE, or refuses.
 constexpr const char* kFakeWine = R"(#!/bin/sh
-read -r account
+read -r nothing
 client=$(printf '%s' "$2" | tr '\\' '/')
 client="$WINEPREFIX/drive_c/${client#C:/}"
+account=$(cat "$client/sign-in")
+stat -c %a "$client/sign-in" > "$SEEN.mode"
 printf '%s\n' "$*" > "$SEEN"
 printf '%s\n' "$account" >> "$SEEN"
 cat "$client/steamapps/appmanifest_7.acf" >> "$SEEN"
@@ -266,7 +268,8 @@ void check_making(const fs::path& root) {
     expect(seen.find("C:\\fumarole\\fumarole-make-program.exe C:\\fumarole\\steam 7\n") == 0 &&
                seen.substr(0, seen.find('\n')).find("secret") == std::string::npos &&
                seen.find("\"refresh_token\":\"secret-token\"") != std::string::npos,
-           "the account goes over stdin alone");
+           "the account goes through its file alone");
+    expect(read(root / "seen.mode") == "600\n", "the account's file is the player's own");
     expect(seen.find("\"checkguid\"") != std::string::npos &&
                seen.find("Game.exe") != std::string::npos &&
                seen.find("\"installdir\"\t\t\"My Game\"") != std::string::npos,

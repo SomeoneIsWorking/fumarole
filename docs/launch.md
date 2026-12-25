@@ -222,7 +222,7 @@ For such a game `launch` does, in this order:
    made for Steam's prefix), and Valve's client files (`ValveClient`: seven files of one pinned version, by byte range from
    Valve's public update server, each checked against a SHA-256 in the code) into `<data>/steam-client`.
 4. After the cloud sync and the prefix's setup, runs `fumarole-make-program.exe` in the prefix (`src/program_maker/`). It
-   loads Valve's 32-bit `steamclient.dll`, signs in with the stored account, which it gets over its stdin alone, asks for the
+   loads Valve's 32-bit `steamclient.dll`, signs in with the stored account, which it gets through a private file it deletes at once (programs under umu-run get no stdin), asks for the
    program and ends; its memory is free before the game starts. Its folder, `C:\fumarole\steam`, looks like a Steam
    with this one game installed. It is on C: because Steam's module opens it by its file index, which Wine finds by searching
    everything on the file system the drive's folder is on: on Z: that was all of `/home`. The same open took
