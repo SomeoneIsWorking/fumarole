@@ -313,6 +313,13 @@ void check_making(const fs::path& root) {
     fs::rename(steam / "config", steam / "old");
     fs::create_directories(steam / "config");
     expect(!programs.fit(prefix), "a Steam folder made anew does not");
+    const fs::path store = root / "data" / "made-programs" / "7" / "programs.vdf";
+    const std::string kept = read(store);
+    write(store, kept.substr(0, kept.find("\"folders\"")) + "}\n}\n");
+    expect(launch::MadePrograms(root / "data", record, names).has_sources() &&
+               !launch::MadePrograms(root / "data", record, names).fit(prefix),
+           "nor does a program whose folders were not noted");
+    write(store, kept);
     fs::remove(steam / "config");
     fs::rename(steam / "old", steam / "config");
     write(folder / "bin" / "Game.exe", program('x'));

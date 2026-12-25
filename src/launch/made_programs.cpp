@@ -169,7 +169,7 @@ bool MadePrograms::fit(const std::filesystem::path& prefix) const {
     const std::map<std::string, std::uint64_t> folders = checked_folders(prefix);
     return std::ranges::all_of(names_, [&](const std::string& name) {
         const Program* known = program(name);
-        return known != nullptr && same_build(*known) &&
+        return known != nullptr && same_build(*known) && !known->folders.empty() &&
                std::ranges::includes(folders, known->folders) && !known->made_sha1.empty() &&
                file_sha1(folder() / name) == known->made_sha1;
     });
