@@ -72,3 +72,8 @@ add_executable(child_start_test child_start_test.cpp)
 target_link_libraries(child_start_test PRIVATE fumarole_core fumarole_session)
 target_compile_options(child_start_test PRIVATE -Wall -Wextra)
 add_test(NAME child_start COMMAND child_start_test)
+
+add_executable(prefix_user_test prefix_user_test.cpp)
+target_link_libraries(prefix_user_test PRIVATE fumarole_core)
+target_compile_options(prefix_user_test PRIVATE -Wall -Wextra)
+add_test(NAME prefix_user COMMAND prefix_user_test "${CMAKE_CURRENT_BINARY_DIR}/prefix-user")

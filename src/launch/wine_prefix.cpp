@@ -1,5 +1,7 @@
 #include "launch/wine_prefix.h"
 
+#include "launch/merge_files.h"
+#include "launch/prefix_user.h"
 #include "launch/wine_file_marker.h"
 
 #include <lucent/log.h>
@@ -22,7 +24,6 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr std::string_view kProtonUser = "steamuser";
 // HKCU keys that are Wine's or Windows' own, not a game's.
 constexpr std::array<std::string_view, 5> kSystemKeys = {
     "Software\\\\Wine", "Software\\\\Microsoft", "Software\\\\Classes", "Software\\\\Policies",
@@ -31,57 +32,6 @@ constexpr std::array<std::string_view, 5> kSystemKeys = {
 std::string read_text(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-bool same_bytes(const fs::path& a, const fs::path& b) {
-    std::error_code error;
-    return fs::file_size(a, error) == fs::file_size(b, error) && read_text(a) == read_text(b);
-}
-
-// Moves every regular file under `from` to the same place under `to`; see adopt_app_prefixes.
-void merge_files(const fs::path& from, const fs::path& to, std::string_view origin) {
-    std::error_code error;
-    if (!fs::is_directory(from, error) || fs::is_symlink(from, error)) {
-        return;
-    }
-    std::vector<fs::path> files;
-    for (auto it = fs::recursive_directory_iterator(from, error);
-         !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
-        if (it->is_symlink(error)) {
-            it.disable_recursion_pending();
-        } else if (it->is_regular_file(error)) {
-            files.push_back(it->path());
-        }
-    }
-    std::size_t moved = 0;
-    std::size_t kept_older = 0;
-    for (const fs::path& file : files) {
-        const fs::path target = to / fs::relative(file, from);
-        fs::create_directories(target.parent_path(), error);
-        if (!fs::exists(target, error)) {
-            fs::rename(file, target, error);
-            ++moved;
-            continue;
-        }
-        if (same_bytes(file, target)) {
-            continue;
-        }
-        fs::path older = target;
-        older += ".older-" + std::string(origin);
-        if (fs::last_write_time(file, error) > fs::last_write_time(target, error)) {
-            fs::rename(target, older, error);
-            fs::rename(file, target, error);
-        } else {
-            fs::rename(file, older, error);
-        }
-        lucent::warn("prefix", "{} differs between prefixes; the newer stays, the older is {}",
-                     target.string(), older.filename().string());
-        ++kept_older;
-    }
-    if (moved + kept_older > 0) {
-        lucent::info("prefix", "{}: {} files moved to {}, {} older copies kept", from.string(),
-                     moved, to.string(), kept_older);
-    }
 }
 
 // `user.reg` as its header and its sections, each keyed by the text between `[` and `]`.
@@ -163,8 +113,7 @@ std::size_t registry_sections(const fs::path& prefix) {
 
 } // namespace
 
-void adopt_app_prefixes(const fs::path& prefixes, const fs::path& shared,
-                        const std::string& user_name) {
+void adopt_app_prefixes(const fs::path& prefixes, const fs::path& shared) {
     std::error_code error;
     std::vector<fs::path> apps;
     if (fs::is_directory(prefixes, error)) {
@@ -200,12 +149,6 @@ void adopt_app_prefixes(const fs::path& prefixes, const fs::path& shared,
     if (fs::is_directory(prefixes, error) && fs::is_empty(prefixes, error)) {
         fs::remove(prefixes, error);
     }
-    const fs::path users = shared / "drive_c" / "users";
-    if (!user_name.empty() && user_name != kProtonUser &&
-        fs::is_directory(users / kProtonUser, error) && !fs::is_symlink(users / user_name, error) &&
-        fs::is_directory(users / user_name, error)) {
-        merge_files(users / user_name, users / kProtonUser, user_name);
-    }
 }
 
 WinePrefix::WinePrefix(fs::path root, std::string user_name)
@@ -214,8 +157,13 @@ WinePrefix::WinePrefix(fs::path root, std::string user_name)
 
 WinePrefix WinePrefix::shared(const fs::path& data_dir, std::string user_name) {
     WinePrefix prefix(data_dir / "prefix", std::move(user_name));
-    adopt_app_prefixes(data_dir / "prefixes", prefix.root_, prefix.user_name_);
+    adopt_app_prefixes(data_dir / "prefixes", prefix.root_);
+    join_user_folders(prefix.root_ / "drive_c" / "users", prefix.user_name_);
     return prefix;
+}
+
+void WinePrefix::own_user_folders() const {
+    make_user_folders(root_ / "drive_c" / "users", user_name_);
 }
 
 bool WinePrefix::has_microsoft_mscoree() const {
@@ -273,11 +221,7 @@ void WinePrefix::own_system_files() const {
 }
 
 cloud::WindowsFolders WinePrefix::folders(const fs::path& install) const {
-    const fs::path users = root_ / "drive_c" / "users";
-    std::error_code error;
-    const fs::path user = fs::is_directory(users / kProtonUser, error) || user_name_.empty()
-                              ? users / kProtonUser
-                              : users / user_name_;
+    const fs::path user = user_folder(root_ / "drive_c" / "users", user_name_);
     const fs::path appdata = user / "AppData";
     return cloud::WindowsFolders{
         .documents = user / "Documents",

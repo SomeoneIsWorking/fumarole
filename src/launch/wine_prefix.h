@@ -12,16 +12,20 @@ namespace fumarole::launch {
 class WinePrefix {
   public:
     // The shared prefix. The first use folds in the per-app prefixes (`<data>/prefixes/<appid>`)
-    // earlier versions made (`adopt_app_prefixes`).
+    // earlier versions made (`adopt_app_prefixes`), and every use sees to it that each Wine's name
+    // for the user leads to one folder (`join_user_folders`).
     static WinePrefix shared(const std::filesystem::path& data_dir, std::string user_name);
 
     const std::filesystem::path& root() const {
         return root_;
     }
     // The user's folders, also before Wine has made them; `install` is the game's install folder.
-    // The user is the one Wine named: `steamuser` under Proton's Wine, else the login name.
+    // The same folder whichever Wine runs the game.
     cloud::WindowsFolders folders(const std::filesystem::path& install) const;
 
+    // Before Wine starts: the user has folders of its own, so a plain Wine links none of them to
+    // the player's (`make_user_folders`).
+    void own_user_folders() const;
     // Makes `system32` and `syswow64` hold their own files: a link into a runner's build (Proton
     // links the prefix's DLLs into its read-only files) becomes a copy of what it points at, so an
     // installer can replace it and nothing run in the prefix reaches the runner's files.
@@ -43,9 +47,7 @@ class WinePrefix {
 // most registry settings becomes `shared` when that does not exist yet. From each other one, the
 // files under `drive_c/users` and `drive_c/ProgramData` move across (symlinks to host folders are
 // left; of two different files the newer stays and the older is kept as `<name>.older-<appid>`),
-// and its HKCU `Software` keys that `shared` lacks are added to its `user.reg`. Then files under a
-// user named after the login move to Proton's `steamuser` when Wine named the user that.
-void adopt_app_prefixes(const std::filesystem::path& prefixes, const std::filesystem::path& shared,
-                        const std::string& user_name);
+// and its HKCU `Software` keys that `shared` lacks are added to its `user.reg`.
+void adopt_app_prefixes(const std::filesystem::path& prefixes, const std::filesystem::path& shared);
 
 } // namespace fumarole::launch

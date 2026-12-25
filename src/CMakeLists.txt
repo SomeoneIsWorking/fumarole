@@ -302,6 +302,8 @@ add_library(fumarole_core STATIC
     content/updates.cpp
     content/verifier.cpp
     launch/launch_option.cpp
+    launch/merge_files.cpp
+    launch/prefix_user.cpp
     launch/wine_prefix.cpp
     launch/wine_file_marker.cpp
     launch/pe_image.cpp

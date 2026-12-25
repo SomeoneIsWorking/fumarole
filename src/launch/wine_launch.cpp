@@ -262,6 +262,7 @@ WineCommand WineLauncher::prefix_command(const WineLaunchRequest& request) const
 
 void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_files) const {
     const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
+    prefix.own_user_folders();
     stage_binaries(command.prefix);
     // The install scripts replace system files, which must not be links into the runner.
     if (owns_system_files) {
