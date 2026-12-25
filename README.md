@@ -70,6 +70,7 @@ For another program's package, `uv run --frozen python -m tools.fumarole_tools.p
                                 # host's own macOS or Linux build natively) with fumarole's steamclient,
                                 # sync again after it exits;
                                 # --json prints the command and environment instead of running it
+                                # (no dry run: the prefix is updated and the cloud synced as for a launch)
 
 `auth --from-steam` reads the desktop client's own saved login (the most-recent account in
 `loginusers.vdf` and its `local.vdf` ConnectCache refresh token); it is read-only and never starts,

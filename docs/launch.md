@@ -48,7 +48,9 @@ with `steamclient.so` (Native games, below). Any other build is refused
      `Desktop` and the like, which a plain Wine would link to the player's. A prefix with a folder
      for each name has the login's merged into `steamuser`'s once (of two different files the newer
      stays, the older is `<name>.older-<login>`), what games wrote through its links copied from the
-     player's folders, and the rest kept as `<login>.before-joined`. The first use folds in the per-app prefixes `<data>/prefixes/<appid>` that
+     player's folders, and the rest kept as `<login>.before-joined`:
+     links, empty folders and files `steamuser` has the same of. It stays until the player deletes it or the
+     prefix, which they can once their games show their saves; nothing reads it. The first use folds in the per-app prefixes `<data>/prefixes/<appid>` that
      earlier versions made: the one with the most registry settings becomes the shared prefix, the
      others' `drive_c/users` and `drive_c/ProgramData` files move across (of two different files
      the newer stays, the older is kept as `<name>.older-<appid>`) with their HKCU `Software`
@@ -209,8 +211,9 @@ with `steamclient.so` (Native games, below). Any other build is refused
 4. Without `--json` Wine runs as a child in that directory with that environment and the host waits
    for it; then it signs in again as the launch's client instance, syncs the cloud (no uploads or
    deletes with `--no-cloud-upload`) and signals the exit sync, also after a crash. `launch` exits
-   with Wine's status (128 + signal when killed). With `--json` it prints the plan and exits, so
-   openSU runs it with its own runner and then runs `fumarole cloud <appid> --exited`:
+   with Wine's status (128 + signal when killed). With `--json` it prints the plan and exits, for
+   a program that runs the game itself and then `fumarole cloud <appid> --exited`. It is no dry run:
+   everything before the game has happened, the prefix updated and joined, the cloud synced:
 
        {"app_id":357300,"executable":"...","working_dir":"...","prefix":"...","log":"...",
         "command":["/usr/bin/wine","C:\\fumarole\\fumarole-launch.exe","Z:\\...\\Snakebird.exe"],
