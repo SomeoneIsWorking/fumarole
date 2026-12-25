@@ -1,9 +1,9 @@
-"""Install the built fumarole for this user, so other programs (openSU) find it on PATH.
+"""Build fumarole and install it for this user, so other programs (openSU) find it on PATH.
 
 Copies build/agent/src/fumarole, the Windows steamclient beside it (`windows/`) and this OS's own
 (`macos/` on macOS, `linux/` on Linux) into `<prefix>/libexec/fumarole`, then links
-`<prefix>/bin/fumarole` to it; `fumarole launch` finds them beside its resolved executable. Run
-after a build; a running fumarole keeps its copy.
+`<prefix>/bin/fumarole` to it; `fumarole launch` finds them beside its resolved executable. A
+running fumarole keeps its copy.
 
 Usage: install.py [--prefix DIR]   (default ~/.local)
 """
@@ -16,6 +16,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from bootstrap import build_all
+
 ROOT = Path(__file__).resolve().parents[2]
 BUILT = ROOT / "build" / "agent" / "src"
 
@@ -23,8 +25,6 @@ BUILT = ROOT / "build" / "agent" / "src"
 def install(prefix: Path) -> Path:
     program = BUILT / "fumarole"
     windows = BUILT / "windows"
-    if not program.is_file() or not windows.is_dir():
-        raise SystemExit(f"no built fumarole with its windows/ in {BUILT}; build it first")
     home = prefix / "libexec" / "fumarole"
     staged = prefix / "libexec" / "fumarole.new"
     if staged.exists():
@@ -33,11 +33,9 @@ def install(prefix: Path) -> Path:
     shutil.copy2(program, staged / "fumarole")
     shutil.copytree(windows, staged / "windows")
     if sys.platform == "darwin":
-        native, built = "macos", Path("macos") / "steamclient.dylib"
+        native = "macos"
     else:
-        native, built = "linux", Path("linux") / "linux64" / "steamclient.so"
-    if not (BUILT / built).is_file():
-        raise SystemExit(f"no {built} in {BUILT}; run bootstrap.py first")
+        native = "linux"
     shutil.copytree(BUILT / native, staged / native)
     old = prefix / "libexec" / "fumarole.old"
     if old.exists():
@@ -59,6 +57,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--prefix", type=Path, default=Path(os.path.expanduser("~/.local")))
     args = parser.parse_args()
+    build_all()
     link = install(args.prefix)
     print(f"installed {link} -> {link.resolve()}")
     return 0

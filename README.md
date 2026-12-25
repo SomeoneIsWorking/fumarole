@@ -76,7 +76,7 @@ For another program's package, `uv run --frozen python -m tools.fumarole_tools.p
 changes or signs out that client. The refresh token lives in `$XDG_CONFIG_HOME/fumarole/account`
 (mode 0600) and is printed only by `auth --export`, for a pipe into another machine's `auth --import`.
 
-`uv run --frozen python -m tools.fumarole_tools.install` copies the built fumarole and its Windows
+`uv run --frozen python -m tools.fumarole_tools.install` builds and copies fumarole and its Windows
 steamclient (and the host's own: `macos/steamclient.dylib`, or `linux/linux64` and `linux32`
 `steamclient.so`) into `~/.local/libexec/fumarole` and links `~/.local/bin/fumarole`, so openSU
 finds it and lists the installs `installed --json` marks `"launchable"` as Steam games it launches.

@@ -4,7 +4,7 @@ The program carries its libraries, so it needs only the C library of its build i
 newer. Beside it are the steamclients `bootstrap.py` built for Windows games and for this system's own,
 and the licences of everything inside. Writes build/package/fumarole and
 build/package/fumarole-<commit>-linux-x86_64.tar.xz with its .sha256, and prints that checksum, by which
-openSU's packages pin it. Run bootstrap.py first; refuses a tree with uncommitted changes.
+openSU's packages pin it. Builds all of it first; refuses a tree with uncommitted changes.
 
 With --android it is the program for Android on arm64, named libfumarole.so as an app may only execute
 what is in its native library folder, with the Windows files and the licences:
@@ -23,7 +23,7 @@ import sys
 import tarfile
 from pathlib import Path
 
-from bootstrap import configure_and_build
+from bootstrap import build_all, configure_and_build
 from tools.fumarole_tools import deps
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,9 +67,6 @@ def build_program(name: str, toolchain: deps.Toolchain, extra: list[str]) -> Pat
 
 def new_home() -> Path:
     """The package's directory, holding the Windows files so far."""
-    missing = [name for name in WINDOWS_FILES if not (STAGED / "windows" / name).is_file()]
-    if missing:
-        raise SystemExit(f"no {', '.join(missing)} in {STAGED / 'windows'}; run bootstrap.py first")
     home = OUT / "fumarole"
     if home.exists():
         shutil.rmtree(home)
@@ -86,8 +83,6 @@ def strip(*programs: Path) -> None:
 
 def stage_linux() -> Path:
     linux = STAGED / "linux"
-    if not (linux / "linux64" / "steamclient.so").is_file():
-        raise SystemExit(f"no steamclients in {linux}; run bootstrap.py first")
     program = build_program("standalone", deps.LINUX_X64, [])
     home = new_home()
     shutil.copy2(program, home / "fumarole")
@@ -147,6 +142,7 @@ def main() -> int:
     if not sys.platform.startswith("linux"):
         raise SystemExit("packages are built on Linux only so far")
     version = commit(args.allow_dirty)
+    build_all()
     if args.android:
         archive(stage_android(), version, "android-arm64")
     else:

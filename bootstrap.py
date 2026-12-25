@@ -41,13 +41,8 @@ def configure_and_build(
     toolchain.run(["cmake", "--build", str(build_dir)])
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="run.sh",
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.parse_args(argv)
+def build_all() -> None:
+    """The host program and every file that goes beside it."""
     configure_and_build(ROOT / "build" / "agent", deps.HOST, [])
     protoc = deps.prefix_of(deps.PROTOBUF, deps.HOST) / "bin" / "protoc"
     # Beside the host executable, where `fumarole launch` looks for them.
@@ -81,6 +76,16 @@ def main(argv: list[str] | None = None) -> int:
                 f"-DFUMAROLE_MACOS_STAGE_DIR={ROOT / 'build' / 'agent' / 'src' / 'macos'}",
             ],
         )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="run.sh",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.parse_args(argv)
+    build_all()
     return 0
 
 
