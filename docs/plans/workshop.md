@@ -44,3 +44,6 @@ stood still at the publisher's logo, before its menu.
 Still to show: the items on screen in a game's own mod list (Hello Neighbor's Modding), and `UGCDownload` with
 `UGCRead`, whose one try met a broken handshake before the repeated asking was added. It needs a subscribed item
 that is one uploaded file; the account's one item of Hello Neighbor is a depot's (2026-12-25).
+
+Two hidden runs of Hello Neighbor on 2026-12-25 (Return, then a virtual pad's A) stayed at "press to continue": the
+title took neither, so its Modding list has to be opened by hand.
