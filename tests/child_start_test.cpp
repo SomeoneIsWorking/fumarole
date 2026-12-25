@@ -37,7 +37,7 @@ int main() {
         sigset_t mask;
         ::pthread_sigmask(SIG_SETMASK, nullptr, &mask);
         for (const int signal : launch::kStopSignals) {
-            blocked += ::sigismember(&mask, signal);
+            blocked += sigismember(&mask, signal);
         }
         while (!stop) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));

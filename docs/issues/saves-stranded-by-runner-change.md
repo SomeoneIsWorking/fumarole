@@ -54,4 +54,20 @@ arm64), GE-Proton 11-19 took `prefix-x86_64`, then each started once more. Each 
 its own user name, `reg query` gave the value the other Wine had written last, and `user.reg.older` kept the replaced
 ones. No old Wine was started to carry them.
 
-Not shown: the Mac's own builds, and a second prefix under a wrapper such as umu-run.
+Not shown: a second prefix under a wrapper such as umu-run.
+
+## On the M2 Mac, a copy of the player's prefix, 2026-12-25
+
+The copy was made by the arm64 Wine (`wine-arm64-1a76d2f-fex-abc1333`); the other build was `GE-Proton11-12-macos-14`.
+
+- Under the arm64 Wine `steamuser` leads to the login's folder, every save stays, and LIMBO draws its picture.
+- GE-Proton takes `prefix-x86_64`. Files each Wine wrote into `Documents` were seen by the other, a registry value
+  written last by one was read by the other, Tacklebox's 18 values came across, and nothing landed in the player's
+  own `Documents`.
+- Open: making `prefix-x86_64` took 435 s and left `syswow64` empty, so 32-bit programs and the prefix's holder ended with
+  status 53. `update_prefix` starts `wineboot` without turning Mono off; this Wine carries no Mono and waits in
+  `control.exe appwiz.cpl install_mono`. It does the same without fumarole. With `WINEDLLOVERRIDES='mscoree=d;mshtml=d'`
+  the start took 11 s, `syswow64` was filled and the session came up. A failed update is not noticed: the half-made
+  prefix is used again at the next start.
+- Not tried: a prefix GE-Proton made, opened by the arm64 Wine (waits for geproton-mac issue 12), and a game drawn from
+  `prefix-x86_64`.
