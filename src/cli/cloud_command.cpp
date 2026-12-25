@@ -64,7 +64,11 @@ int cloud_files(const Config& config, const CloudArguments& arguments) {
         cloud::back_up(service, arguments.app_id, *arguments.backup);
         return 0;
     }
-    kv::Node info = account::ProductInfo(client).app(arguments.app_id);
+    return sync_cloud(config, arguments, session);
+}
+
+int sync_cloud(const Config& config, const CloudArguments& arguments, account::Session& session) {
+    kv::Node info = account::ProductInfo(session.client()).app(arguments.app_id);
     AppCloud cloud(config, session, arguments.app_id, info,
                    installs_here(config).load(arguments.app_id, arguments.os));
     cloud::SyncReport report = cloud.sync(arguments.request, arguments.exited);

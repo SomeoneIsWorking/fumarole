@@ -24,15 +24,12 @@ int run_and_wait(const std::filesystem::path& program, std::vector<std::string> 
                  const std::vector<std::pair<std::string, std::string>>& environment) {
     const std::string path = program.string();
     arguments.insert(arguments.begin(), path);
-    const platform::Program command(std::move(arguments));
+    const platform::Program command(std::move(arguments), environment);
     pid_t child = ::fork();
     if (child < 0) {
         throw std::runtime_error("cannot run " + path + ": " + std::strerror(errno));
     }
     if (child == 0) {
-        for (const auto& [name, value] : environment) {
-            ::setenv(name.c_str(), value.c_str(), 1);
-        }
         command.exec();
         ::_exit(kExecFailed);
     }

@@ -55,7 +55,7 @@ PipedChild::PipedChild(const std::vector<std::string>& command,
     if (input.size() > kLargestInput) {
         throw std::runtime_error("too much input for " + command.front());
     }
-    const platform::Program program(command);
+    const platform::Program program(command, environment);
     const int errors = ::open(log.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
     if (errors < 0) {
         throw std::runtime_error("cannot write " + log.string() + ": " + std::strerror(errno));
@@ -68,9 +68,6 @@ PipedChild::PipedChild(const std::vector<std::string>& command,
     if (child_ == 0) {
         ::setpgid(0, 0);
         reset_signals_for_exec();
-        for (const auto& [name, value] : environment) {
-            ::setenv(name.c_str(), value.c_str(), 1);
-        }
         if (::dup2(to_child[0], STDIN_FILENO) >= 0 && ::dup2(from_child[1], STDOUT_FILENO) >= 0 &&
             ::dup2(errors, STDERR_FILENO) >= 0) {
             program.exec();

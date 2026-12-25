@@ -11,6 +11,7 @@ add_library(fumarole_session STATIC
     net/http_client.cpp
     cm/web_socket.cpp
     cm/directory.cpp
+    cm/reader_thread.cpp
     cm/client.cpp
     account/token_store.cpp
     account/logon_refusal.cpp
@@ -345,7 +346,7 @@ target_compile_options(fumarole_content PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 
 add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp
-    cli/account_commands.cpp cli/cloud_command.cpp cli/install_commands.cpp cli/launch_command.cpp
+    cli/account_commands.cpp cli/cloud_command.cpp cli/install_commands.cpp cli/launch_command.cpp cli/launch_session.cpp
     cli/installs_here.cpp
     cli/steam_made_game.cpp
     cli/library_command.cpp

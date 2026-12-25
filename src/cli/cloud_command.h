@@ -31,5 +31,7 @@ std::optional<CloudArguments> parse_cloud(int argc, char** argv);
 // The app's Steam Cloud synced with this machine, or with `--backup DIR` copied whole into DIR.
 // Exit status kConflictStatus when conflicts stopped the sync.
 int cloud_files(const Config& config, const CloudArguments& arguments);
+// The same sync, without a backup, on a logon the caller holds.
+int sync_cloud(const Config& config, const CloudArguments& arguments, account::Session& session);
 
 } // namespace fumarole::cli

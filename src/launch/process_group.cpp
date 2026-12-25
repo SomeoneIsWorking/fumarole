@@ -31,7 +31,7 @@ int exit_code(int status) {
 pid_t fork_exec(const std::vector<std::string>& command,
                 const std::vector<std::pair<std::string, std::string>>& environment,
                 const std::string* working_dir, bool own_group) {
-    const platform::Program program(command);
+    const platform::Program program(command, environment);
     pid_t child = ::fork();
     if (child < 0) {
         throw std::runtime_error("cannot start " + command.front() + ": " + std::strerror(errno));
@@ -41,9 +41,6 @@ pid_t fork_exec(const std::vector<std::string>& command,
             ::setpgid(0, 0);
         }
         reset_signals_for_exec();
-        for (const auto& [name, value] : environment) {
-            ::setenv(name.c_str(), value.c_str(), 1);
-        }
         if (working_dir == nullptr || ::chdir(working_dir->c_str()) == 0) {
             program.exec();
         }

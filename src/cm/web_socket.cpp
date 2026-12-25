@@ -7,6 +7,7 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #else
+#include <fcntl.h>
 #include <poll.h>
 #endif
 
@@ -31,6 +32,18 @@ curl_socket_t socket_of(CURL* curl) {
         return CURL_SOCKET_BAD;
     }
     return sock;
+}
+
+// A game started while the connection is up must not inherit it.
+int keep_from_children(void*, curl_socket_t sock, curlsocktype) {
+#ifndef _WIN32
+    if (::fcntl(sock, F_SETFD, FD_CLOEXEC) != 0) {
+        return CURL_SOCKOPT_ERROR;
+    }
+#else
+    static_cast<void>(sock);
+#endif
+    return CURL_SOCKOPT_OK;
 }
 
 // Whether the socket became ready for `events` (POLLIN or POLLOUT) within the timeout.
@@ -63,6 +76,7 @@ WebSocket::WebSocket(const std::string& url) : curl_(curl_easy_init()) {
     curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY, 2L);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_SOCKOPTFUNCTION, keep_from_children);
     CURLcode rc = curl_easy_perform(curl);
     if (rc != CURLE_OK) {
         curl_easy_cleanup(curl);

@@ -5,7 +5,7 @@
 namespace fumarole::platform {
 
 void Program::exec() const {
-    ::execv(argv_[1], argv_.data() + 1);
+    ::execve(argv_[1], argv_.data() + 1, envp_.data());
 }
 
 } // namespace fumarole::platform

@@ -44,16 +44,13 @@ std::filesystem::path wineserver_of(const WineCommand& command) {
 pid_t spawn_holder(const WineCommand& command, int ready_pipe) {
     std::vector<std::string> words{command.wrapper.value_or(command.wine).string()};
     words.insert(words.end(), command.arguments.begin(), command.arguments.end());
-    const platform::Program program(std::move(words));
+    const platform::Program program(std::move(words), command.environment);
     const pid_t child = ::fork();
     if (child < 0) {
         throw std::runtime_error(std::string("cannot start Wine: ") + std::strerror(errno));
     }
     if (child == 0) {
         reset_signals_for_exec();
-        for (const auto& [name, value] : command.environment) {
-            ::setenv(name.c_str(), value.c_str(), 1);
-        }
         const int log =
             ::open(command.log.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
         const int null = ::open("/dev/null", O_RDONLY | O_CLOEXEC);

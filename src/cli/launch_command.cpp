@@ -7,8 +7,8 @@
 #include "cli/arguments.h"
 #include "cli/cloud_command.h"
 #include "cli/installs_here.h"
+#include "cli/launch_session.h"
 #include "cli/steam_made_game.h"
-#include "cm/client.h"
 #include "content/installer.h"
 #include "content/installs.h"
 #include "content/redistributables.h"
@@ -139,14 +139,15 @@ void record_workshop(const Config& config, account::Session& session, std::uint3
 }
 
 // Syncs the cloud after the game of the build for `os` and tells Steam it ended; the sync's status.
-int sync_after_exit(const Config& config, const LaunchArguments& arguments, const std::string& os) {
+int sync_after_exit(const Config& config, const LaunchArguments& arguments, const std::string& os,
+                    LaunchSession& held) {
     CloudArguments after;
     after.app_id = arguments.app_id;
     after.os = os;
     after.request.upload = arguments.cloud.upload;
     after.exited = true;
     try {
-        return cloud_files(config, after);
+        return sync_cloud(config, after, held.after_game(arguments.app_id));
     } catch (const std::runtime_error& failure) {
         // The game's own status stands, and the next launch tries the upload again.
         lucent::warn("launch", "app {}: exit cloud sync failed: {}", arguments.app_id,
@@ -182,12 +183,11 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     content::Redistributables redistributables;
     launch::WineLaunchRequest wine_request = arguments.request;
     std::optional<SteamMadeGame> steam_made;
+    LaunchSession held(config);
     {
-        const account::StoredSignIn sign_in(config.config_dir());
-        cm::Client client;
-        account::Session session(client, sign_in);
+        account::Session& session = held.session();
         account::Licences licences(session);
-        kv::Node info = account::ProductInfo(client).app(arguments.app_id);
+        kv::Node info = account::ProductInfo(session.client()).app(arguments.app_id);
         if (steam_install) {
             record = content::record_of(*steam_install, info);
             lucent::info("launch", "app {}: Steam's {} install at {}", arguments.app_id,
@@ -326,7 +326,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
             } catch (const launch::ProgramNotMade& failure) {
                 steam_made->report_failure(failure.what());
                 // Steam was told of the start, and is told of its end.
-                sync_after_exit(config, arguments, steam_install ? "" : record->platform.os);
+                sync_after_exit(config, arguments, steam_install ? "" : record->platform.os, held);
                 throw;
             }
         }
@@ -345,7 +345,8 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         }
         status = launch::WineLauncher::run(command);
     }
-    const int synced = sync_after_exit(config, arguments, steam_install ? "" : record->platform.os);
+    const int synced =
+        sync_after_exit(config, arguments, steam_install ? "" : record->platform.os, held);
     return synced != 0 ? synced : status;
 }
 

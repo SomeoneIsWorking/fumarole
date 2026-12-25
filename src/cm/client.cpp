@@ -1,6 +1,7 @@
 #include "cm/client.h"
 
 #include "cm/directory.h"
+#include "cm/reader_thread.h"
 #include "net/gunzip.h"
 
 #include <steammessages_clientserver_login.pb.h>
@@ -85,7 +86,7 @@ Client::Client() {
         throw std::runtime_error("no CM server accepted a connection: " + last_error);
     }
     lucent::info("cm", "connected to {}", server_);
-    reader_ = std::thread([this] {
+    reader_ = start_reader_thread([this] {
         reader_loop();
     });
     CMsgClientHello hello;

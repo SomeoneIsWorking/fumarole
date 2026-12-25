@@ -15,9 +15,9 @@ constexpr const char* kLinker = "/system/bin/linker64";
 // An app that targets Android 10 or later may map its data files as code but not execute them, so
 // the system's linker is executed instead and loads the program.
 void Program::exec() const {
-    ::execv(argv_[1], argv_.data() + 1);
+    ::execve(argv_[1], argv_.data() + 1, envp_.data());
     if (errno == EACCES) {
-        ::execv(kLinker, argv_.data());
+        ::execve(kLinker, argv_.data(), envp_.data());
     }
 }
 

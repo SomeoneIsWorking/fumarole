@@ -67,3 +67,8 @@ add_executable(made_programs_test made_programs_test.cpp)
 target_link_libraries(made_programs_test PRIVATE fumarole_core lucent::lucent ZLIB::ZLIB)
 target_compile_options(made_programs_test PRIVATE -Wall -Wextra)
 add_test(NAME made_programs COMMAND made_programs_test "${CMAKE_CURRENT_BINARY_DIR}/made-programs")
+
+add_executable(child_start_test child_start_test.cpp)
+target_link_libraries(child_start_test PRIVATE fumarole_core fumarole_session)
+target_compile_options(child_start_test PRIVATE -Wall -Wextra)
+add_test(NAME child_start COMMAND child_start_test)
