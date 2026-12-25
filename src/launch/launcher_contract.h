@@ -39,6 +39,14 @@ inline constexpr const wchar_t* kAppLanguageVariableW = L"FUMAROLE_APP_LANGUAGE"
 inline constexpr const char* kGameVariable = "FUMAROLE_GAME";
 inline constexpr const wchar_t* kGameVariableW = L"FUMAROLE_GAME";
 
+// Steam's folder in a prefix Steam made a program for (launch/program_maker.h). Such a program
+// checks the file index of folders in the one the registry's `InstallPath` names, whenever it
+// likes, so the launcher keeps that value on this folder where there is one.
+inline constexpr const char* kSteamFolderName = "steam";
+inline constexpr const wchar_t* kSteamFolderW = L"C:\\fumarole\\steam";
+inline constexpr const wchar_t* kSteamKeyW = L"Software\\Valve\\Steam";
+inline constexpr const wchar_t* kInstallPathW = L"InstallPath";
+
 // Set when the account owns the app: the launcher then answers the start check of a game with
 // Valve's Custom Executable Generation (launcher/start_channel.h).
 inline constexpr const char* kStartChannelVariable = "FUMAROLE_START_CHANNEL";

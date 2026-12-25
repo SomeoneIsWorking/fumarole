@@ -16,6 +16,7 @@
 #include "launcher/script_registry.h"
 #include "launcher/session_display.h"
 #include "launcher/start_channel.h"
+#include "launcher/steam_folder.h"
 
 #include <windows.h>
 
@@ -130,6 +131,7 @@ int run_game(const std::wstring& game) {
         write_script_registry(scripts, environment_value(launch::kAppLanguageVariableW));
     }
     ready_popcap_prefix(game);
+    name_steam_folder();
 
     const std::wstring here = own_directory();
     if (!ActiveProcess().register_launcher(here)) {

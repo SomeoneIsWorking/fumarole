@@ -2,6 +2,7 @@
 
 #include "content/steam_installs.h"
 #include "fs/atomic_file.h"
+#include "launch/launcher_contract.h"
 #include "launch/piped_child.h"
 #include "launch/program_maker_contract.h"
 #include "launch/program_not_made.h"
@@ -22,10 +23,6 @@ namespace fumarole::launch {
 namespace {
 
 constexpr const char* kMarkedFiles = "checkguid";
-// Steam's folder while a program is made. It is on C: because Steam's module opens it by its file
-// index, for which Wine searches everything on the drive the folder is on: on Z: that is the
-// player's files, for minutes.
-constexpr const char* kSteamFolder = "steam";
 constexpr std::chrono::seconds kGrace{20};
 
 std::string with_backslashes(std::string name) {
@@ -51,21 +48,43 @@ std::string settings_without_cloud() {
                          {block("Software", {block("Valve", {block("Steam", {off})})})})}));
 }
 
+// Steam's folder in the prefix, on C: because Steam's module opens it by its file index, for which
+// Wine searches everything on the drive the folder is on: on Z: that is the player's files, for
+// minutes.
 std::filesystem::path steam_folder(const std::filesystem::path& prefix) {
-    return staged_folder(prefix) / kSteamFolder;
+    return staged_folder(prefix) / kSteamFolderName;
 }
 
-// Steam's folder for one making, gone with the object however the making ends.
+// Removes all but the folders at the top of Steam's folder: the programs made here check their
+// file indexes for as long as they are used.
+void empty_steam_folder(const std::filesystem::path& steam, std::error_code& error) {
+    namespace stdfs = std::filesystem;
+    std::vector<stdfs::path> gone;
+    for (const auto& entry : stdfs::directory_iterator(steam, error)) {
+        if (entry.is_symlink() || !entry.is_directory()) {
+            gone.push_back(entry.path());
+            continue;
+        }
+        for (const auto& inner : stdfs::directory_iterator(entry.path(), error)) {
+            gone.push_back(inner.path());
+        }
+    }
+    for (const stdfs::path& path : gone) {
+        stdfs::remove_all(path, error);
+    }
+}
+
+// Steam's folder for one making, emptied however the making ends.
 class SteamFolder {
   public:
     explicit SteamFolder(const std::filesystem::path& prefix) : path_(steam_folder(prefix)) {
-        std::filesystem::remove_all(path_);
+        ProgramMaker::clear(prefix);
     }
     ~SteamFolder() {
         std::error_code error;
-        std::filesystem::remove_all(path_, error);
+        empty_steam_folder(path_, error);
         if (error) {
-            lucent::warn("launch", "{} is not removed: {}", path_.string(), error.message());
+            lucent::warn("launch", "{} is not emptied: {}", path_.string(), error.message());
         }
     }
     SteamFolder(const SteamFolder&) = delete;
@@ -134,7 +153,7 @@ std::filesystem::path ProgramMaker::lay_out(const std::filesystem::path& steam,
 void ProgramMaker::run(const content::InstallRecord& record, const WineCommand& ready,
                        const account::StoredAccount& account, const OnStep& on_step) const {
     std::vector<std::string> words{ready.wrapper.value_or(ready.wine).string(),
-                                   staged_path(kProgramMakerName), staged_path(kSteamFolder),
+                                   staged_path(kProgramMakerName), staged_path(kSteamFolderName),
                                    std::to_string(record.app_id)};
     std::vector<std::pair<std::string, std::string>> environment = ready.environment;
     // It shows nothing, and must not tie the prefix's session to the caller's display.
@@ -201,7 +220,15 @@ void ProgramMaker::make(MadePrograms& programs, const content::InstallRecord& re
 }
 
 void ProgramMaker::clear(const std::filesystem::path& prefix) {
-    std::filesystem::remove_all(steam_folder(prefix));
+    const std::filesystem::path steam = steam_folder(prefix);
+    if (!std::filesystem::is_directory(steam)) {
+        return;
+    }
+    std::error_code error;
+    empty_steam_folder(steam, error);
+    if (error) {
+        throw std::filesystem::filesystem_error("Steam's folder is not emptied", steam, error);
+    }
 }
 
 } // namespace fumarole::launch

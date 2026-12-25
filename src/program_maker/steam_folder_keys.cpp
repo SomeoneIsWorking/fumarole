@@ -13,9 +13,7 @@ namespace fumarole::program_maker {
 
 namespace {
 
-constexpr const wchar_t* kSteamKey = L"Software\\Valve\\Steam";
 constexpr const wchar_t* kUserFolder = L"SteamPath";
-constexpr const wchar_t* kMachineFolder = L"InstallPath";
 // Where Wine and Proton prefixes say Steam is.
 constexpr const wchar_t* kUsualFolder = L"C:\\Program Files (x86)\\Steam";
 constexpr DWORD kLongestValueName = 16384;
@@ -28,9 +26,11 @@ DWORD number_in(const std::wstring& key, const wchar_t* name) {
 }
 
 // Undoes what an earlier run that was killed left behind.
-void forget_own(HKEY root, const wchar_t* name, const std::wstring& folder) {
-    if (launcher::read_registry_string(root, kSteamKey, name) == folder) {
-        launcher::write_registry_string(root, kSteamKey, name, kUsualFolder);
+void forget_own(const std::wstring& folder) {
+    if (launcher::read_registry_string(HKEY_CURRENT_USER, launch::kSteamKeyW, kUserFolder) ==
+        folder) {
+        launcher::write_registry_string(HKEY_CURRENT_USER, launch::kSteamKeyW, kUserFolder,
+                                        kUsualFolder);
     }
 }
 
@@ -86,15 +86,18 @@ void SteamFolderKeys::put_back(const Key& saved) {
 }
 
 SteamFolderKeys::SteamFolderKeys(const std::wstring& folder, std::uint32_t app_id) {
-    forget_own(HKEY_CURRENT_USER, kUserFolder, folder);
-    forget_own(HKEY_LOCAL_MACHINE, kMachineFolder, folder);
+    forget_own(folder);
+    // Not put back: the programs made here, one of which may be running, look for their folders
+    // there.
+    launcher::write_registry_string(HKEY_LOCAL_MACHINE, launch::kSteamKeyW, launch::kInstallPathW,
+                                    folder);
     // The app's key before Steam's own, so that a key made here goes with its parent.
-    keys_ = {
-        read(HKEY_CURRENT_USER, std::wstring(kSteamKey) + L"\\Apps\\" + std::to_wstring(app_id)),
-        read(HKEY_CURRENT_USER, kSteamKey), read(HKEY_LOCAL_MACHINE, kSteamKey)};
+    keys_ = {read(HKEY_CURRENT_USER,
+                  std::wstring(launch::kSteamKeyW) + L"\\Apps\\" + std::to_wstring(app_id)),
+             read(HKEY_CURRENT_USER, launch::kSteamKeyW),
+             read(HKEY_LOCAL_MACHINE, launch::kSteamKeyW)};
     active_process_ = read(HKEY_CURRENT_USER, launch::kActiveProcessKeyW);
-    launcher::write_registry_string(HKEY_CURRENT_USER, kSteamKey, kUserFolder, folder);
-    launcher::write_registry_string(HKEY_LOCAL_MACHINE, kSteamKey, kMachineFolder, folder);
+    launcher::write_registry_string(HKEY_CURRENT_USER, launch::kSteamKeyW, kUserFolder, folder);
 }
 
 SteamFolderKeys::~SteamFolderKeys() {

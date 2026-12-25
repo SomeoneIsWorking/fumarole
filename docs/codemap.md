@@ -124,6 +124,7 @@
 | `src/launch/program_maker.*`, `program_maker_contract.h` | Runs `fumarole-make-program.exe` in the prefix with a Steam folder laid out for one game; what the two agree on. |
 | `src/launch/piped_child.*` | A child given its input over a pipe, read line by line, with a deadline. |
 | `src/program_maker/` | `fumarole-make-program.exe`: `valve_library.*` drives Valve's `steamclient.dll`, `steam_folder_keys.*` the registry's word on where Steam is, `main.cpp` the sign-in and the request. |
+| `src/launcher/steam_folder.*` | Has the registry name Steam's folder in the prefix, which programs Steam made check. |
 | `src/launcher/start_channel.*`, `start_channel_contract.h`, `start_channel_check.cpp` | The Steam client's side of the start check in games with Custom Executable Generation, and its named objects; `start_channel_check.exe` asks it as a game does. See `docs/launch.md`. |
 | `src/launcher/registry_string.*` | Reading and writing a registry text value for the launcher. |
 | `src/launcher/script_file.*` | What reading an `installscript.vdf` takes: the host's list of scripts, a script's text, registry key names. |

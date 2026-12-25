@@ -10,7 +10,8 @@ namespace fumarole::program_maker {
 
 // The registry's word on where Steam is, pointed at this program's folder while the object lives:
 // Steam's module looks at the folder named there, and refuses the prefix when it is not the
-// running client's. The library writes beside it; all of it is put back afterwards.
+// running client's. The library writes beside it; all of it but `InstallPath` is put back
+// afterwards.
 class SteamFolderKeys {
   public:
     SteamFolderKeys(const std::wstring& folder, std::uint32_t app_id);

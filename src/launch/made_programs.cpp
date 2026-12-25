@@ -5,8 +5,10 @@
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"
 #include "kv/key_values.h"
+#include "launch/launcher_contract.h"
 #include "launch/pe_image.h"
 #include "launch/program_not_made.h"
+#include "launch/wine_launch.h"
 
 #include <sys/stat.h>
 
@@ -22,6 +24,7 @@ namespace {
 
 constexpr const char* kMadeResource = "STEAM_MINSTANCE";
 constexpr const char* kStoreFile = "programs.vdf";
+constexpr const char* kFolders = "folders";
 // Files written beside a program at its start, which a link would write into the install: what such
 // a game leaves for the Steam client, named after its process id, and DXVK's shader cache.
 constexpr std::array<std::string_view, 2> kOwnSuffixes = {".STEAMSTART", ".dxvk-cache"};
@@ -30,12 +33,27 @@ std::filesystem::path app_folder(const std::filesystem::path& data_dir, std::uin
     return std::filesystem::absolute(data_dir) / "made-programs" / std::to_string(app_id);
 }
 
-// What a made program checks: the file index of `C:\\windows`, which Wine takes from the host's
-// inode. 0 while the prefix has none.
-std::uint64_t windows_folder(const std::filesystem::path& prefix) {
-    struct stat found{};
-    const std::filesystem::path folder = prefix / "drive_c" / "windows";
-    return ::stat(folder.c_str(), &found) == 0 ? static_cast<std::uint64_t>(found.st_ino) : 0;
+// What a made program checks: the file index, which Wine takes from the host's inode, of the
+// Windows folder, its system folder and the folders in Steam's own. Each check is somewhere else in
+// the game, so every folder it could be is noted, by its path on C:.
+std::map<std::string, std::uint64_t> checked_folders(const std::filesystem::path& prefix) {
+    namespace stdfs = std::filesystem;
+    const stdfs::path drive = prefix / "drive_c";
+    const stdfs::path steam = staged_folder(prefix) / kSteamFolderName;
+    std::vector<stdfs::path> paths{drive / "windows", drive / "windows" / "system32",
+                                   drive / "windows" / "syswow64", steam};
+    std::error_code missing;
+    for (const auto& entry : stdfs::directory_iterator(steam, missing)) {
+        paths.push_back(entry.path());
+    }
+    std::map<std::string, std::uint64_t> folders;
+    for (const stdfs::path& path : paths) {
+        struct stat found{};
+        if (::stat(path.c_str(), &found) == 0 && S_ISDIR(found.st_mode)) {
+            folders.emplace(path.lexically_relative(drive).generic_string(), found.st_ino);
+        }
+    }
+    return folders;
 }
 
 std::string file_sha1(const std::filesystem::path& path) {
@@ -142,18 +160,19 @@ void MadePrograms::took_sources(std::vector<content::DepotFile> files) {
     programs_.clear();
     for (content::DepotFile& file : files) {
         std::string digest = file_sha1(depot_dir() / file.name);
-        programs_.push_back({std::move(file), std::move(digest), {}, 0});
+        programs_.push_back({std::move(file), std::move(digest), {}, {}});
     }
     save();
 }
 
 bool MadePrograms::fit(const std::filesystem::path& prefix) const {
-    const std::uint64_t windows = windows_folder(prefix);
-    return windows != 0 && std::ranges::all_of(names_, [&](const std::string& name) {
-               const Program* known = program(name);
-               return known != nullptr && same_build(*known) && known->windows_folder == windows &&
-                      !known->made_sha1.empty() && file_sha1(folder() / name) == known->made_sha1;
-           });
+    const std::map<std::string, std::uint64_t> folders = checked_folders(prefix);
+    return std::ranges::all_of(names_, [&](const std::string& name) {
+        const Program* known = program(name);
+        return known != nullptr && same_build(*known) &&
+               std::ranges::includes(folders, known->folders) && !known->made_sha1.empty() &&
+               file_sha1(folder() / name) == known->made_sha1;
+    });
 }
 
 void MadePrograms::accept(const std::filesystem::path& folder,
@@ -168,7 +187,7 @@ void MadePrograms::accept(const std::filesystem::path& folder,
         std::filesystem::create_directories(place.parent_path());
         fs::write_file_atomically(place, bytes, fs::kSharedFile);
         known.made_sha1 = crypto::to_hex(crypto::sha1(bytes));
-        known.windows_folder = windows_folder(prefix);
+        known.folders = checked_folders(prefix);
     }
     save();
 }
@@ -189,12 +208,18 @@ void MadePrograms::load() {
     }
     const kv::Node root = kv::parse_text(fs::read_file(file));
     for (const kv::Node& node : root.children) {
+        std::map<std::string, std::uint64_t> folders;
+        if (const kv::Node* kept = node.find(kFolders)) {
+            for (const kv::Node& folder : kept->children) {
+                folders.emplace(folder.key, kv::number_of<std::uint64_t>(folder.value));
+            }
+        }
         programs_.push_back(
             {{std::string(node.text("name")), kv::number_of<std::uint32_t>(node.text("depot")),
               kv::number_of<std::uint64_t>(node.text("manifest"))},
              std::string(node.text("depot_sha1")),
              std::string(node.text("made_sha1")),
-             kv::number_of<std::uint64_t>(node.text("windows_folder"))});
+             std::move(folders)});
     }
 }
 
@@ -208,7 +233,12 @@ void MadePrograms::save() const {
         node.add("manifest", std::to_string(known.source.manifest_id));
         node.add("depot_sha1", known.source_sha1);
         node.add("made_sha1", known.made_sha1);
-        node.add("windows_folder", std::to_string(known.windows_folder));
+        kv::Node folders;
+        folders.key = kFolders;
+        for (const auto& [path, index] : known.folders) {
+            folders.add(path, std::to_string(index));
+        }
+        node.children.push_back(std::move(folders));
         root.children.push_back(std::move(node));
     }
     std::filesystem::create_directories(dir_);

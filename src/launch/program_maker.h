@@ -29,7 +29,7 @@ class ProgramMaker {
     void make(MadePrograms& programs, const content::InstallRecord& record,
               const WineCommand& ready, const account::StoredAccount& account,
               const OnStep& on_step) const;
-    // Removes what a killed making left in the prefix. No making may be under way.
+    // Empties Steam's folder in the prefix after a killed making. No making may be under way.
     static void clear(const std::filesystem::path& prefix);
 
   private:

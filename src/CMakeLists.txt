@@ -197,6 +197,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         launcher/launch_job.cpp
         launcher/active_process.cpp
         launcher/start_channel.cpp
+        launcher/steam_folder.cpp
         launcher/session_display.cpp
         launcher/popcap_prefix.cpp
         launcher/registry_link.cpp

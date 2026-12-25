@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -38,8 +39,8 @@ class MadePrograms {
     bool has_sources() const;
     // Takes what `Installer::fetch_files` put in `depot_dir()`.
     void took_sources(std::vector<content::DepotFile> files);
-    // Whether the made programs are whole, of the build installed now, and made for the Windows
-    // folder `prefix` has now. A prefix made anew or copied has another one.
+    // Whether the made programs are whole, of the build installed now, and made for the folders
+    // `prefix` has now. A prefix made anew or copied has others.
     bool fit(const std::filesystem::path& prefix) const;
     // Takes the programs Steam made in `folder` for `prefix`. Throws when one is not made.
     void accept(const std::filesystem::path& folder, const std::filesystem::path& prefix);
@@ -57,7 +58,8 @@ class MadePrograms {
         std::string source_sha1;
         // Empty until made.
         std::string made_sha1;
-        std::uint64_t windows_folder = 0;
+        // The prefix's folders the program may check, as they were when it was made.
+        std::map<std::string, std::uint64_t> folders;
     };
 
     std::filesystem::path folder() const;

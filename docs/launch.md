@@ -207,9 +207,10 @@ present build no longer has it starts like any other.
 For such a game `launch` does, in this order:
 
 1. Looks whether the made program fits (`MadePrograms::fit`): it is whole (SHA-1), of the depot build installed now, and
-   made for the inode `drive_c/windows` has now. An update, a prefix made anew or a copied prefix fails this, and the
+   made for the inodes the prefix's folders have now: `windows`, its `system32` and `syswow64`, and Steam's folder with
+   those at its top. An update, a prefix made anew or a copied prefix fails this, and the
    program is made again by the steps below. That Steam made it at all is read from its `STEAM_MINSTANCE` resource when it is
-   taken. The game's own 16-byte check is not repeated here: where it lies differs per game.
+   taken. The game's own checks are not repeated here: where they lie differs per game.
 2. Asks for consent, once per data dir. Without it `launch` prints one line and exits 78 before it tells Steam of the start:
 
        {"event":"needs-consent","app_id":35130,"download_bytes":13843551}
@@ -226,9 +227,11 @@ For such a game `launch` does, in this order:
    with this one game installed. It is on C: because Steam's module opens it by its file index, which Wine finds by searching
    everything on the file system the drive's folder is on: on Z: that was all of `/home`. The same open took
    53 s there and 1 ms on C: (2026-12-25); the library gives the module 100 s, and the first real making ran out of them.
-   It runs on no display, names that folder as Steam's in the prefix's registry while it runs and puts the registry back.
-   It ends itself after 240 s, or when its caller closes stdin. The folder is removed
-   however the making ends; what a killed `fumarole` left is removed by the next launch of such a game. Its talk, and on a
+   It runs on no display, names that folder as Steam's in the prefix's registry while it runs, and puts all but `InstallPath` back.
+   It ends itself after 240 s, or when its caller closes stdin. However the making ends,
+   the folder is emptied; what a killed `fumarole` left goes at the next launch of such a game. The folders at its top stay, for
+   every game made in this prefix: the made program checks their file indexes while it is played, and ends when one is
+   another or missing. It finds them by `InstallPath`, which the launcher sets again before every game (`launcher/steam_folder.*`). Its talk, and on a
    failure Steam's own log of the making, is in `<data>/logs/<appid>-program.log`.
 5. Starts the game from `<data>/made-programs/<appid>/game/<install folder's name>`. A game finds its files beside its
    program, and Windows names the program by the path it was started with, so that folder holds the made program and a link

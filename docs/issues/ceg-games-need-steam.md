@@ -1,6 +1,6 @@
 # Games with Custom Executable Generation start only with a program made for their prefix
 
-Status: open: the program is made and the game starts and draws (2026-12-25); it then ended by itself at its publisher screen, cause unknown
+Status: open: the title screen and level list are reached (2026-12-25); that program would end in some levels, which the kept Steam folder should cure, not shown yet
 
 Lara Croft and the Guardian of Light (35130, Fedora, wine-staging 11.23), installed by Steam, signed in through fumarole,
 found its licence and ended by itself with status 0, without a window. Expected: it opens its window.
@@ -61,8 +61,28 @@ folder in `checkguid`, as it is written then, is assumed.
   was answered, the licence, achievements and cloud save read. Steam's install stayed byte-identical.
 - A second `launch --json` made nothing and took 3.5 s.
 
+- 2026-12-25, plain `launch` with the kept program and no key pressed: title screen, up for 3 minutes; Return in "Single player" opened the
+  level list with the cloud save's progress; "Exit game" ended it with the game's own status (`ExitProcess(0x8000dead)`, 173 here) and the
+  exit sync ran.
+
+## Checks inside the game
+
+The first of those runs ended by itself with status 0 a few seconds after key presses. That is no menu's doing: "Exit game" asks first, and ends with
+another status. The program holds 48 places that ask for a folder's file index, of three kinds, each checked against 16 bytes of its own:
+
+| Folder | Read from | With the first made program |
+|---|---|---|
+| `C:\windows` | `GetWindowsDirectoryW` | accepted |
+| `C:\windows\system32` | `GetSystemDirectoryW` | accepted |
+| `bin`, `config` and `logs` in Steam's folder | `HKLM\Software\Valve\Steam`, `InstallPath` | refused: the folder was removed after the making |
+
+A refusal ends in `exit(0)`, at once or in the check itself. One (0x53a410) is asked when the levels `alc_2_cy_east` and
+`alc_3_st_entrance` load. Run by itself it accepts one index, 200021724, which lies between those of files made just before and just
+after the making: the removed folder's. Which check ended that run is not known.
+
+So Steam's folder in the prefix is kept, its files removed, the launcher keeps `InstallPath` on it, and a program fits only while all
+these folders are the ones it was made with.
+
 ## Open
 
-In that run the game ended with status 0 within 6.4 s of a Return pressed at the publisher screen, about when a second Return was
-due. No crash dump, no error in the log. Not told apart: a menu entry the second Return chose, a further check in the program, or
-something the run lacked (it had no sound device). The title screen has not been seen. Next: the same start without key presses.
+A program made this way has not been started yet, nor a level loaded with one.

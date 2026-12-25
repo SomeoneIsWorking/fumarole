@@ -11,6 +11,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <csignal>
@@ -162,6 +163,8 @@ client="$WINEPREFIX/drive_c/${client#C:/}"
 printf '%s\n' "$*" > "$SEEN"
 printf '%s\n' "$account" >> "$SEEN"
 cat "$client/steamapps/appmanifest_7.acf" >> "$SEEN"
+mkdir -p "$client/config" "$client/userdata/1"
+echo "$account" > "$client/config/config.vdf"
 echo "noise of the library"
 echo "fumarole-make-program: making"
 if [ "$MADE" = hang ]; then
@@ -175,6 +178,13 @@ if [ -z "$MADE" ]; then
 fi
 cat "$MADE" > "$client/steamapps/common/My Game/bin/Game.exe"
 )";
+
+bool holds_no_file(const fs::path& folder) {
+    const fs::recursive_directory_iterator all(folder);
+    return std::none_of(begin(all), end(all), [](const fs::directory_entry& entry) {
+        return !entry.is_directory();
+    });
+}
 
 void check_making(const fs::path& root) {
     const fs::path install = root / "library" / "My Game";
@@ -201,6 +211,12 @@ void check_making(const fs::path& root) {
     programs.took_sources({{"bin/Game.exe", 71, 1}});
     expect(programs.has_sources() && !programs.fit(prefix), "the depot's program is no made one");
 
+    content::InstallRecord other_record = record;
+    other_record.app_id = 8;
+    launch::MadePrograms other(root / "data", other_record, names);
+    write(other.depot_dir() / "bin" / "Game.exe", program('\0'));
+    other.took_sources({{"bin/Game.exe", 71, 1}});
+
     launch::WineCommand ready;
     ready.wine = root / "wine" / "wine";
     ready.prefix = prefix;
@@ -221,7 +237,7 @@ void check_making(const fs::path& root) {
     }
     expect(reason == "Steam said no" && !programs.fit(prefix), "a refusal is told");
     const fs::path steam = prefix / "drive_c" / "fumarole" / "steam";
-    expect(!fs::exists(steam), "a failed making leaves no Steam folder");
+    expect(holds_no_file(steam), "a failed making leaves no file of Steam's");
 
     // A caller killed in the middle: its program ends by itself, and the folder it left is no harm.
     ready.environment.back().second = "hang";
@@ -257,11 +273,17 @@ void check_making(const fs::path& root) {
            "Steam's manifest names the program");
     expect(read(root / "logs" / "7-program.log").find("secret") == std::string::npos,
            "the log holds no secret");
-    expect(!fs::exists(steam), "nothing of the making stays");
+    expect(holds_no_file(steam) && fs::is_directory(steam / "config") &&
+               fs::is_empty(steam / "userdata"),
+           "only the folders the program checks stay");
 
     write(steam / "leftover", "x");
+    write(steam / "config" / "leftover", "x");
     launch::ProgramMaker::clear(prefix);
-    expect(!fs::exists(steam), "a later launch clears a killed making's folder");
+    expect(holds_no_file(steam) && programs.fit(prefix),
+           "a later launch empties a killed making's folder and the program still fits");
+    maker.make(other, other_record, ready, account, on_step);
+    expect(programs.fit(prefix), "another game's making keeps the folders this one checks");
 
     const fs::path folder = programs.game_folder();
     expect(folder.filename() == "My Game" && read(folder / "bin" / "Game.exe") == program('m') &&
@@ -287,6 +309,12 @@ void check_making(const fs::path& root) {
     expect(!programs.fit(prefix) && programs.has_sources(), "so does another Windows folder");
     fs::remove(prefix / "drive_c" / "windows");
     fs::rename(prefix / "drive_c" / "old", prefix / "drive_c" / "windows");
+    expect(programs.fit(prefix), "the same folders fit again");
+    fs::rename(steam / "config", steam / "old");
+    fs::create_directories(steam / "config");
+    expect(!programs.fit(prefix), "a Steam folder made anew does not");
+    fs::remove(steam / "config");
+    fs::rename(steam / "old", steam / "config");
     write(folder / "bin" / "Game.exe", program('x'));
     expect(!programs.fit(prefix), "and a changed program");
     launch::MadePrograms::forget(root / "data", 7);
