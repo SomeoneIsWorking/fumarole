@@ -33,15 +33,17 @@ void link_name(const fs::path& users, const std::string& name, const std::string
     lucent::info("prefix", "{} leads to {}", (users / name).string(), folder);
 }
 
-fs::path free_name(const fs::path& wanted) {
+} // namespace
+
+void set_aside(const fs::path& folder) {
+    const std::string wanted = folder.string() + ".before-joined";
     fs::path name = wanted;
     for (int number = 2; is_there(name); ++number) {
-        name = wanted.string() + "-" + std::to_string(number);
+        name = wanted + "-" + std::to_string(number);
     }
-    return name;
+    fs::rename(folder, name);
+    lucent::info("prefix", "{} is kept as {}", folder.string(), name.filename().string());
 }
-
-} // namespace
 
 void join_user_folders(const fs::path& users, const std::string& login) {
     if (login.empty() || login == kProtonUser) {
@@ -75,9 +77,7 @@ void join_user_folders(const fs::path& users, const std::string& login) {
             copy_newer_files(plain / name, proton / name, login);
         }
     }
-    const fs::path aside = free_name(fs::path(plain) += ".before-joined");
-    fs::rename(plain, aside);
-    lucent::info("prefix", "{} is kept as {}", plain.string(), aside.filename().string());
+    set_aside(plain);
     link_name(users, login, kProtonUser);
 }
 

@@ -2,6 +2,7 @@
 #include "launch/wine_prefix.h"
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -162,6 +163,88 @@ void test_new_prefix(Checks& checks, const fs::path& root) {
     expect_one_folder(checks, machine);
 }
 
+// The start of a PE file for `machine`, as Wine's kernel32 has it.
+void system_file(const fs::path& file, std::uint16_t machine) {
+    constexpr std::uint8_t kHeader = 0x40;
+    constexpr std::uint16_t kByte = 256;
+    std::string bytes(kHeader, '\0');
+    bytes[0] = 'M';
+    bytes[1] = 'Z';
+    bytes[0x3c] = static_cast<char>(kHeader);
+    bytes += std::string("PE\0\0", 4);
+    bytes += static_cast<char>(machine % kByte);
+    bytes += static_cast<char>(machine / kByte);
+    bytes += std::string(kHeader, '\0');
+    save(file, bytes, 0);
+}
+
+fs::path runner(const fs::path& build, const char* files, std::uint16_t machine) {
+    save(build / "bin" / "wine", "", 0);
+    system_file(build / "lib" / "wine" / files / "kernel32.dll", machine);
+    return build / "bin" / "wine";
+}
+
+bool holds(const std::string& text, const std::string& part) {
+    return text.find(part) != std::string::npos;
+}
+
+std::string game_key(const std::string& name, int written, const std::string& value) {
+    return "[Software\\\\" + name + "] " + std::to_string(written) + "\n\"level\"=\"" + value +
+           "\"\n\n";
+}
+
+// The arm64 Wine and an Intel build, which cannot open each other's prefixes, taken in turns.
+void test_two_processors(Checks& checks, const fs::path& root) {
+    const Machine machine(root);
+    const fs::path data = root / "data";
+    const fs::path arm_wine = runner(root / "arm", "aarch64-windows", 0xaa64);
+    const fs::path intel_wine = runner(root / "intel", "x86_64-windows", 0x8664);
+    const fs::path home = data / "prefix";
+    const fs::path second = data / "prefix-x86_64";
+    checks.same("a prefix nothing made yet serves any Wine",
+                WinePrefix::for_wine(data, kLogin, intel_wine).root().string(), home.string());
+    system_file(home / "drive_c" / "windows" / "system32" / "kernel32.dll", 0xaa64);
+    const std::string header = "WINE REGISTRY Version 2\n\n";
+    save(home / "user.reg",
+         header + game_key("Studio\\\\Game", 100, "7") + game_key("Wine", 100, "arm64's"), 5);
+    save(machine.users() / kLogin / "Documents" / "Game" / "a.sav", "arm64", 5);
+    save(second / "drive_c" / "users" / "steamuser" / "Documents" / "Game" / "b.sav", "intel", 5);
+    save(second / "drive_c" / "ProgramData" / "Game" / "c.sav", "intel", 5);
+
+    const WinePrefix arm = WinePrefix::for_wine(data, kLogin, arm_wine);
+    const WinePrefix intel = WinePrefix::for_wine(data, kLogin, intel_wine);
+    checks.same("the arm64 Wine keeps its prefix", arm.root().string(), home.string());
+    checks.same("the Intel build has its own", intel.root().string(), second.string());
+    intel.own_user_folders();
+    const fs::path documents = second / "drive_c" / "users" / "steamuser" / "Documents";
+    checks.same("the other Wine's save", text_of(documents / "Game" / "a.sav"), "arm64");
+    checks.same("the save it had", text_of(documents / "Game" / "b.sav"), "intel");
+    checks.same("and in the shared prefix",
+                text_of(home / "drive_c" / "ProgramData" / "Game" / "c.sav"), "intel");
+    checks.same("under the login name too",
+                text_of(second / "drive_c" / "users" / kLogin / "Documents" / "Game" / "a.sav"),
+                "arm64");
+    expect_one_folder(checks, machine);
+
+    checks.yes("the registry waits for Wine's first start", intel.lacks_carried_keys());
+    save(second / "user.reg", header + game_key("Wine", 200, "intel's"), 0);
+    intel.carry_keys();
+    std::string registry = text_of(second / "user.reg");
+    checks.yes("a game's settings come along", holds(registry, "\"level\"=\"7\""));
+    checks.yes("Wine's own do not", !holds(registry, "arm64's"));
+
+    save(second / "user.reg", header + game_key("Studio\\\\Game", 300, "9"), 0);
+    arm.carry_keys();
+    registry = text_of(home / "user.reg");
+    checks.yes("and go back, the newer staying",
+               holds(registry, "\"level\"=\"9\"") && !holds(registry, "\"level\"=\"7\""));
+    checks.yes("the older one kept", holds(text_of(home / "user.reg.older"), "\"level\"=\"7\""));
+    save(home / "user.reg", header + game_key("Studio\\\\Game", 400, "10"), 0);
+    arm.carry_keys();
+    checks.yes("a newer one is not overwritten",
+               holds(text_of(home / "user.reg"), "\"level\"=\"10\""));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -174,5 +257,6 @@ int main(int argc, char** argv) {
     test_change_to_proton(checks, root / "to-proton");
     test_two_folders(checks, root / "two-folders");
     test_new_prefix(checks, root / "new");
+    test_two_processors(checks, root / "two-processors");
     return checks.failed() ? 1 : 0;
 }

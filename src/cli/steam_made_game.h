@@ -18,12 +18,13 @@ namespace fumarole::cli {
 // Steam makes): the player's consent, what the making needs, the making, and its progress lines.
 class SteamMadeGame {
   public:
-    // `names` are the files Steam makes (launch::steam_made_files). Each step is a JSON line: on
-    // stdout with `progress`, and in the file Config::launch_steps names.
+    // `names` are the files Steam makes (launch::steam_made_files), `prefix` the one the game runs
+    // in. Each step is a JSON line: on stdout with `progress`, and in the file Config::launch_steps
+    // names.
     SteamMadeGame(const Config& config, const content::InstallRecord& record,
-                  std::vector<std::string> names, bool progress);
+                  std::vector<std::string> names, std::filesystem::path prefix, bool progress);
 
-    // Whether the made programs start in the shared prefix as it is.
+    // Whether the made programs start in the prefix as it is.
     bool made() const;
     // Whether the player has agreed to the making, now or before; an agreement is kept.
     bool agreed(bool now) const;

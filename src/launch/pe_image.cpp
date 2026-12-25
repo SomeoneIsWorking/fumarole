@@ -122,7 +122,21 @@ std::optional<std::uint32_t> resource_entry(std::ifstream& file, std::streamoff 
     return std::nullopt;
 }
 
+constexpr std::streamoff kMachineField = 4;
+constexpr std::uint16_t kArm64Machine = 0xaa64;
+constexpr std::uint16_t kX64Machine = 0x8664;
+
 } // namespace
+
+std::string processor_of(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    const std::uint32_t pe = pe_offset(file);
+    std::uint16_t machine = 0;
+    if (pe == 0 || !read_at(file, pe + kMachineField, machine)) {
+        return {};
+    }
+    return machine == kArm64Machine ? "arm64" : machine == kX64Machine ? "x86_64" : "";
+}
 
 bool is_dotnet_program(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);

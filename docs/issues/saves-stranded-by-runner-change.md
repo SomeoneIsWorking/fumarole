@@ -33,6 +33,15 @@ replaces an older copy it kept before.
 
 A prefix only a plain Wine ever used keeps its links to the player's folders, where its saves are.
 
+## A prefix the other Wine cannot open
+
+On the Mac a prefix the arm64 Wine made or updated no longer opens in the Rosetta GE-Proton build ("could not
+load kernel32.dll, status c000007b"). `launch/prefix_kind.*` gives a Wine for another processor a prefix of its
+own beside the shared one, whose `users` and `ProgramData` lead to the shared one's: the saves are the same
+files, and nothing starts the old Wine. The games' registry keys, where Unity games keep settings and some
+progress, are carried as text both ways before each start (`prefix_registry.*`), the later written staying and
+the replaced one kept in `user.reg.older`. Programs the games' install scripts put in one prefix are installed again in the other.
+
 ## Shown on Fedora, throwaway prefixes and a made-up home
 
 `fumarole prefix start` under GE-Proton 11-19, wine-staging 11.23 and GE-Proton again, a save written and the
@@ -40,4 +49,9 @@ folder listed each time. Before: wine-staging sees no save, writes its own into 
 GE-Proton does not see that one. Now: each sees all saves so far, and `Documents` stays the player's. The
 prefix the earlier build had split shows all of them after one start. `prefix_user_test` covers the rules.
 
-Not shown: the Mac's builds.
+Two kinds of prefix, the same day: wine-staging stood in for the arm64 Wine (the shared prefix's `kernel32.dll` marked
+arm64), GE-Proton 11-19 took `prefix-x86_64`, then each started once more. Each start listed every save so far under
+its own user name, `reg query` gave the value the other Wine had written last, and `user.reg.older` kept the replaced
+ones. No old Wine was started to carry them.
+
+Not shown: the Mac's own builds, and a second prefix under a wrapper such as umu-run.

@@ -52,7 +52,14 @@ with `steamclient.so` (Native games, below). Any other build is refused
      earlier versions made: the one with the most registry settings becomes the shared prefix, the
      others' `drive_c/users` and `drive_c/ProgramData` files move across (of two different files
      the newer stays, the older is kept as `<name>.older-<appid>`) with their HKCU `Software`
-     registry keys, and then they are removed. Games run side by side in it (Games side by side,
+     registry keys, and then they are removed.
+     A Wine for another processor than the one that made the prefix cannot open it (on a Mac: the
+     arm64 Wine and the Intel builds under Rosetta), so it has `<data>/prefix-arm64` or
+     `<data>/prefix-x86_64` beside it (`prefix_kind.*`; told apart by `kernel32.dll`'s header, in the
+     prefix and in the build). Its `users` and `ProgramData` lead to `<data>/prefix`'s, so saves and
+     cloud sync have one place. The games' HKCU keys are carried between the `user.reg` files as text
+     before each start, the later written staying and a replaced one kept in `user.reg.older`
+     (`prefix_registry.*`). Games run side by side in it (Games side by side,
      below). Wine populates the prefix on its first start
      (`mshtml=` in `WINEDLLOVERRIDES` keeps the Gecko prompt away; it is added after what the caller's
      own variable says, and Wine takes the last word on a DLL (`dll_overrides.*`); Mono stays on, since a .NET game

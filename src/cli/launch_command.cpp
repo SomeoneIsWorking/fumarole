@@ -206,7 +206,9 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                 throw std::runtime_error(record->name + " is not owned by this account, so Steam " +
                                          "does not make its program");
             }
-            steam_made.emplace(config, *record, std::move(names), arguments.progress);
+            steam_made.emplace(config, *record, std::move(names),
+                               launch::WineLauncher(config).prefix_command(wine_request).prefix,
+                               arguments.progress);
             if (!steam_made->made()) {
                 if (!steam_made->agreed(arguments.make_program)) {
                     std::printf("%s\n", steam_made->consent_json().c_str());

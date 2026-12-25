@@ -1,17 +1,15 @@
 #include "launch/wine_prefix.h"
 
 #include "launch/merge_files.h"
+#include "launch/prefix_kind.h"
+#include "launch/prefix_registry.h"
 #include "launch/prefix_user.h"
 #include "launch/wine_file_marker.h"
 
 #include <lucent/log.h>
 
 #include <algorithm>
-#include <array>
 #include <fstream>
-#include <iterator>
-#include <set>
-#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -21,97 +19,6 @@
 namespace fumarole::launch {
 
 namespace fs = std::filesystem;
-
-namespace {
-
-// HKCU keys that are Wine's or Windows' own, not a game's.
-constexpr std::array<std::string_view, 5> kSystemKeys = {
-    "Software\\\\Wine", "Software\\\\Microsoft", "Software\\\\Classes", "Software\\\\Policies",
-    "Software\\\\Valve"};
-
-std::string read_text(const fs::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-// `user.reg` as its header and its sections, each keyed by the text between `[` and `]`.
-struct Registry {
-    std::string header;
-    std::vector<std::pair<std::string, std::string>> sections;
-};
-
-Registry parse_registry(const std::string& text) {
-    Registry registry;
-    std::size_t at = 0;
-    std::string* current = &registry.header;
-    while (at < text.size()) {
-        std::size_t end = text.find('\n', at);
-        end = end == std::string::npos ? text.size() : end + 1;
-        const std::string_view line(text.data() + at, end - at);
-        if (line.starts_with('[')) {
-            const std::size_t close = line.find("] ");
-            registry.sections.emplace_back(
-                std::string(line.substr(1, close == std::string_view::npos ? 0 : close - 1)), "");
-            current = &registry.sections.back().second;
-        }
-        current->append(line);
-        at = end;
-    }
-    return registry;
-}
-
-bool is_game_key(std::string_view key) {
-    if (!key.starts_with("Software\\\\")) {
-        return false;
-    }
-    return std::ranges::none_of(kSystemKeys, [&](std::string_view system) {
-        return key == system || key.starts_with(std::string(system) + "\\\\");
-    });
-}
-
-// Adds `from`'s game keys that `to` lacks to `to`.
-void merge_registry(const fs::path& from, const fs::path& to) {
-    std::error_code error;
-    if (!fs::is_regular_file(from, error) || !fs::is_regular_file(to, error)) {
-        return;
-    }
-    const Registry source = parse_registry(read_text(from));
-    const Registry target = parse_registry(read_text(to));
-    std::set<std::string> present;
-    for (const auto& [key, text] : target.sections) {
-        present.insert(key);
-    }
-    std::string added;
-    std::size_t count = 0;
-    for (const auto& [key, text] : source.sections) {
-        if (is_game_key(key) && !present.contains(key)) {
-            added += text.ends_with("\n\n") ? text : text + "\n";
-            ++count;
-        }
-    }
-    if (count == 0) {
-        return;
-    }
-    std::string merged = read_text(to);
-    if (!merged.ends_with("\n\n")) {
-        merged += '\n';
-    }
-    merged += added;
-    const fs::path partial = fs::path(to) += ".part";
-    {
-        std::ofstream out(partial, std::ios::binary | std::ios::trunc);
-        out << merged;
-    }
-    fs::rename(partial, to, error);
-    lucent::info("prefix", "{} registry keys from {} added to {}", count, from.string(),
-                 to.string());
-}
-
-std::size_t registry_sections(const fs::path& prefix) {
-    return parse_registry(read_text(prefix / "user.reg")).sections.size();
-}
-
-} // namespace
 
 void adopt_app_prefixes(const fs::path& prefixes, const fs::path& shared) {
     std::error_code error;
@@ -127,7 +34,7 @@ void adopt_app_prefixes(const fs::path& prefixes, const fs::path& shared) {
         }
     }
     if (!apps.empty() && !fs::exists(shared, error)) {
-        const auto richest = std::ranges::max_element(apps, {}, registry_sections);
+        const auto richest = std::ranges::max_element(apps, {}, registry_keys);
         fs::rename(*richest, shared, error);
         if (error) {
             lucent::warn("prefix", "cannot make {} the shared prefix: {}", richest->string(),
@@ -142,7 +49,7 @@ void adopt_app_prefixes(const fs::path& prefixes, const fs::path& shared) {
         const std::string origin = app.filename().string();
         merge_files(app / "drive_c" / "users", shared / "drive_c" / "users", origin);
         merge_files(app / "drive_c" / "ProgramData", shared / "drive_c" / "ProgramData", origin);
-        merge_registry(app / "user.reg", shared / "user.reg");
+        carry_game_keys(app, shared);
         fs::remove_all(app, error);
         lucent::info("prefix", "folded app {}'s prefix into {}", origin, shared.string());
     }
@@ -152,7 +59,7 @@ void adopt_app_prefixes(const fs::path& prefixes, const fs::path& shared) {
 }
 
 WinePrefix::WinePrefix(fs::path root, std::string user_name)
-    : root_(std::move(root)), user_name_(std::move(user_name)) {
+    : home_(root), root_(std::move(root)), user_name_(std::move(user_name)) {
 }
 
 WinePrefix WinePrefix::shared(const fs::path& data_dir, std::string user_name) {
@@ -162,8 +69,33 @@ WinePrefix WinePrefix::shared(const fs::path& data_dir, std::string user_name) {
     return prefix;
 }
 
+WinePrefix WinePrefix::for_wine(const fs::path& data_dir, std::string user_name,
+                                const fs::path& wine) {
+    WinePrefix prefix = shared(data_dir, std::move(user_name));
+    prefix.root_ = prefix_for(prefix.home_, wine);
+    prefix.others_ = other_prefixes(prefix.home_, prefix.root_);
+    return prefix;
+}
+
+bool WinePrefix::lacks_carried_keys() const {
+    std::error_code error;
+    return !others_.empty() && !fs::exists(root_ / "user.reg", error);
+}
+
+void WinePrefix::carry_keys() const {
+    if (others_.empty() || is_in_use(root_)) {
+        return;
+    }
+    for (const fs::path& other : others_) {
+        carry_game_keys(other, root_);
+    }
+}
+
 void WinePrefix::own_user_folders() const {
-    make_user_folders(root_ / "drive_c" / "users", user_name_);
+    make_user_folders(home_ / "drive_c" / "users", user_name_);
+    if (root_ != home_) {
+        share_folders(home_, root_, user_name_);
+    }
 }
 
 bool WinePrefix::has_microsoft_mscoree() const {

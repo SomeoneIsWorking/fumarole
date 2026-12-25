@@ -19,6 +19,9 @@ void join_user_folders(const std::filesystem::path& users, const std::string& lo
 // player's own (`Documents`, `Desktop`...). What is there already stays.
 void make_user_folders(const std::filesystem::path& users, const std::string& login);
 
+// Renames `folder` to `<folder>.before-joined`, or with a number when that is there.
+void set_aside(const std::filesystem::path& folder);
+
 // The user's folder, also before anything made it.
 std::filesystem::path user_folder(const std::filesystem::path& users, const std::string& login);
 

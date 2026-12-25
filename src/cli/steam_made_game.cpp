@@ -27,11 +27,11 @@ constexpr const char* kStepMade = "made";
 } // namespace
 
 SteamMadeGame::SteamMadeGame(const Config& config, const content::InstallRecord& record,
-                             std::vector<std::string> names, bool progress)
+                             std::vector<std::string> names, std::filesystem::path prefix,
+                             bool progress)
     : record_(record), programs_(config.data_dir(), record, std::move(names)),
       client_(std::filesystem::absolute(config.data_dir()) / "steam-client"),
-      data_dir_(std::filesystem::absolute(config.data_dir())),
-      prefix_(launch::WinePrefix::shared(config.data_dir(), config.user_name()).root()),
+      data_dir_(std::filesystem::absolute(config.data_dir())), prefix_(std::move(prefix)),
       steps_(config.launch_steps()), progress_(progress) {
 }
 

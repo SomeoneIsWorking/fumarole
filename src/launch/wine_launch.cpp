@@ -228,7 +228,7 @@ WineCommand WineLauncher::prefix_command(const WineLaunchRequest& request) const
         }
         command.wrapper = std::filesystem::absolute(*request.wrapper);
     }
-    const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
+    const WinePrefix prefix = WinePrefix::for_wine(data_dir_, user_name_, command.wine);
     command.prefix = prefix.root();
     command.environment = {
         {"WINEPREFIX", command.prefix.string()},
@@ -261,7 +261,7 @@ WineCommand WineLauncher::prefix_command(const WineLaunchRequest& request) const
 }
 
 void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_files) const {
-    const WinePrefix prefix = WinePrefix::shared(data_dir_, user_name_);
+    const WinePrefix prefix = WinePrefix::for_wine(data_dir_, user_name_, command.wine);
     prefix.own_user_folders();
     stage_binaries(command.prefix);
     // The install scripts replace system files, which must not be links into the runner.
@@ -270,9 +270,12 @@ void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_fil
     }
     // A wrapper's own setup does more than Wine's, but would stop at Microsoft's mscoree.
     const bool microsoft_mscoree = prefix.has_microsoft_mscoree();
-    if (prefix.needs_update(command.wine) && (microsoft_mscoree || !command.wrapper)) {
+    const bool lacks_keys = prefix.lacks_carried_keys();
+    if (lacks_keys ||
+        (prefix.needs_update(command.wine) && (microsoft_mscoree || !command.wrapper))) {
         update_prefix(command, microsoft_mscoree);
     }
+    prefix.carry_keys();
 }
 
 WineCommand WineLauncher::ready(const WineLaunchRequest& request) const {

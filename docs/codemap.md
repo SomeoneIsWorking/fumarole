@@ -112,6 +112,8 @@
 | `src/launch/launcher_contract.h` | What the host and `fumarole-launch.exe` agree on: staged binary names, the install scripts variable. |
 | `src/launch/wine_prefix.*` | The shared Wine prefix, its Windows user folders (Auto-Cloud roots), folding in the old per-app prefixes, its own copies of linked system files, whether it holds Microsoft's mscoree and whether a Wine build will update it. |
 | `src/launch/prefix_user.*` | The Windows user's folder in a prefix: one folder that Proton's name for the user and the login name both lead to. |
+| `src/launch/prefix_kind.*` | Which prefix a Wine can open, by the processor its system files are for; the user's folders shared between two; whether a wineserver runs in one. |
+| `src/launch/prefix_registry.*` | The games' HKCU keys carried from one prefix's `user.reg` to another's, the newer staying. |
 | `src/launch/merge_files.*` | Files of one folder merged into another, the newer staying and the older kept beside it. |
 | `src/launch/prefix_update.*` | A prefix set up for a new Wine build in a session of its own, with mscoree off when it is Microsoft's. |
 | `src/launch/wine_file_marker.*` | Whether a PE file is Wine's own (builtin or placeholder); shared by the host and fumarole-launch. |
