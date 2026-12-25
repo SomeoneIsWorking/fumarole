@@ -1,6 +1,6 @@
 # Games with Custom Executable Generation start only with a program made for their prefix
 
-Status: open: the title screen and level list are reached (2026-12-25); that program would end in some levels, which the kept Steam folder should cure, not shown yet
+Status: fixed 2026-12-25 for 35130 on Fedora, shown in a level; no other marked game tried
 
 Lara Croft and the Guardian of Light (35130, Fedora, wine-staging 11.23), installed by Steam, signed in through fumarole,
 found its licence and ended by itself with status 0, without a window. Expected: it opens its window.
@@ -62,27 +62,37 @@ folder in `checkguid`, as it is written then, is assumed.
 - A second `launch --json` made nothing and took 3.5 s.
 
 - 2026-12-25, plain `launch` with the kept program and no key pressed: title screen, up for 3 minutes; Return in "Single player" opened the
-  level list with the cloud save's progress; "Exit game" ended it with the game's own status (`ExitProcess(0x8000dead)`, 173 here) and the
-  exit sync ran.
+  level list with the cloud save's progress; "Exit game" ended it with 173 (`ExitProcess(0x8000dead)`) and the exit sync ran. That is the exit of a
+  refused check, not of the menu: the program made anew ends with 0 there.
+- 2026-12-25, plain `launch --make-program` that made the program anew with Steam's folder kept: made in 44 s, window 54 s and title
+  76 s after the start (Wine's log on; at most 45 s with a kept program). "Continue" loaded Spider Tomb (`alc_3_st_entrance`, whose loader ends the game when
+  0x53a410 refuses); it ran for 2 minutes with Lara walking, until the pause menu. "Exit Game" there and in the title menu ended it with 0,
+  and the exit sync ran. Nothing in Steam's install was written.
 
 ## Checks inside the game
 
-The first of those runs ended by itself with status 0 a few seconds after key presses. That is no menu's doing: "Exit game" asks first, and ends with
-another status. The program holds 48 places that ask for a folder's file index, of three kinds, each checked against 16 bytes of its own:
+The first of those runs ended by itself with status 0 a few seconds after key presses. "Exit game" asks first, so no menu did it. The program holds 48 places that ask for a folder's file index, of three kinds, each checked against 16 bytes of its own:
 
-| Folder | Read from | With the first made program |
-|---|---|---|
-| `C:\windows` | `GetWindowsDirectoryW` | accepted |
-| `C:\windows\system32` | `GetSystemDirectoryW` | accepted |
-| `bin`, `config` and `logs` in Steam's folder | `HKLM\Software\Valve\Steam`, `InstallPath` | refused: the folder was removed after the making |
+| Folder | Read from | With the first made program | Made with the folder kept |
+|---|---|---|---|
+| `C:\windows` | `GetWindowsDirectoryW` | accepted | 4 of 4 accept |
+| `C:\windows\system32` | `GetSystemDirectoryW` | accepted | 9 of 18 accept, 9 unanswered |
+| `bin`, `config` and `logs` in Steam's folder | `HKLM\Software\Valve\Steam`, `InstallPath` | refused: the folder was removed after the making | 14 of 25 accept, 11 unanswered |
 
-A refusal ends in `exit(0)`, at once or in the check itself. One (0x53a410) is asked when the levels `alc_2_cy_east` and
+A refusal ends in `exit(0)` or in `ExitProcess(0x8000dead)`, at once or in the check itself. One (0x53a410) is asked when the levels `alc_2_cy_east` and
 `alc_3_st_entrance` load. Run by itself it accepts one index, 200021724, which lies between those of files made just before and just
 after the making: the removed folder's. Which check ended that run is not known.
 
 So Steam's folder in the prefix is kept, its files removed, the launcher keeps `InstallPath` on it, and a program fits only while all
 these folders are the ones it was made with.
 
-## Open
+The last column is each check run by itself in an emulator, with the prefix's own indexes; another index made every accepting one
+refuse. The unanswered ones do not answer yes or no: they work out the address of the function to run, and in the emulator none gives a
+usable one, with the right index or another, those of `system32` included. Why is not known, so they are not shown to accept.
 
-A program made this way has not been started yet, nor a level loaded with one.
+In the program's file only 0x901500 (`C:\windows`, asked at every start), 0x53a410 (`config`, asked by those two levels) and 0x729230
+(`C:\windows`) are referred to. Others may be reached by a computed address, as the exit itself is.
+
+## Not shown
+
+The other levels, `alc_2_cy_east` among them, the unanswered checks, and any other marked game.
