@@ -12,6 +12,8 @@
 #include <chrono>
 #include <cstdio>
 #include <exception>
+#include <format>
+#include <fstream>
 #include <utility>
 
 namespace fumarole::cli {
@@ -30,7 +32,7 @@ SteamMadeGame::SteamMadeGame(const Config& config, const content::InstallRecord&
       client_(std::filesystem::absolute(config.data_dir()) / "steam-client"),
       data_dir_(std::filesystem::absolute(config.data_dir())),
       prefix_(launch::WinePrefix::shared(config.data_dir(), config.user_name()).root()),
-      progress_(progress) {
+      steps_(config.launch_steps()), progress_(progress) {
 }
 
 bool SteamMadeGame::made() const {
@@ -56,20 +58,23 @@ std::string SteamMadeGame::consent_json() const {
 
 void SteamMadeGame::report(const std::string& step, std::uint64_t done, std::uint64_t total) const {
     lucent::info("launch", "app {}: making the game's program: {}", record_.app_id, step);
-    if (progress_) {
-        std::printf("{\"event\":\"making-program\",\"app_id\":%u,\"step\":%s,"
-                    "\"bytes_done\":%llu,\"bytes_total\":%llu}\n",
-                    record_.app_id, lucent::text::json_quote(step).c_str(),
-                    static_cast<unsigned long long>(done), static_cast<unsigned long long>(total));
-        std::fflush(stdout);
-    }
+    say(std::format("{{\"event\":\"making-program\",\"app_id\":{},\"step\":{},"
+                    "\"bytes_done\":{},\"bytes_total\":{}}}",
+                    record_.app_id, lucent::text::json_quote(step), done, total));
 }
 
 void SteamMadeGame::report_failure(const std::string& reason) const {
+    say(std::format("{{\"event\":\"program-not-made\",\"app_id\":{},\"reason\":{}}}",
+                    record_.app_id, lucent::text::json_quote(reason)));
+}
+
+void SteamMadeGame::say(const std::string& line) const {
     if (progress_) {
-        std::printf("{\"event\":\"program-not-made\",\"app_id\":%u,\"reason\":%s}\n",
-                    record_.app_id, lucent::text::json_quote(reason).c_str());
+        std::printf("%s\n", line.c_str());
         std::fflush(stdout);
+    }
+    if (!steps_.empty()) {
+        std::ofstream(steps_, std::ios::app) << line << '\n';
     }
 }
 

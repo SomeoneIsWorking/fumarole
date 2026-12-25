@@ -18,8 +18,8 @@ namespace fumarole::cli {
 // Steam makes): the player's consent, what the making needs, the making, and its progress lines.
 class SteamMadeGame {
   public:
-    // `names` are the files Steam makes (launch::steam_made_files). With `progress`, each step is
-    // a JSON line on stdout.
+    // `names` are the files Steam makes (launch::steam_made_files). Each step is a JSON line: on
+    // stdout with `progress`, and in the file Config::launch_steps names.
     SteamMadeGame(const Config& config, const content::InstallRecord& record,
                   std::vector<std::string> names, bool progress);
 
@@ -41,6 +41,7 @@ class SteamMadeGame {
 
   private:
     void report(const std::string& step, std::uint64_t done = 0, std::uint64_t total = 0) const;
+    void say(const std::string& line) const;
     std::filesystem::path agreement() const;
 
     content::InstallRecord record_;
@@ -48,6 +49,7 @@ class SteamMadeGame {
     launch::ValveClient client_;
     std::filesystem::path data_dir_;
     std::filesystem::path prefix_;
+    std::filesystem::path steps_;
     bool progress_;
 };
 

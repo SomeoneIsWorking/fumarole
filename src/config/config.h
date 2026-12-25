@@ -71,6 +71,11 @@ class Config {
     const std::string& dll_overrides() const {
         return dll_overrides_;
     }
+    // FUMAROLE_LAUNCH_STEPS: the file a launch adds its --progress lines to, for a front end that
+    // does not read its output. Empty for none.
+    std::filesystem::path launch_steps() const {
+        return launch_steps_;
+    }
     // FUMAROLE_NEARBY: the URL of a copy of the game being installed that is within reach, such as
     // a paired openSU's; empty for none.
     const std::string& nearby() const {
@@ -94,6 +99,7 @@ class Config {
     std::filesystem::path native_binaries_dir_;
     std::vector<std::filesystem::path> search_path_;
     std::string nearby_;
+    std::string launch_steps_;
     std::string user_name_;
     std::string dll_overrides_;
 };

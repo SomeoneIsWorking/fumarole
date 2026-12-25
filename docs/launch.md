@@ -238,7 +238,8 @@ For such a game `launch` does, in this order:
    folder stays in this one, over later launches; a Steam Cloud rule for the game's folder does not see it. The links follow
    the install at every launch, and `uninstall` removes the folder.
 
-`--progress` writes the steps as JSON lines on stdout, before `--json`'s plan if both are given:
+`--progress` writes the steps as JSON lines on stdout, before `--json`'s plan if both are given;
+`FUMAROLE_LAUNCH_STEPS=<file>` adds the same lines to a file, for a front end that does not read the output:
 
     {"event":"making-program","app_id":35130,"step":"game-program","bytes_done":0,"bytes_total":0}
     {"event":"making-program","app_id":35130,"step":"client-files","bytes_done":9254791,"bytes_total":13843551}
