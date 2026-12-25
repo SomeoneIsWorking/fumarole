@@ -57,7 +57,8 @@ UgcDetails = packed(
     ("file", c.c_uint64), ("preview_file", c.c_uint64), ("file_name", c.c_char * 260),
     ("file_size", c.c_int32), ("preview_size", c.c_int32), ("url", c.c_char * 256),
     ("votes_up", c.c_uint32), ("votes_down", c.c_uint32), ("score", c.c_float),
-    ("children", c.c_uint32))
+    # `total_size` is written for STEAMUGC_INTERFACE_VERSION020 and later.
+    ("children", c.c_uint32), ("total_size", c.c_uint64))
 SubscribedFiles = packed("SubscribedFiles", ("result", c.c_int32), ("returned", c.c_int32),
                          ("total", c.c_int32), ("items", c.c_uint64 * 50),
                          ("times", c.c_uint32 * 50))

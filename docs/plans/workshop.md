@@ -3,7 +3,7 @@ id: 19
 title: Steam Workshop items for a game
 status: in-progress
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # Steam Workshop items for a game
@@ -42,4 +42,5 @@ from Steam, `GetItemState` said installed and `GetItemInstallInfo` gave each one
 stood still at the publisher's logo, before its menu.
 
 Still to show: the items on screen in a game's own mod list (Hello Neighbor's Modding), and `UGCDownload` with
-`UGCRead`, whose one try met a broken handshake before the repeated asking was added.
+`UGCRead`, whose one try met a broken handshake before the repeated asking was added. It needs a subscribed item
+that is one uploaded file; the account's one item of Hello Neighbor is a depot's (2026-12-25).
