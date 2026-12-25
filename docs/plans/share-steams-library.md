@@ -3,7 +3,7 @@ id: 31
 title: fumarole installs into Steam's library, and the two see each other's games
 status: in-progress
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # fumarole installs into Steam's library, and the two see each other's games
@@ -60,6 +60,10 @@ Found while building it:
 - 2026-12-24: `install --into DIR` takes the folder a front end's player named: a Steam library is shared, any other
   folder gets the game's own folder. openSU passes its Steam install folder this way.
 
-Open: a real download into a library; the Steam client reading a manifest fumarole wrote with nothing to download (the
-shared redistributables it lists stay in fumarole's own folder, so Steam may fetch those); the Proof above on the user's
-library; openSU's side.
+- 2026-12-25: a real download into a made-up Steam's library (Snakebird, 33 MiB fetched). With Steam set to run its Windows
+  build it went to `common/Snakebird` with a manifest that has the fields and values Steam's own has for that game
+  here, `verify` found every file right, and `uninstall` left the library as it was. With Steam's own default, which would
+  run the Linux build, it went to `common/Snakebird (windows)` without a manifest.
+
+Open: the Steam client reading a manifest fumarole wrote with nothing to download (the shared redistributables it lists
+stay in fumarole's own folder, so Steam may fetch those); the Proof above on the user's library; openSU's side.
