@@ -12,7 +12,7 @@ anything is replaced or deleted. The decisions behind it are in `docs/plans/clou
 - Auto-Cloud files (`ufs/savefiles` in app info; cloud paths like
   `%WinAppDataRoaming%Upload Labs/savegame.dat`) live where the game reads them, in its Wine prefix
   (`launch/wine_prefix.*`): `%WinAppDataRoaming%`, `%WinAppDataLocal%`, `%WinAppDataLocalLow%`
-  under `drive_c/users/<login>/AppData`, `%WinMyDocuments%` (`Documents`), `%WinSavedGames%`
+  under the prefix user's `AppData`, `%WinMyDocuments%` (`Documents`), `%WinSavedGames%`
   (`Saved Games`), `%GameInstall%` the install folder (`cloud/cloud_paths.*`). Folders Wine has not
   made yet are made when a file is placed.
 - `userdata/<appid>/cloud.vdf`: the change number and, per cloud path, the SHA-1, timestamp and

@@ -42,8 +42,13 @@ with `steamclient.so` (Native games, below). Any other build is refused
      (`docs/issues/xalia-asks-for-dotnet-48.md`). With a bare Proton `wine` the game gets Wine's own wined3d
      (`docs/issues/proton-runner-without-dxvk.md`).
    - Prefix: `<data>/prefix`, one for every game (`wine_prefix.*`, which also maps the Windows
-     user's folders for Auto-Cloud files: `steamuser` when Proton's Wine named the user that, else
-     the login name). The first use folds in the per-app prefixes `<data>/prefixes/<appid>` that
+     user's folders for Auto-Cloud files). Proton's Wine names the user `steamuser`, every other the
+     login name; both names lead to one folder (`prefix_user.*`, as umu links them), so a change of
+     Wine build moves no save. The folder is made before Wine starts, with its own `Documents`,
+     `Desktop` and the like, which a plain Wine would link to the player's. A prefix with a folder
+     for each name has the login's merged into `steamuser`'s once (of two different files the newer
+     stays, the older is `<name>.older-<login>`), what games wrote through its links copied from the
+     player's folders, and the rest kept as `<login>.before-joined`. The first use folds in the per-app prefixes `<data>/prefixes/<appid>` that
      earlier versions made: the one with the most registry settings becomes the shared prefix, the
      others' `drive_c/users` and `drive_c/ProgramData` files move across (of two different files
      the newer stays, the older is kept as `<name>.older-<appid>`) with their HKCU `Software`
