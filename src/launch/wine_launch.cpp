@@ -9,6 +9,7 @@
 #include "launch/popcap_wrapper.h"
 #include "launch/prefix_update.h"
 #include "launch/process_group.h"
+#include "launch/program_maker_contract.h"
 #include "launch/stop_catcher.h"
 #include "launch/wine_desktop.h"
 #include "launch/wine_prefix.h"
@@ -38,11 +39,9 @@ namespace {
 // Each staged name and the built file it is a copy of: the 32-bit steamclient also serves the
 // Steam2 games that load steam.dll (its Steam2 exports, src/steamclient/exports.cpp).
 constexpr std::pair<const char*, const char*> kBinaries[] = {
-    {kLauncherName, kLauncherName},
-    {kLauncher64Name, kLauncher64Name},
-    {kSteamClientName, "steamclient.dll"},
-    {kSteamClient64Name, "steamclient64.dll"},
-    {"steam.dll", "steamclient.dll"}};
+    {kLauncherName, kLauncherName},        {kLauncher64Name, kLauncher64Name},
+    {kSteamClientName, "steamclient.dll"}, {kSteamClient64Name, "steamclient64.dll"},
+    {"steam.dll", "steamclient.dll"},      {kProgramMakerName, kProgramMakerName}};
 // Where the binaries sit inside the prefix, as Windows sees it.
 constexpr const char* kStagedDir = "C:\\fumarole";
 constexpr int kSignalBase = 128;
@@ -127,6 +126,14 @@ std::string wine_drive_path(const std::filesystem::path& host_path) {
     return path;
 }
 
+std::filesystem::path staged_folder(const std::filesystem::path& prefix) {
+    return prefix / "drive_c" / "fumarole";
+}
+
+std::string staged_path(const char* name) {
+    return std::string(kStagedDir) + "\\" + name;
+}
+
 std::vector<std::string> split_command_line(std::string_view line) {
     std::vector<std::string> arguments;
     size_t i = 0;
@@ -194,7 +201,7 @@ WineLauncher::find_wine(const std::optional<std::filesystem::path>& wine) const 
 }
 
 void WineLauncher::stage_binaries(const std::filesystem::path& prefix) const {
-    std::filesystem::path staged = prefix / "drive_c" / "fumarole";
+    std::filesystem::path staged = staged_folder(prefix);
     std::filesystem::create_directories(staged);
     for (const auto& [name, source] : kBinaries) {
         std::filesystem::path built = windows_binaries_dir_ / source;
@@ -267,12 +274,17 @@ void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_fil
     }
 }
 
-WineCommand WineLauncher::prefix_session(const WineLaunchRequest& request) const {
+WineCommand WineLauncher::ready(const WineLaunchRequest& request) const {
     WineCommand command = prefix_command(request);
+    ready_prefix(command, false);
+    return command;
+}
+
+WineCommand WineLauncher::prefix_session(const WineLaunchRequest& request) const {
+    WineCommand command = ready(request);
     command.log = data_dir_ / "logs" / "prefix.log";
     std::filesystem::create_directories(command.log.parent_path());
-    ready_prefix(command, false);
-    command.arguments = {std::string(kStagedDir) + "\\" + kLauncherName, kHoldPrefixArgument};
+    command.arguments = {staged_path(kLauncherName), kHoldPrefixArgument};
     command.working_dir = command.prefix;
     return command;
 }
@@ -296,14 +308,16 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     std::filesystem::create_directories(command.log.parent_path());
 
     command.token = launch_token(record.app_id);
-    command.stop_arguments = {std::string(kStagedDir) + "\\" + kLauncherName, kStopArgument,
-                              command.token};
+    command.stop_arguments = {staged_path(kLauncherName), kStopArgument, command.token};
     command.environment.insert(command.environment.end(),
                                {{"SteamAppId", std::to_string(record.app_id)},
                                 {kLogFileVariable, wine_drive_path(command.log)},
                                 {kAppInstallDirVariable, wine_drive_path(record.path)},
                                 {kAppBuildIdVariable, record.build_id},
                                 {kLaunchTokenVariable, command.token}});
+    if (request.owned) {
+        command.environment.emplace_back(kStartChannelVariable, "1");
+    }
     if (!redistributables.own.empty()) {
         command.environment.emplace_back(kRegistryScriptsVariable,
                                          script_list(redistributables.own));
@@ -326,7 +340,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                                          wine_drive_path(*request.genuine_steamclient_dir));
         launcher = kLauncher64Name;
     }
-    command.arguments = {std::string(kStagedDir) + "\\" + launcher};
+    command.arguments = {staged_path(launcher)};
     // An XNA game on a runner with FNA starts through FNA's loader, its files left as shipped.
     if (const std::optional<FnaRoute> fna = fna_route(command)) {
         command.arguments.push_back(wine_drive_path(fna->loader));

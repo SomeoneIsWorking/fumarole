@@ -1,7 +1,7 @@
 # Launch (`src/launch/`)
 
 `fumarole launch <appid> [--os OS] [--option KEY] [--wine WINE] [--wrapper PROGRAM] [--desktop SPEC]
-[--log FILE] [--json] [--no-cloud-upload]
+[--log FILE] [--json] [--progress] [--make-program] [--no-cloud-upload]
 [--keep local|cloud] [-- game arguments]` starts an app that `fumarole install` put on disk, or that the desktop Steam client installed: a Windows
 install under Wine with fumarole's Windows steamclient (`docs/steamclient.md`), or the host's own
 build natively: a `macos` install on macOS with `steamclient.dylib`, a `linux` install on Linux
@@ -90,8 +90,15 @@ with `steamclient.so` (Native games, below). Any other build is refused
      `%CDKEY%` is left out. Their `Run Process` entries do not run
      ([own-install-script-installers](issues/own-install-script-installers.md)). For a game Steam installed, Steam's own
      record names the scripts (`InstallScripts`).
-   - A Windows game whose files ask the Steam client itself (`launch/steam_only.*`: Valve's Custom Executable Generation) is
-     refused with a message that says so; it starts only through Steam ([ceg-games-need-steam](issues/ceg-games-need-steam.md)).
+   - A game whose program Steam makes for one Windows folder starts from a folder of its own, its program made first when
+     needed (Programs Steam makes, below).
+   - Start check (`launcher/start_channel.*`): such a game also asks the Steam client when it starts, and waits up to 30 s.
+     It writes a request into the shared memory `STEAM_DRM_IPC` (semaphores `STEAM_DIPC_CONSUME` and `SREAM_DIPC_PRODUCE`)
+     that names its `<game>.<pid>.STEAMSTART` file and an event with its process id. The launcher deletes the file, as Steam
+     does, and sets that event, as Proton's `steam.exe` does; a request of another form is left unanswered. It serves only when
+     the host set `FUMAROLE_START_CHANNEL`, for an app among the account's licences. The objects are one set per prefix, so with
+     two such games at once either launcher may wake for a request: it answers only a process in its own launch's job, and
+     hands another's back for up to 5 s before it frees the memory unanswered. `start_channel_check.exe` asks as a game does.
    - When there are scripts, the prefix's `system32` and `syswow64` links are first replaced by
      copies of what they point at (`WinePrefix::own_system_files`): a prefix Proton made links its
      DLLs into the Proton build's read-only files, which no installer can replace, and a delete
@@ -188,6 +195,67 @@ with `steamclient.so` (Native games, below). Any other build is refused
         "env":{"WINEPREFIX":"...","WINEDLLOVERRIDES":"mshtml=","FUMAROLE_CONFIG_DIR":"...",
                "FUMAROLE_DATA_DIR":"...","SteamAppId":"357300","FUMAROLE_LOG_FILE":"Z:\\..."},
         "pending_remote_operations":[]}
+
+## Programs Steam makes (`steam_only.*`, `made_programs.*`, `valve_client.*`, `program_maker.*`)
+
+Some older games have Valve's Custom Executable Generation: their depot holds a program with parts missing, which Steam
+completes for one Windows folder, and which ends at once in another
+([ceg-games-need-steam](issues/ceg-games-need-steam.md) has how it works). `steam_made_files` finds the files: those app
+info marks (`config/checkguid`, `config/checkguids`) that hold the name of the start check's channel. A marked game whose
+present build no longer has it starts like any other.
+
+For such a game `launch` does, in this order:
+
+1. Looks whether the made program fits (`MadePrograms::fit`): it is whole (SHA-1), of the depot build installed now, and
+   made for the inode `drive_c/windows` has now. An update, a prefix made anew or a copied prefix fails this, and the
+   program is made again by the steps below. That Steam made it at all is read from its `STEAM_MINSTANCE` resource when it is
+   taken. The game's own 16-byte check is not repeated here: where it lies differs per game.
+2. Asks for consent, once per data dir. Without it `launch` prints one line and exits 78 before it tells Steam of the start:
+
+       {"event":"needs-consent","app_id":35130,"download_bytes":13843551}
+
+   The player should be told that Valve's own Steam client files are downloaded (`download_bytes`, 0 when they are here), and
+   that Steam's check looks at this Windows prefix: its Windows folder, drives and Steam folder. Launched again with
+   `--make-program`, the answer is kept in `<data>/made-programs/agreed`.
+3. Fetches what is missing: the program as its depot holds it (`Installer::fetch_files`; an install from Steam holds one
+   made for Steam's prefix), and Valve's client files (`ValveClient`: seven files of one pinned version, by byte range from
+   Valve's public update server, each checked against a SHA-256 in the code) into `<data>/steam-client`.
+4. After the cloud sync and the prefix's setup, runs `fumarole-make-program.exe` in the prefix (`src/program_maker/`). It
+   loads Valve's 32-bit `steamclient.dll`, signs in with the stored account, which it gets over its stdin alone, asks for the
+   program and ends; its memory is free before the game starts. Its folder, `C:\fumarole\steam`, looks like a Steam
+   with this one game installed. It is on C: because Steam's module opens it by its file index, which Wine finds by searching
+   everything on the file system the drive's folder is on: on Z: that was all of `/home`. The same open took
+   53 s there and 1 ms on C: (2026-12-25); the library gives the module 100 s, and the first real making ran out of them.
+   It runs on no display, names that folder as Steam's in the prefix's registry while it runs and puts the registry back.
+   It ends itself after 240 s, or when its caller closes stdin. The folder is removed
+   however the making ends; what a killed `fumarole` left is removed by the next launch of such a game. Its talk, and on a
+   failure Steam's own log of the making, is in `<data>/logs/<appid>-program.log`.
+5. Starts the game from `<data>/made-programs/<appid>/game/<install folder's name>`. A game finds its files beside its
+   program, and Windows names the program by the path it was started with, so that folder holds the made program and a link
+   to everything else in the install; folders on the way to the program are folders. Wine follows the links, so the
+   program's folder and the working directory are the game's as they always were, and the install keeps its own
+   program: nothing is written there but what the game itself writes into files that exist. A new file the game makes at the top of its
+   folder stays in this one, over later launches; a Steam Cloud rule for the game's folder does not see it. The links follow
+   the install at every launch, and `uninstall` removes the folder.
+
+`--progress` writes the steps as JSON lines on stdout, before `--json`'s plan if both are given:
+
+    {"event":"making-program","app_id":35130,"step":"game-program","bytes_done":0,"bytes_total":0}
+    {"event":"making-program","app_id":35130,"step":"client-files","bytes_done":9254791,"bytes_total":13843551}
+    {"event":"making-program","app_id":35130,"step":"signing-in","bytes_done":0,"bytes_total":0}
+    {"event":"making-program","app_id":35130,"step":"making","bytes_done":0,"bytes_total":0}
+    {"event":"making-program","app_id":35130,"step":"made","bytes_done":0,"bytes_total":0}
+    {"event":"program-not-made","app_id":35130,"reason":"Steam refused the sign-in (Steam's result 84)"}
+
+When the program is made already there are none of these. A making that fails exits 76, with the last line and the reason on
+stderr; Steam is told the start is over. An app the account does not own is refused before anything is fetched.
+
+A making costs one sign-in beside the launch's own two and the game's. The process the game runs as has a path under the
+data dir, not under the install.
+
+On Android the same code runs, with Valve's x86 library under Wine's WoW64 and FEX; that has not been run. What differs: it is
+slower, and the times above may not be enough; the runner has to have a `wineserver` beside `wine`; the data dir has to
+be on a file system with links, which the app's own storage is.
 
 ## Native games (`native_launch.*`, `steam_host.*`)
 

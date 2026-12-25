@@ -9,6 +9,7 @@
 #include "content/install_removal.h"
 #include "content/installs.h"
 #include "content/verifier.h"
+#include "launch/made_programs.h"
 #include "launch/native_launch.h"
 
 #include <lucent/log.h>
@@ -292,6 +293,9 @@ int uninstall(const Config& config, const BuildArguments& arguments) {
             find_install(config, installs, arguments.app_id, os, {.manifests = true});
         if (!record) {
             throw_not_installed(arguments.app_id, os);
+        }
+        if (record->platform.os == "windows") {
+            launch::MadePrograms::forget(config.data_dir(), record->app_id);
         }
         content::uninstall(installs, std::move(*record));
     }

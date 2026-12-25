@@ -70,8 +70,8 @@ int main(int argc, char** argv) {
     place(wine);
     place(root / "engine" / "share" / "wine" / "wine.inf");
     place(root / "My Game" / "bin" / "game.exe");
-    for (const char* name :
-         {"fumarole-launch.exe", "fumarole-launch64.exe", "steamclient.dll", "steamclient64.dll"}) {
+    for (const char* name : {"fumarole-launch.exe", "fumarole-launch64.exe",
+                             "fumarole-make-program.exe", "steamclient.dll", "steamclient64.dll"}) {
         place(root / "windows files" / name);
     }
     ::setenv("FUMAROLE_CONFIG_DIR", (root / "config").c_str(), 1);
@@ -107,6 +107,12 @@ int main(int argc, char** argv) {
                     std::to_string(fs::is_regular_file(root / "data" / "prefix" / "drive_c" /
                                                        "fumarole" / "steam.dll")),
                     "1");
+
+    failed += check("no start check answered for an app not owned",
+                    variable(plain, "FUMAROLE_START_CHANNEL"), "none");
+    request.owned = true;
+    failed += check("the start check answered for an owned app",
+                    variable(prepared(root, request), "FUMAROLE_START_CHANNEL"), "1");
 
     request.desktop = "shell,1280x800";
     const WineCommand desktop = prepared(root, request);

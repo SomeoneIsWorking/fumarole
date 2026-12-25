@@ -15,6 +15,7 @@
 #include "launcher/report.h"
 #include "launcher/script_registry.h"
 #include "launcher/session_display.h"
+#include "launcher/start_channel.h"
 
 #include <windows.h>
 
@@ -133,6 +134,10 @@ int run_game(const std::wstring& game) {
     const std::wstring here = own_directory();
     if (!ActiveProcess().register_launcher(here)) {
         return 1;
+    }
+    std::optional<StartChannel> start_channel;
+    if (!environment_value(launch::kStartChannelVariableW).empty()) {
+        start_channel.emplace(job->handle());
     }
     // SteamStub shell mode: a strong-mode game's DRM verifies the steamclient it loads is Valve's
     // own signed binary, so the game gets a view of ActiveProcess naming the genuine steamclient

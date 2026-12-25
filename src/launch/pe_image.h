@@ -1,6 +1,9 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
 
 namespace fumarole::launch {
 
@@ -13,7 +16,12 @@ bool is_dotnet_program(const std::filesystem::path& path);
 // unwrapped program or an unreadable file.
 bool has_steamstub(const std::filesystem::path& path);
 
-// Whether the PE file at `path` is a 64-bit (PE32+) program. False for 32-bit or an unreadable file.
+// Whether the PE file at `path` is a 64-bit (PE32+) program. False for 32-bit or an unreadable
+// file.
 bool is_64bit_program(const std::filesystem::path& path);
+
+// The bytes of the PE file's raw data resource (RT_RCDATA) called `name`; none when it has no such
+// resource or cannot be read.
+std::optional<std::string> data_resource(const std::filesystem::path& path, std::string_view name);
 
 } // namespace fumarole::launch

@@ -32,6 +32,9 @@ class Manifest {
     // Payload and metadata sections with clear names, readable again by parse().
     std::string serialize() const;
 
+    // This manifest with only the files `wanted` names (as the manifest spells them).
+    Manifest only(std::span<const std::string> wanted) const;
+
     std::uint32_t depot_id() const {
         return metadata_.depot_id();
     }

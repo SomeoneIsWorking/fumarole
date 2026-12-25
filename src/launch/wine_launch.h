@@ -45,6 +45,8 @@ struct WineLaunchRequest {
     std::optional<std::filesystem::path> log;
     // Appended after the launch option's arguments.
     std::vector<std::string> extra_arguments;
+    // Whether the account owns the app, which the launcher needs to answer the game's start check.
+    bool owned = false;
     // Set for a SteamStub strong-mode game: the host directory holding Valve's genuine signed
     // steamclient (appid 1007). The launcher then runs in shell mode — ActiveProcess points at the
     // genuine steamclient and fumarole's is injected into the game (steamstub_shell.h,
@@ -70,6 +72,8 @@ class WineLauncher {
     // Wine, wrapper, prefix and the environment every command in the prefix runs with; no files
     // change.
     WineCommand prefix_command(const WineLaunchRequest& request) const;
+    // The same with the prefix readied as for a launch, for a program that runs before the game.
+    WineCommand ready(const WineLaunchRequest& request) const;
 
     // Runs the command and waits for Wine to exit; returns its exit status (128 + signal if
     // killed). A SIGTERM, SIGINT or SIGHUP meanwhile ends this launch's game only (its launcher's
@@ -93,6 +97,10 @@ class WineLauncher {
 
 // A host path as Wine's Z: drive (the host root) names it.
 std::string wine_drive_path(const std::filesystem::path& host_path);
+
+// fumarole's own folder in the prefix, and how Windows names a file in it.
+std::filesystem::path staged_folder(const std::filesystem::path& prefix);
+std::string staged_path(const char* name);
 
 // An app-info relative path (`bin\game.exe`) resolved under an install directory, matching the
 // install's spelling case-insensitively as Windows does.

@@ -26,6 +26,11 @@ class LaunchJob {
         return stop_.get();
     }
 
+    // The job itself, for asking whether a process belongs to this launch.
+    HANDLE handle() const {
+        return job_;
+    }
+
     // Ends every process in the job, this launcher included, with `exit_code`.
     [[noreturn]] void end(int exit_code);
 

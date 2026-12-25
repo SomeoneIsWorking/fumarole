@@ -5,11 +5,12 @@
 #include "content/cdn.h"
 #include "content/content_service.h"
 #include "content/manifest_fetch.h"
+#include "fs/relative_path.h"
 
 #include <lucent/log.h>
+#include <lucent/text.h>
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <optional>
 #include <stdexcept>
@@ -39,6 +40,21 @@ InstalledDepot installed_depot(const DepotChoice& depot) {
 std::string_view beta_branch(const kv::Node& steam_state) {
     const std::string_view branch = steam_state.text("UserConfig/BetaKey");
     return branch == "public" ? std::string_view() : branch;
+}
+
+// The depot build an install holds, as a download asks for it.
+DepotChoice depot_choice(const InstallRecord& record, const InstalledDepot& installed,
+                         const kv::Node& app_info) {
+    DepotChoice depot{.depot_id = installed.depot_id,
+                      .key_app_id = record.app_id,
+                      .manifest_id = installed.manifest_id,
+                      .size = installed.size};
+    if (const auto source = kv::number_of<std::uint32_t>(
+            app_info.text("depots/" + std::to_string(installed.depot_id) + "/depotfromapp"));
+        source != 0) {
+        depot.key_app_id = source;
+    }
+    return depot;
 }
 
 } // namespace
@@ -192,20 +208,57 @@ void Installer::store_manifests(const InstallRecord& record, const kv::Node& app
             service.emplace(session_.client());
             servers.emplace(service->servers(session_.cell_id()), record.app_id);
         }
-        DepotChoice depot{.depot_id = installed.depot_id,
-                          .key_app_id = record.app_id,
-                          .manifest_id = installed.manifest_id,
-                          .size = installed.size};
-        const std::string_view from =
-            app_info.text("depots/" + std::to_string(installed.depot_id) + "/depotfromapp");
-        if (std::uint32_t source = 0;
-            !from.empty() &&
-            std::from_chars(from.data(), from.data() + from.size(), source).ec == std::errc{}) {
-            depot.key_app_id = source;
-        }
+        const DepotChoice depot = depot_choice(record, installed, app_info);
         DepotKey key = service->depot_key(depot.key_app_id, depot.depot_id);
         store_.save_manifest(fetch_manifest(*service, *servers, depot, key));
     }
+}
+
+std::vector<DepotFile> Installer::fetch_files(const InstallRecord& record, const kv::Node& app_info,
+                                              const std::vector<std::string>& names,
+                                              const std::filesystem::path& dir) const {
+    store_manifests(record, app_info);
+    ContentService service(session_.client());
+    ServerPool servers(service.servers(session_.cell_id()), record.app_id);
+    std::vector<DepotFile> fetched;
+    for (const InstalledDepot& installed : record.depots) {
+        const std::optional<Manifest> manifest =
+            store_.load_manifest(installed.depot_id, installed.manifest_id);
+        if (!manifest) {
+            continue;
+        }
+        std::vector<std::string> held;
+        for (const FileMapping& file : manifest->files()) {
+            const std::string name = fs::relative_path(file.filename()).generic_string();
+            const auto wanted = std::ranges::find_if(names, [&name](const std::string& other) {
+                return lucent::text::ascii_iequals(name, other);
+            });
+            if (wanted == names.end()) {
+                continue;
+            }
+            held.push_back(file.filename());
+            // Of a file in several depots the later one stays, as in an install.
+            std::erase_if(fetched, [&](const DepotFile& other) {
+                return other.name == *wanted;
+            });
+            fetched.push_back({*wanted, installed.depot_id, installed.manifest_id});
+            std::filesystem::create_directories((dir / name).parent_path());
+            std::error_code no_copy;
+            std::filesystem::copy_file(record.path / name, dir / name,
+                                       std::filesystem::copy_options::overwrite_existing, no_copy);
+        }
+        if (!held.empty()) {
+            const DepotChoice depot = depot_choice(record, installed, app_info);
+            const DepotKey key = service.depot_key(depot.key_app_id, depot.depot_id);
+            DepotDownload(manifest->only(held), key, dir, servers).run(kDownloadWorkers);
+        }
+    }
+    if (fetched.size() != names.size()) {
+        throw std::runtime_error("app " + std::to_string(record.app_id) + ": the depots hold " +
+                                 std::to_string(fetched.size()) + " of the " +
+                                 std::to_string(names.size()) + " files asked for");
+    }
+    return fetched;
 }
 
 DownloadStats Installer::fetch(const std::vector<DepotChoice>& depots,

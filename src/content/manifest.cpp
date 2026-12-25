@@ -2,6 +2,7 @@
 
 #include <mbedtls/base64.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <stdexcept>
@@ -121,6 +122,20 @@ std::string Manifest::serialize() const {
     append_section(out, kMetadataMagic, metadata_.SerializeAsString());
     append_u32(out, kEndMagic);
     return out;
+}
+
+Manifest Manifest::only(std::span<const std::string> wanted) const {
+    Manifest cut;
+    cut.metadata_ = metadata_;
+    std::uint64_t size = 0;
+    for (const FileMapping& file : files()) {
+        if (std::ranges::find(wanted, file.filename()) != wanted.end()) {
+            *cut.payload_.add_mappings() = file;
+            size += file.size();
+        }
+    }
+    cut.metadata_.set_cb_disk_original(size);
+    return cut;
 }
 
 } // namespace fumarole::content

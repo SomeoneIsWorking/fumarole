@@ -62,3 +62,8 @@ add_executable(popcap_wrapper_test popcap_wrapper_test.cpp)
 target_link_libraries(popcap_wrapper_test PRIVATE fumarole_core)
 target_compile_options(popcap_wrapper_test PRIVATE -Wall -Wextra)
 add_test(NAME popcap_wrapper COMMAND popcap_wrapper_test "${CMAKE_CURRENT_BINARY_DIR}/popcap-wrapper")
+
+add_executable(made_programs_test made_programs_test.cpp)
+target_link_libraries(made_programs_test PRIVATE fumarole_core lucent::lucent ZLIB::ZLIB)
+target_compile_options(made_programs_test PRIVATE -Wall -Wextra)
+add_test(NAME made_programs COMMAND made_programs_test "${CMAKE_CURRENT_BINARY_DIR}/made-programs")

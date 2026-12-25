@@ -9,7 +9,7 @@
 | `src/kv/` | Valve KeyValues tree; text (VDF) and binary parsers; numbers in it. |
 | `src/crypto/symmetric.*` | Steam's symmetric decryption (ECB-wrapped IV, AES-256-CBC/PKCS7): saved login token, manifest names, depot chunks. |
 | `src/net/http_client.*` | Plain HTTP(S) GET over one reusable libcurl handle (CM directory, content servers). |
-| `src/net/gunzip.*` | Inflates gzip data of a declared size. |
+| `src/net/gunzip.*` | Inflates gzip or bare deflate data of a declared size. |
 | `src/net/tls_roots*` | The system's root certificates for a curl handle, where libcurl's built-in place is not theirs (Android). |
 | `src/cm/web_socket.*` | WebSocket transport over libcurl, whole binary messages. |
 | `src/cm/directory.*` | CM server list from `ISteamDirectory/GetCMListForConnect`. |
@@ -118,12 +118,18 @@
 | `src/launcher/active_process.*` | The prefix's `ActiveProcess` key: fumarole's paths, the live `pid` handed between launchers, a SteamStub game's per-pid view. |
 | `src/launcher/process_inject.*` | Loading a DLL into the suspended game (`CreateRemoteThread(LoadLibraryW)`), for the SteamStub shell. |
 | `src/launcher/owned_handle.h` | A Windows kernel handle closed when it goes. |
-| `src/launch/steam_only.*` | Which games only the Steam client can start. |
+| `src/launch/steam_only.*` | Which files of a game Steam makes (Custom Executable Generation). |
+| `src/launch/made_programs.*`, `program_not_made.h` | The programs Steam made for the shared prefix: kept, found, still fitting or not; the folder the game starts from. See `docs/launch.md`, Programs Steam makes. |
+| `src/launch/valve_client.*` | Valve's own client files that make them: the pinned version, fetched and checked. |
+| `src/launch/program_maker.*`, `program_maker_contract.h` | Runs `fumarole-make-program.exe` in the prefix with a Steam folder laid out for one game; what the two agree on. |
+| `src/launch/piped_child.*` | A child given its input over a pipe, read line by line, with a deadline. |
+| `src/program_maker/` | `fumarole-make-program.exe`: `valve_library.*` drives Valve's `steamclient.dll`, `steam_folder_keys.*` the registry's word on where Steam is, `main.cpp` the sign-in and the request. |
+| `src/launcher/start_channel.*`, `start_channel_contract.h`, `start_channel_check.cpp` | The Steam client's side of the start check in games with Custom Executable Generation, and its named objects; `start_channel_check.exe` asks it as a game does. See `docs/launch.md`. |
 | `src/launcher/registry_string.*` | Reading and writing a registry text value for the launcher. |
 | `src/launcher/script_file.*` | What reading an `installscript.vdf` takes: the host's list of scripts, a script's text, registry key names. |
 | `src/launcher/script_registry.*`, `script_registry_check.cpp` | The registry values a game's own install scripts name; `script_registry_check.exe <empty folder>` applies a made-up script and reads them back. See `docs/launch.md`. |
 | `src/launcher/install_scripts.*` | Steam's `installscript.vdf` `Run Process` entries, run once per `hasrunkey`. See `docs/launch.md`. |
-| `src/launch/pe_image.*` | Whether a PE file is a .NET program (CLR runtime header); shared by the host and fumarole-launch. |
+| `src/launch/pe_image.*` | What a PE file says of itself: .NET program (CLR runtime header), SteamStub, 64-bit, a raw data resource; shared by the host and fumarole-launch. |
 | `src/launch/child_process.*` | Running a host program with extra environment and waiting for its exit status. |
 | `src/launch/fna_route.*` | XNA games on the runner's FNA: whether a game takes the route, the loader it starts through and its environment. |
 | `src/launch/popcap_wrapper.*` | Whether a game's PopCap Steam wrapper needs `-changedir` given to it (`properties/partner.xml` `VistaCompliant`), and what its game needs set in the prefix, from the game's own files. See `docs/launch.md`. |
@@ -146,6 +152,7 @@
 | `src/cli/friends_command.*` | `friends session`: friends, their changes and messages as JSON lines. See `docs/friends.md`. |
 | `src/cli/session_input.*` | A session's commands from stdin, read on a thread, and its output lines. |
 | `src/cli/workshop_command.*` | `workshop`: its commands, their JSON, and the session that answers many on one sign-in. |
+| `src/cli/steam_made_game.*` | `launch` of a game whose program Steam makes: consent, fetching, making, progress lines. |
 | `src/cli/launch_command.*` | `launch`: arguments, sign-in and cloud around the game, the SteamStub provision, `--json` plan. |
 | `src/cli/prefix_command.*` | `prefix start\|stop`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |

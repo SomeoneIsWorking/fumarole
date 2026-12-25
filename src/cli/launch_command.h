@@ -20,10 +20,19 @@ struct LaunchArguments {
     launch::WineLaunchRequest request;
     CloudRequest cloud;
     bool json = false;
+    // JSON lines on stdout while Steam makes the game's program.
+    bool progress = false;
+    // The player agrees to that: Valve's client files fetched, and Steam's look at the prefix.
+    bool make_program = false;
 };
 
+// Exit status when the player has to agree first (`--make-program`): sysexits' "configuration",
+// which a launched game's own status is unlikely to be.
+inline constexpr int kNeedsConsentStatus = 78;
+
 // `<appid> [--os OS] [--option KEY] [--wine WINE] [--wrapper PROGRAM] [--desktop SPEC]
-// [--log FILE] [--json] [--no-cloud-upload] [--keep local|cloud] [-- game arguments]`.
+// [--log FILE] [--json] [--progress] [--make-program] [--no-cloud-upload] [--keep local|cloud] [--
+// game arguments]`.
 std::optional<LaunchArguments> parse_launch(int argc, char** argv);
 
 // Signs in, signals the launch and syncs the cloud, then runs the game (a Windows install under

@@ -1,7 +1,7 @@
 # SteamClient015 and older are not served
 
 Status: Dust's 2012 set is served (2026-12-04); `SteamClient014` is served (2026-12-16); `SteamClient009`
-(Lara Croft and the Guardian of Light) is served since 2026-12-24; that game then needs Steam itself ([ceg-games-need-steam](ceg-games-need-steam.md)).
+(Lara Croft and the Guardian of Light) is served since 2026-12-24; its program is made for one Windows folder and ends in another ([ceg-games-need-steam](ceg-games-need-steam.md)).
 LIMBO's `SteamClient010` set is served since 2026-12-24 and the
 game reaches its title screen. Escape Goat's `SteamUser017`, `SteamUtils006` and
 `STEAMREMOTESTORAGE_INTERFACE_VERSION011` are served (2026-12-16,

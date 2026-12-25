@@ -39,6 +39,11 @@ inline constexpr const wchar_t* kAppLanguageVariableW = L"FUMAROLE_APP_LANGUAGE"
 inline constexpr const char* kGameVariable = "FUMAROLE_GAME";
 inline constexpr const wchar_t* kGameVariableW = L"FUMAROLE_GAME";
 
+// Set when the account owns the app: the launcher then answers the start check of a game with
+// Valve's Custom Executable Generation (launcher/start_channel.h).
+inline constexpr const char* kStartChannelVariable = "FUMAROLE_START_CHANNEL";
+inline constexpr const wchar_t* kStartChannelVariableW = L"FUMAROLE_START_CHANNEL";
+
 // A SteamStub game needs Valve's own signed steamclient to pass the DRM's signature check. When
 // this is set to the Windows directory holding the genuine steamclient (and its tier0/vstdlib),
 // the launcher runs in shell mode: it starts the game suspended, gives it a SteamStub view of

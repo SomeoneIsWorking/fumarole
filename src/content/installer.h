@@ -39,6 +39,14 @@ struct InstallRequest {
     }
 };
 
+// A file of a build and the depot build that holds it.
+struct DepotFile {
+    // Relative to the install, with `/` between folders.
+    std::string name;
+    std::uint32_t depot_id = 0;
+    std::uint64_t manifest_id = 0;
+};
+
 struct InstallReport {
     InstallRecord record;
     SteamView steam = SteamView::None;
@@ -58,6 +66,11 @@ class Installer {
     // so a build fumarole did not install (the Steam client's) can be verified. `app_info` is the
     // app's "appinfo" node.
     void store_manifests(const InstallRecord& record, const kv::Node& app_info) const;
+    // The files `names` of `record`'s build as its depots hold them, into `dir`; the install only
+    // lends the parts that are the same. Throws when a depot no longer gives one.
+    std::vector<DepotFile> fetch_files(const InstallRecord& record, const kv::Node& app_info,
+                                       const std::vector<std::string>& names,
+                                       const std::filesystem::path& dir) const;
 
   private:
     // The build the request is about as it is installed now, by fumarole or by Steam.

@@ -7,12 +7,14 @@
 #include "cli/arguments.h"
 #include "cli/cloud_command.h"
 #include "cli/installs_here.h"
+#include "cli/steam_made_game.h"
 #include "cm/client.h"
 #include "content/installer.h"
 #include "content/installs.h"
 #include "content/redistributables.h"
 #include "launch/launch_option.h"
 #include "launch/native_launch.h"
+#include "launch/program_not_made.h"
 #include "launch/steam_only.h"
 #include "launch/steamstub_shell.h"
 #include "launch/wine_desktop.h"
@@ -136,6 +138,23 @@ void record_workshop(const Config& config, account::Session& session, std::uint3
     }
 }
 
+// Syncs the cloud after the game of the build for `os` and tells Steam it ended; the sync's status.
+int sync_after_exit(const Config& config, const LaunchArguments& arguments, const std::string& os) {
+    CloudArguments after;
+    after.app_id = arguments.app_id;
+    after.os = os;
+    after.request.upload = arguments.cloud.upload;
+    after.exited = true;
+    try {
+        return cloud_files(config, after);
+    } catch (const std::runtime_error& failure) {
+        // The game's own status stands, and the next launch tries the upload again.
+        lucent::warn("launch", "app {}: exit cloud sync failed: {}", arguments.app_id,
+                     failure.what());
+        return 0;
+    }
+}
+
 } // namespace
 
 int launch_app(const Config& config, const LaunchArguments& arguments) {
@@ -162,6 +181,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     std::vector<cloud::PendingOperation> pending;
     content::Redistributables redistributables;
     launch::WineLaunchRequest wine_request = arguments.request;
+    std::optional<SteamMadeGame> steam_made;
     {
         const account::StoredSignIn sign_in(config.config_dir());
         cm::Client client;
@@ -174,9 +194,36 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                          record->platform.os, record->path.string());
         }
         refuse_foreign_build(*record);
-        if (record->platform.os == "windows" && launch::needs_steam_itself(info, record->path)) {
-            throw std::runtime_error(record->name + " starts only through Steam: its copy " +
-                                     "protection asks the Steam client");
+        wine_request.owned = licences.owns(arguments.app_id);
+        if (!wine_request.owned) {
+            lucent::warn("launch", "app {}: not among the account's licences", arguments.app_id);
+        }
+        if (std::vector<std::string> names = record->platform.os == "windows"
+                                                 ? launch::steam_made_files(info, record->path)
+                                                 : std::vector<std::string>();
+            !names.empty()) {
+            if (!wine_request.owned) {
+                throw std::runtime_error(record->name + " is not owned by this account, so Steam " +
+                                         "does not make its program");
+            }
+            steam_made.emplace(config, *record, std::move(names), arguments.progress);
+            if (!steam_made->made()) {
+                if (!steam_made->agreed(arguments.make_program)) {
+                    std::printf("%s\n", steam_made->consent_json().c_str());
+                    lucent::error("launch",
+                                  "app {}: Steam has to make this game's program for this device; "
+                                  "launch again with --make-program to agree",
+                                  arguments.app_id);
+                    return kNeedsConsentStatus;
+                }
+                try {
+                    steam_made->fetch(
+                        content::Installer(session, installs, config.data_dir() / "apps"), info);
+                } catch (const launch::ProgramNotMade& failure) {
+                    steam_made->report_failure(failure.what());
+                    throw;
+                }
+            }
         }
         option = picked_option(arguments, info, record->platform, [&licences](std::uint32_t app) {
             return licences.owns(app);
@@ -270,8 +317,21 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         }
         status = launch::NativeLauncher::run(command);
     } else {
+        const launch::WineLauncher launcher(config);
+        content::InstallRecord started = *record;
+        if (steam_made) {
+            try {
+                started = steam_made->ready(launcher, wine_request,
+                                            account::StoredSignIn(config.config_dir()).account());
+            } catch (const launch::ProgramNotMade& failure) {
+                steam_made->report_failure(failure.what());
+                // Steam was told of the start, and is told of its end.
+                sync_after_exit(config, arguments, steam_install ? "" : record->platform.os);
+                throw;
+            }
+        }
         launch::WineCommand command =
-            launch::WineLauncher(config).prepare(*record, *option, wine_request, redistributables);
+            launcher.prepare(started, *option, wine_request, redistributables);
         if (arguments.json) {
             std::vector<std::string> stop_command{command.wine.string()};
             stop_command.insert(stop_command.end(), command.stop_arguments.begin(),
@@ -285,19 +345,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         }
         status = launch::WineLauncher::run(command);
     }
-    CloudArguments after;
-    after.app_id = arguments.app_id;
-    after.os = steam_install ? std::string() : record->platform.os;
-    after.request.upload = arguments.cloud.upload;
-    after.exited = true;
-    int synced = 0;
-    try {
-        synced = cloud_files(config, after);
-    } catch (const std::runtime_error& failure) {
-        // The game ran: its status stands, and the next launch tries the upload again.
-        lucent::warn("launch", "app {}: exit cloud sync failed: {}", arguments.app_id,
-                     failure.what());
-    }
+    const int synced = sync_after_exit(config, arguments, steam_install ? "" : record->platform.os);
     return synced != 0 ? synced : status;
 }
 
@@ -316,6 +364,10 @@ std::optional<LaunchArguments> parse_launch(int argc, char** argv) {
             }
         } else if (flag == "--json") {
             arguments.json = true;
+        } else if (flag == "--progress") {
+            arguments.progress = true;
+        } else if (flag == "--make-program") {
+            arguments.make_program = true;
         } else if (flag == "--os" && i + 1 < argc && is_os(argv[i + 1])) {
             arguments.os = argv[++i];
         } else if (flag == "--option" && i + 1 < argc) {

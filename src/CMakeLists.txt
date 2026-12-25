@@ -196,6 +196,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         launcher/process_inject.cpp
         launcher/launch_job.cpp
         launcher/active_process.cpp
+        launcher/start_channel.cpp
         launcher/session_display.cpp
         launcher/popcap_prefix.cpp
         launcher/registry_link.cpp
@@ -235,10 +236,34 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     target_include_directories(script_registry_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(script_registry_check PRIVATE ${_warnings})
 
+    # The start check a game asks of the Steam client, asked of the launcher's channel.
+    add_executable(start_channel_check
+        launcher/start_channel_check.cpp
+        launcher/start_channel.cpp
+        launcher/report.cpp)
+    target_include_directories(start_channel_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(start_channel_check PRIVATE ${_warnings})
+
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        # Has Steam make a game's program, through Valve's own 32-bit client library.
+        add_executable(fumarole_make_program
+            program_maker/main.cpp
+            program_maker/valve_library.cpp
+            program_maker/steam_folder_keys.cpp
+            launcher/registry_string.cpp
+            account/token_store.cpp
+            fs/atomic_file.cpp)
+        set_target_properties(fumarole_make_program PROPERTIES OUTPUT_NAME fumarole-make-program)
+        target_link_libraries(fumarole_make_program PRIVATE lucent::lucent advapi32 psapi)
+        target_link_options(fumarole_make_program PRIVATE -municode)
+        target_include_directories(fumarole_make_program PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+        target_compile_options(fumarole_make_program PRIVATE ${_warnings})
+    endif()
+
     # `fumarole launch` takes the Windows binaries from `windows/` beside the host executable.
     set(FUMAROLE_WINDOWS_STAGE_DIR "" CACHE PATH "The host build's windows/ directory")
     if(FUMAROLE_WINDOWS_STAGE_DIR)
-        foreach(_target steamclient fumarole_launch)
+        foreach(_target steamclient fumarole_launch fumarole_make_program)
             if(TARGET ${_target})
                 add_custom_command(TARGET ${_target} POST_BUILD
                     COMMAND "${CMAKE_COMMAND}" -E make_directory "${FUMAROLE_WINDOWS_STAGE_DIR}"
@@ -287,6 +312,10 @@ add_library(fumarole_core STATIC
     launch/wine_launch.cpp
     launch/prefix_session.cpp
     launch/steam_only.cpp
+    launch/valve_client.cpp
+    launch/made_programs.cpp
+    launch/piped_child.cpp
+    launch/program_maker.cpp
     launch/steamstub_shell.cpp
     launch/stop_catcher.cpp
     launch/process_group.cpp
@@ -317,6 +346,7 @@ target_compile_options(fumarole_core PRIVATE -Wall -Wextra)
 add_executable(fumarole cli/main.cpp cli/app_cloud.cpp cli/arguments.cpp
     cli/account_commands.cpp cli/cloud_command.cpp cli/install_commands.cpp cli/launch_command.cpp
     cli/installs_here.cpp
+    cli/steam_made_game.cpp
     cli/library_command.cpp
     cli/prefix_command.cpp cli/workshop_command.cpp cli/friends_command.cpp cli/session_input.cpp)
 target_link_libraries(fumarole PRIVATE fumarole_core)

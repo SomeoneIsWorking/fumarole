@@ -11,6 +11,7 @@
 #include "cli/workshop_command.h"
 #include "config/config.h"
 #include "content/steam_libraries.h"
+#include "launch/program_not_made.h"
 #include "launch/steam_host.h"
 #include "platform/diagnostics.h"
 
@@ -32,6 +33,8 @@ constexpr int kSignInsRefusedStatus = 75;
 // Exit status when a running Steam client has the install in memory, so nothing was changed:
 // sysexits' "unavailable".
 constexpr int kSteamRunningStatus = 69;
+// Exit status when Steam did not make the game's program: sysexits' "protocol error".
+constexpr int kProgramNotMadeStatus = 76;
 // Exit status when only signing in again helps: sysexits' "no permission".
 constexpr int kSignInEndedStatus = 77;
 
@@ -55,7 +58,7 @@ int usage(std::FILE* out = stderr) {
         "       fumarole uninstall <appid> [--os OS]\n"
         "       fumarole launch <appid> [--os OS] [--option KEY] [--wine WINE] [--wrapper PROGRAM] "
         "[--desktop NAME,WIDTHxHEIGHT] [--log FILE] "
-        "[--json] "
+        "[--json] [--progress] [--make-program] "
         "[--no-cloud-upload] "
         "[--keep local|cloud] [-- game arguments]\n"
         "       fumarole workshop list|installed|sync <appid> | search <appid> [--text TEXT] "
@@ -87,6 +90,8 @@ int usage(std::FILE* out = stderr) {
         "--into takes a Steam library as --library does, and any other folder to keep games in.\n"
         "Exit status 69: Steam is running and has the install in memory; close it and try "
         "again.\n"
+        "Exit status 78: Steam has to make this game's program for this device; launch it again "
+        "with\n--make-program to agree (docs/launch.md). 76: Steam did not make it.\n"
         "Exit status 75: Steam refuses the stored sign-in for now; try again later. 77: it ran out "
         "or "
         "has been\n"
@@ -228,6 +233,9 @@ int main(int argc, char** argv) {
     } catch (const fumarole::account::SignInEnded& ended) {
         lucent::error("fumarole", "{}", ended.what());
         return fumarole::cli::kSignInEndedStatus;
+    } catch (const fumarole::launch::ProgramNotMade& failure) {
+        lucent::error("fumarole", "the game's program was not made: {}", failure.what());
+        return fumarole::cli::kProgramNotMadeStatus;
     } catch (const fumarole::content::SteamRunning& running) {
         lucent::error("fumarole", "{}", running.what());
         return fumarole::cli::kSteamRunningStatus;

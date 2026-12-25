@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "build" / "package"
 STAGED = ROOT / "build" / "agent" / "src"
 # The Windows files `fumarole launch` stages (src/launch/wine_launch.cpp).
-WINDOWS_FILES = ("fumarole-launch.exe", "fumarole-launch64.exe", "steamclient.dll", "steamclient64.dll")
+WINDOWS_FILES = ("fumarole-launch.exe", "fumarole-launch64.exe", "fumarole-make-program.exe",
+                 "steamclient.dll", "steamclient64.dll")
 
 
 def commit(allow_dirty: bool) -> str:
