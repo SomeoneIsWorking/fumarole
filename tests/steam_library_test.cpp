@@ -150,9 +150,12 @@ struct Machine {
         return root / "data";
     }
     Installs installs() const {
-        return {InstallStore(data()), SteamLibraries({home()}, root / "config" / "library", [this] {
-                    return steam_runs;
-                })};
+        return {InstallStore(data()), SteamLibraries(
+                                          {home()}, root / "config" / "library",
+                                          [this] {
+                                              return steam_runs;
+                                          },
+                                          system)};
     }
     // Steam's manifest of the game, as another client wrote it.
     void steam_has(const stdfs::path& library, std::uint32_t depot, const std::string& build,
@@ -173,6 +176,8 @@ struct Machine {
 
     stdfs::path root;
     bool steam_runs = false;
+    // Whose Steam it is; a Mac's runs no Windows builds.
+    std::string system = "linux";
 };
 
 // The game's Windows build, which ships for `systems`.
@@ -229,25 +234,22 @@ void placing(Checks& checks, const Machine& machine) {
         },
         "a folder that is no library is refused");
 
-    // Only Linux's Steam runs Windows builds.
-    if (host_os() == "linux") {
-        game.facts.oslist = "windows,macos,linux";
-        checks.expect(!libraries.keeps(game), "Steam would replace a Windows build by the native");
-        checks.expect(libraries.folder_in(machine.home(), game).filename() == "MadeUp (windows)",
-                      "so it gets a folder of its own");
-        game.facts.valve_tool = "proton-stable";
-        checks.expect(libraries.keeps(game), "unless Valve runs the game with Proton");
-        write(machine.home() / "config" / "config.vdf",
-              "\"InstallConfigStore\"{\"Software\"{\"Valve\"{\"Steam\"{\"CompatToolMapping\"{"
-              "\"4100\"{\"name\" \"steamlinuxruntime_sniper\"}}}}}}");
-        checks.expect(!libraries.keeps(game), "but the player's own choice goes first");
-        game.facts.valve_tool = {};
-        write(machine.home() / "config" / "config.vdf",
-              "\"InstallConfigStore\"{\"Software\"{\"Valve\"{\"Steam\"{\"CompatToolMapping\"{"
-              "\"4100\"{\"name\" \"GE-Proton11-16\"}}}}}}");
-        checks.expect(libraries.keeps(game), "and may be Proton");
-        stdfs::remove_all(machine.home() / "config");
-    }
+    game.facts.oslist = "windows,macos,linux";
+    checks.expect(!libraries.keeps(game), "Steam would replace a Windows build by the native");
+    checks.expect(libraries.folder_in(machine.home(), game).filename() == "MadeUp (windows)",
+                  "so it gets a folder of its own");
+    game.facts.valve_tool = "proton-stable";
+    checks.expect(libraries.keeps(game), "unless Valve runs the game with Proton");
+    write(machine.home() / "config" / "config.vdf",
+          "\"InstallConfigStore\"{\"Software\"{\"Valve\"{\"Steam\"{\"CompatToolMapping\"{"
+          "\"4100\"{\"name\" \"steamlinuxruntime_sniper\"}}}}}}");
+    checks.expect(!libraries.keeps(game), "but the player's own choice goes first");
+    game.facts.valve_tool = {};
+    write(machine.home() / "config" / "config.vdf",
+          "\"InstallConfigStore\"{\"Software\"{\"Valve\"{\"Steam\"{\"CompatToolMapping\"{"
+          "\"4100\"{\"name\" \"GE-Proton11-16\"}}}}}}");
+    checks.expect(libraries.keeps(game), "and may be Proton");
+    stdfs::remove_all(machine.home() / "config");
 
     game.facts.oslist = "windows,linux";
     machine.steam_has(machine.home(), kLinuxDepot, "100");
@@ -342,6 +344,45 @@ void one_install(Checks& checks, Machine& machine) {
             libraries.check_idle(kGame, folder);
         },
         "nor what Steam has begun to download");
+}
+
+// A Mac's Steam downloads no Windows builds, so those are never its games.
+void on_a_mac(Checks& checks, Machine& machine) {
+    machine.system = "macos";
+    const Installs installs = machine.installs();
+    const SteamLibraries& libraries = installs.libraries();
+    InstallRecord game = windows_build({}, "windows");
+    const stdfs::path folder = common_folder(machine.home()) / "MadeUp (windows)";
+    checks.expect(libraries.place(game, std::nullopt) == folder,
+                  "on a Mac a Windows build gets a folder of its own");
+    installs.store().save_manifest(game_manifest(kWindowsDepot));
+    put_game(folder);
+    game.path = folder;
+    checks.expect(libraries.publish(game, {}) == SteamView::None &&
+                      !stdfs::exists(steam_manifest_path(machine.home(), kGame)),
+                  "and Steam is told of none");
+    installs.store().save(game);
+    const stdfs::path steams = common_folder(machine.home()) / "MadeUp";
+    write(steams / "Game.app", "Steam's");
+    machine.steam_has(machine.home(), kLinuxDepot, "100");
+    machine.steam_runs = true;
+    uninstall(installs, recorded(installs, ""));
+    checks.expect(!stdfs::exists(folder) && fs::read_file(steams / "Game.app") == "Steam's" &&
+                      stdfs::exists(steam_manifest_path(machine.home(), kGame)),
+                  "its uninstall leaves the game a running Steam has");
+
+    game = windows_build(steams, "macos");
+    game.platform.os = "macos";
+    game.depots[0].depot_id = kLinuxDepot;
+    game.depots[0].manifest_id = 5;
+    installs.store().save_manifest(game_manifest(kLinuxDepot));
+    installs.store().save(game);
+    checks.refuses<SteamRunning>(
+        [&] {
+            uninstall(installs, game);
+        },
+        "a Mac build a running Steam has is not uninstalled");
+    checks.expect(stdfs::exists(steams / "Game.app"), "and stays");
 }
 
 void uninstalling(Checks& checks, Machine& machine) {
@@ -441,9 +482,6 @@ void moving(Checks& checks, Machine& machine) {
 }
 
 void other_builds(Checks& checks, Machine& machine) {
-    if (host_os() != "linux") {
-        return;
-    }
     const Installs installs = machine.installs();
     machine.steam_has(machine.second(), kLinuxDepot, "100");
     write(common_folder(machine.second()) / "MadeUp" / "Game.x86_64", "ELF");
@@ -546,6 +584,8 @@ int run(const stdfs::path& dir) {
     placing(checks, placed);
     Machine shared(dir / "one-install");
     one_install(checks, shared);
+    Machine mac(dir / "mac");
+    on_a_mac(checks, mac);
     Machine removed(dir / "uninstalling");
     uninstalling(checks, removed);
     Machine moved(dir / "moving");

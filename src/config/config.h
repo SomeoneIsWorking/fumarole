@@ -81,6 +81,10 @@ class Config {
     const std::string& nearby() const {
         return nearby_;
     }
+    // Where Wine keeps the Mono and Gecko installers it downloaded.
+    const std::filesystem::path& wine_cache_dir() const {
+        return wine_cache_dir_;
+    }
     // PATH's directories, in order.
     const std::vector<std::filesystem::path>& search_path() const {
         return search_path_;
@@ -102,6 +106,7 @@ class Config {
     std::string launch_steps_;
     std::string user_name_;
     std::string dll_overrides_;
+    std::filesystem::path wine_cache_dir_;
 };
 
 } // namespace fumarole

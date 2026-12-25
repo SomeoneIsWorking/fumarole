@@ -3,6 +3,7 @@
 #include "launch/merge_files.h"
 #include "launch/pe_image.h"
 #include "launch/prefix_user.h"
+#include "launch/wine_build.h"
 
 #include <lucent/log.h>
 
@@ -25,17 +26,9 @@ constexpr const char* kSystemFile = "kernel32.dll";
 
 // The processor `wine`'s own system files are for; empty when they are not where a build has them.
 std::string processor_of_wine(const fs::path& wine) {
-    std::error_code error;
-    for (const fs::path& program : {wine, fs::canonical(wine, error)}) {
-        const fs::path build = program.parent_path().parent_path();
-        for (const char* lib : {"lib", "lib64"}) {
-            for (const char* files : {"aarch64-windows", "x86_64-windows"}) {
-                const std::string processor =
-                    processor_of(build / lib / "wine" / files / kSystemFile);
-                if (!processor.empty()) {
-                    return processor;
-                }
-            }
+    for (const char* processor : {"aarch64", "x86_64"}) {
+        if (const fs::path file = builtin_file(wine, processor, kSystemFile); !file.empty()) {
+            return processor_of(file);
         }
     }
     return {};

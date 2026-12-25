@@ -189,7 +189,18 @@ with `steamclient.so` (Native games, below). Any other build is refused
      them, so the session that does it has no controllers. The host therefore runs `wine wineboot`
      itself first, with the command's environment, and waits for that Wine session to end
      (`wineserver -w`). Without `-u`: the start updates the prefix already, and `-u` would do it
-     twice. Under a wrapper (umu-run) the wrapper sets the prefix up instead, except for the next case.
+     twice. Under a wrapper (umu-run) the wrapper sets the prefix up instead, except for the next cases.
+   - A prefix counts as made only when it is whole. Wine notes the update in `.update-timestamp` before it begins, so
+     the host keeps `.fumarole-making` in the prefix until the setup has ended well and the prefix has `system.reg`,
+     `user.reg` and `kernel32.dll` in `system32` and, when the build runs 32-bit programs, in `syswow64`. A prefix
+     with that file, or without one of those, is completed at the next start (`is_half_made`): the note is
+     removed, so Wine does its whole setup again over what is there, and nothing of the player's is touched. A Wine session the
+     stopped setup left is ended first, unless one was already there when it began. What a stopped Proton script left
+     is for that script, which copies again without its `creation_sync_guard`. One start at a time does this (`.fumarole-lock`).
+   - A build without Mono (`finds_mono`): `mscoree`'s registration opens Wine's installer window and waits for an answer.
+     The host looks where the build itself would, by the version and the folders its `mscoree.dll` names, the
+     build's `share/wine/mono` and Wine's downloads (`~/.cache/wine`). When none has it, `mscoree=` is in the setup's
+     environment only, never in a game's. Gecko is never asked for (`mshtml=`, above).
    - Microsoft's `mscoree` in the prefix (`WinePrefix::has_microsoft_mscoree`): the update registers
      `mscoree` from `rundll32`, where Microsoft's shows a .NET dialog and waits. The host's update
      then adds `mscoree=` to `WINEDLLOVERRIDES`, and `mscorsvw.exe=d` so .NET's native image

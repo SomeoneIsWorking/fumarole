@@ -64,10 +64,38 @@ The copy was made by the arm64 Wine (`wine-arm64-1a76d2f-fex-abc1333`); the othe
 - GE-Proton takes `prefix-x86_64`. Files each Wine wrote into `Documents` were seen by the other, a registry value
   written last by one was read by the other, Tacklebox's 18 values came across, and nothing landed in the player's
   own `Documents`.
-- Open: making `prefix-x86_64` took 435 s and left `syswow64` empty, so 32-bit programs and the prefix's holder ended with
-  status 53. `update_prefix` starts `wineboot` without turning Mono off; this Wine carries no Mono and waits in
-  `control.exe appwiz.cpl install_mono`. It does the same without fumarole. With `WINEDLLOVERRIDES='mscoree=d;mshtml=d'`
-  the start took 11 s, `syswow64` was filled and the session came up. A failed update is not noticed: the half-made
-  prefix is used again at the next start.
+- Making `prefix-x86_64` took 435 s and left `syswow64` empty, so 32-bit programs and the prefix's holder ended with
+  status 53: this Wine carries no Mono and waited in `control.exe appwiz.cpl install_mono`. With
+  `WINEDLLOVERRIDES='mscoree=d;mshtml=d'` it took 11 s and was whole. The half-made prefix was used again at the next start.
 - Not tried: a prefix GE-Proton made, opened by the arm64 Wine (waits for geproton-mac issue 12), and a game drawn from
   `prefix-x86_64`.
+
+## A prefix left half made
+
+Two causes. `launch/prefix_update.cpp:update_prefix` let Wine register `mscoree` for a build without Mono, which opens
+an installer window. And `launch/wine_prefix.cpp:needs_update` believed `.update-timestamp`, which wineboot writes before it
+sets anything up, so a stopped setup looked done. Both are fixed there (docs/launch.md, Prefix update).
+
+Shown on Fedora, 2026-12-25, in throwaway prefixes:
+
+- GE-Proton 11-19 with its Mono taken out, on a hidden screen (without a display the window cannot open and nothing waits).
+  Before: still waiting in `install_mono` after 60 s, `syswow64` empty. Now: up in 13 to 14 s, `syswow64` with 878 files, a
+  32-bit program runs, and every Windows process of the session has the ordinary `WINEDLLOVERRIDES`.
+- GE-Proton with its Mono, the start killed at 13 points between 0.15 and 13 s (all of it, or fumarole alone) and started
+  again: each time the same system files and registry keys as a prefix made in one go, and a save put there in
+  between is read by a 32-bit program.
+- `prefix_update_test` stops a stand-in for Wine at each step, and covers a prefix an earlier fumarole left half made.
+
+## Tests that failed on the Mac
+
+- `steam_library`: the test's game is a Windows build, and `SteamLibraries::keeps` says a Mac's Steam keeps none, so it goes
+  to `MadeUp (windows)` and Steam gets no manifest of it. That is right, and all the failures follow from it: with no
+  manifest there is nothing of a running Steam's to refuse. That no Steam is installed there plays no part; the test makes its
+  own. The test now names the system whose Steam it is, and checks a Mac's too: uninstalling the Windows
+  build leaves the game Steam has beside it, and a Mac build a running Steam has is refused.
+- `steam_only`: `launch/wine_launch.cpp:resolve_install_path` kept the spelling it was asked for when the folder opens
+  either way. It now gives the folder's own. The tests that touch files pass on a folder that ignores case (a tmpfs with
+  `casefold`).
+- `made_programs`: the test's script used GNU's `stat -c`; macOS has `stat -f`.
+
+Left for a Mac: the same start with GE-Proton's macOS build, and that the prefix it left half made is completed.

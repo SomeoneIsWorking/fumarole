@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/install_store.h"
+#include "content/platform.h"
 #include "content/steam_installs.h"
 #include "kv/key_values.h"
 
@@ -38,9 +39,11 @@ enum class SteamView : std::uint8_t {
 class SteamLibraries {
   public:
     // The libraries of `steam_roots` that are there now. `choice` is the file naming the library
-    // new installs go to; `running` tells whether the Steam client runs.
+    // new installs go to; `running` tells whether the Steam client runs, `system` is
+    // the OS it runs on.
     SteamLibraries(const std::vector<std::filesystem::path>& steam_roots,
-                   std::filesystem::path choice, std::function<bool()> running);
+                   std::filesystem::path choice, std::function<bool()> running,
+                   std::string system = host_os());
 
     // Steam's own first.
     const std::vector<std::filesystem::path>& all() const {
@@ -103,6 +106,7 @@ class SteamLibraries {
     std::vector<std::filesystem::path> libraries_;
     std::filesystem::path choice_;
     std::function<bool()> running_;
+    std::string system_;
 };
 
 // Whether two folders are the same, however each is spelt.

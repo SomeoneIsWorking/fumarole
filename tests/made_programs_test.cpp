@@ -161,7 +161,7 @@ read -r nothing
 client=$(printf '%s' "$2" | tr '\\' '/')
 client="$WINEPREFIX/drive_c/${client#C:/}"
 account=$(cat "$client/sign-in")
-stat -c %a "$client/sign-in" > "$SEEN.mode"
+{ stat -c %a "$client/sign-in" || stat -f %Lp "$client/sign-in"; } > "$SEEN.mode" 2> /dev/null
 printf '%s\n' "$*" > "$SEEN"
 printf '%s\n' "$account" >> "$SEEN"
 cat "$client/steamapps/appmanifest_7.acf" >> "$SEEN"

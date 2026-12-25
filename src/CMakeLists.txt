@@ -313,6 +313,7 @@ add_library(fumarole_core STATIC
     launch/fna_route.cpp
     launch/popcap_wrapper.cpp
     launch/prefix_update.cpp
+    launch/wine_build.cpp
     launch/dll_overrides.cpp
     launch/wine_desktop.cpp
     launch/wine_launch.cpp

@@ -93,6 +93,7 @@ class WineLauncher {
     std::vector<std::filesystem::path> search_path_;
     std::string user_name_;
     std::string dll_overrides_;
+    std::filesystem::path wine_cache_dir_;
 };
 
 // A host path as Wine's Z: drive (the host root) names it.

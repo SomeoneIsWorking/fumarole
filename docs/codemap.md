@@ -115,7 +115,8 @@
 | `src/launch/prefix_kind.*` | Which prefix a Wine can open, by the processor its system files are for; the user's folders shared between two; whether a wineserver runs in one. |
 | `src/launch/prefix_registry.*` | The games' HKCU keys carried from one prefix's `user.reg` to another's, the newer staying. |
 | `src/launch/merge_files.*` | Files of one folder merged into another, the newer staying and the older kept beside it. |
-| `src/launch/prefix_update.*` | A prefix set up for a new Wine build in a session of its own, with mscoree off when it is Microsoft's. |
+| `src/launch/prefix_update.*` | A prefix set up for a new Wine build in a session of its own, with mscoree off when it is Microsoft's or the build has no Mono; whether one was left half made, and completing it. |
+| `src/launch/wine_build.*` | What a Wine build brings, from its files: its own copy of a system file, and whether it finds the Mono it wants. |
 | `src/launch/wine_file_marker.*` | Whether a PE file is Wine's own (builtin or placeholder); shared by the host and fumarole-launch. |
 | `src/launcher/main.cpp` | `fumarole-launch.exe`: runs the install scripts, writes the `ActiveProcess` key, puts its directory first on `PATH` (for `steam.dll`), runs the game in its working directory, waits for it or its stop; `--stop <token>`; `--hold-prefix`. |
 | `src/launcher/launch_job.*` | One launch's job object (`KILL_ON_JOB_CLOSE`), its stop event and lifetime mutex by token, `--stop`. |

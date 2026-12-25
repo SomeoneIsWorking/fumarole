@@ -121,6 +121,10 @@ Config Config::from_environment() {
     }
 
     config.home_dir_ = home;
+    const std::string& cache = lucent::config::text("XDG_CACHE_HOME");
+    config.wine_cache_dir_ =
+        (cache.empty() ? std::filesystem::path(home) / ".cache" : std::filesystem::path(cache)) /
+        "wine";
     const std::string& scratch = lucent::config::text("FUMAROLE_SCRATCH");
     config.scratch_dir_ = scratch.empty() ? std::filesystem::current_path() / "scratch"
                                           : std::filesystem::path(scratch);

@@ -77,3 +77,8 @@ add_executable(prefix_user_test prefix_user_test.cpp)
 target_link_libraries(prefix_user_test PRIVATE fumarole_core)
 target_compile_options(prefix_user_test PRIVATE -Wall -Wextra)
 add_test(NAME prefix_user COMMAND prefix_user_test "${CMAKE_CURRENT_BINARY_DIR}/prefix-user")
+
+add_executable(prefix_update_test prefix_update_test.cpp)
+target_link_libraries(prefix_update_test PRIVATE fumarole_core)
+target_compile_options(prefix_update_test PRIVATE -Wall -Wextra)
+add_test(NAME prefix_update COMMAND prefix_update_test "${CMAKE_CURRENT_BINARY_DIR}/prefix-update")

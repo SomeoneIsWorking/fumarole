@@ -1,6 +1,7 @@
 #include "launch/wine_launch.h"
 
 #include "fs/atomic_file.h"
+#include "fs/file_lock.h"
 #include "fs/read_file.h"
 #include "launch/child_process.h"
 #include "launch/dll_overrides.h"
@@ -79,20 +80,23 @@ void stop_launch(const WineCommand& command, pid_t child, int signal) {
         ::kill(child, SIGKILL);
     }
 }
-// The entry of `dir` named `name` ignoring ASCII case, when `name` itself is not there.
-std::optional<std::filesystem::path> case_folded_entry(const std::filesystem::path& dir,
-                                                       const std::string& name) {
+// The entry of `dir` named `name`, else one that differs in ASCII case only, as the folder spells
+// it: a Mac's folders open either way.
+std::optional<std::filesystem::path> entry_named(const std::filesystem::path& dir,
+                                                 const std::string& name) {
     std::error_code error;
-    if (std::filesystem::exists(dir / name, error)) {
-        return std::nullopt;
-    }
+    std::optional<std::filesystem::path> folded;
     for (const std::filesystem::directory_entry& entry :
          std::filesystem::directory_iterator(dir, error)) {
-        if (lucent::text::ascii_iequals(entry.path().filename().string(), name)) {
-            return entry.path().filename();
+        std::filesystem::path file = entry.path().filename();
+        if (file == name) {
+            return file;
+        }
+        if (!folded && lucent::text::ascii_iequals(file.string(), name)) {
+            folded = file;
         }
     }
-    return std::nullopt;
+    return folded;
 }
 
 } // namespace
@@ -111,7 +115,7 @@ std::filesystem::path resolve_install_path(const std::filesystem::path& install,
     // Windows names match regardless of case: `game.exe` is the install's `Game.exe`.
     std::filesystem::path resolved = install;
     for (const std::filesystem::path& part : std::filesystem::path(portable).lexically_normal()) {
-        resolved /= case_folded_entry(resolved, part.string()).value_or(part);
+        resolved /= entry_named(resolved, part.string()).value_or(part);
     }
     return resolved.lexically_normal();
 }
@@ -179,7 +183,8 @@ std::vector<std::string> split_command_line(std::string_view line) {
 WineLauncher::WineLauncher(const Config& config)
     : config_dir_(config.config_dir()), data_dir_(config.data_dir()),
       windows_binaries_dir_(config.windows_binaries_dir()), search_path_(config.search_path()),
-      user_name_(config.user_name()), dll_overrides_(config.dll_overrides()) {
+      user_name_(config.user_name()), dll_overrides_(config.dll_overrides()),
+      wine_cache_dir_(config.wine_cache_dir()) {
 }
 
 std::filesystem::path
@@ -262,6 +267,9 @@ WineCommand WineLauncher::prefix_command(const WineLaunchRequest& request) const
 
 void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_files) const {
     const WinePrefix prefix = WinePrefix::for_wine(data_dir_, user_name_, command.wine);
+    std::filesystem::create_directories(command.prefix);
+    // One start at a time sets the prefix up; the next finds it whole or completes it.
+    const fs::FileLock lock(command.prefix / ".fumarole-lock");
     prefix.own_user_folders();
     stage_binaries(command.prefix);
     // The install scripts replace system files, which must not be links into the runner.
@@ -271,9 +279,9 @@ void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_fil
     // A wrapper's own setup does more than Wine's, but would stop at Microsoft's mscoree.
     const bool microsoft_mscoree = prefix.has_microsoft_mscoree();
     const bool lacks_keys = prefix.lacks_carried_keys();
-    if (lacks_keys ||
+    if (lacks_keys || is_half_made(command) ||
         (prefix.needs_update(command.wine) && (microsoft_mscoree || !command.wrapper))) {
-        update_prefix(command, microsoft_mscoree);
+        update_prefix(command, microsoft_mscoree, wine_cache_dir_);
     }
     prefix.carry_keys();
 }

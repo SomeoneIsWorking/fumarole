@@ -1,6 +1,5 @@
 #include "content/steam_libraries.h"
 
-#include "content/platform.h"
 #include "fs/atomic_file.h"
 #include "fs/read_file.h"
 #include "fs/relative_path.h"
@@ -66,9 +65,10 @@ bool same_folder(const std::filesystem::path& a, const std::filesystem::path& b)
 }
 
 SteamLibraries::SteamLibraries(const std::vector<std::filesystem::path>& steam_roots,
-                               std::filesystem::path choice, std::function<bool()> running)
+                               std::filesystem::path choice, std::function<bool()> running,
+                               std::string system)
     : roots_(steam_roots), libraries_(libraries_of(steam_roots)), choice_(std::move(choice)),
-      running_(std::move(running)) {
+      running_(std::move(running)), system_(std::move(system)) {
 }
 
 std::optional<std::filesystem::path> SteamLibraries::known(const std::filesystem::path& dir) const {
@@ -173,7 +173,7 @@ bool SteamLibraries::keeps(const InstallRecord& record) const {
         return true;
     }
     const std::string& systems = record.facts.oslist;
-    const std::string native = host_os();
+    const std::string& native = system_;
     if (native != "linux") {
         return record.platform.os == native && names_os(systems, native);
     }
