@@ -17,6 +17,7 @@
 
 #include <lucent/log.h>
 #include <lucent/text.h>
+#include <lucent/wine_prefix.h>
 
 #include <sys/wait.h>
 #include <unistd.h>
@@ -80,45 +81,8 @@ void stop_launch(const WineCommand& command, pid_t child, int signal) {
         ::kill(child, SIGKILL);
     }
 }
-// The entry of `dir` named `name`, else one that differs in ASCII case only, as the folder spells
-// it: a Mac's folders open either way.
-std::optional<std::filesystem::path> entry_named(const std::filesystem::path& dir,
-                                                 const std::string& name) {
-    std::error_code error;
-    std::optional<std::filesystem::path> folded;
-    for (const std::filesystem::directory_entry& entry :
-         std::filesystem::directory_iterator(dir, error)) {
-        std::filesystem::path file = entry.path().filename();
-        if (file == name) {
-            return file;
-        }
-        if (!folded && lucent::text::ascii_iequals(file.string(), name)) {
-            folded = file;
-        }
-    }
-    return folded;
-}
 
 } // namespace
-
-std::filesystem::path resolve_install_path(const std::filesystem::path& install,
-                                           std::string_view relative) {
-    std::string portable(relative);
-    for (char& c : portable) {
-        if (c == '\\') {
-            c = '/';
-        }
-    }
-    while (!portable.empty() && portable.back() == '/') {
-        portable.pop_back();
-    }
-    // Windows names match regardless of case: `game.exe` is the install's `Game.exe`.
-    std::filesystem::path resolved = install;
-    for (const std::filesystem::path& part : std::filesystem::path(portable).lexically_normal()) {
-        resolved /= entry_named(resolved, part.string()).value_or(part);
-    }
-    return resolved.lexically_normal();
-}
 
 std::string wine_drive_path(const std::filesystem::path& host_path) {
     std::string path = "Z:" + std::filesystem::absolute(host_path).lexically_normal().string();
@@ -306,14 +270,14 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                                   const content::Redistributables& redistributables) const {
     WineCommand command = prefix_command(request);
     command.app_id = record.app_id;
-    command.executable = resolve_install_path(record.path, option.executable);
+    command.executable = lucent::wine_prefix::path_under(record.path, option.executable);
     if (!std::filesystem::is_regular_file(command.executable)) {
         throw std::runtime_error("launch option " + option.key + " names " + option.executable +
                                  ", which is not in " + record.path.string());
     }
     command.working_dir = option.working_dir.empty()
                               ? command.executable.parent_path()
-                              : resolve_install_path(record.path, option.working_dir);
+                              : lucent::wine_prefix::path_under(record.path, option.working_dir);
 
     command.log = std::filesystem::absolute(
         request.log.value_or(data_dir_ / "logs" / (std::to_string(record.app_id) + ".log")));

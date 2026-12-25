@@ -4,6 +4,7 @@
 #include "launch/wine_launch.h"
 
 #include <lucent/text.h>
+#include <lucent/wine_prefix.h>
 
 #include <algorithm>
 #include <optional>
@@ -33,7 +34,7 @@ std::vector<std::string> marked_names(const kv::Node& app_info) {
 // The marked file in `install`: at its path, else the one of that name in a folder.
 std::optional<std::filesystem::path> find_marked(const std::filesystem::path& install,
                                                  const std::string& name) {
-    std::filesystem::path file = resolve_install_path(install, name);
+    std::filesystem::path file = lucent::wine_prefix::path_under(install, name);
     if (std::filesystem::is_regular_file(file)) {
         return file;
     }

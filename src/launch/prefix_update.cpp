@@ -4,10 +4,10 @@
 #include "fs/read_file.h"
 #include "launch/child_process.h"
 #include "launch/dll_overrides.h"
-#include "launch/prefix_kind.h"
 #include "launch/wine_build.h"
 
 #include <lucent/log.h>
+#include <lucent/wine_prefix.h>
 
 #include <algorithm>
 #include <stdexcept>
@@ -53,7 +53,7 @@ std::string missing_part(const stdfs::path& prefix, const stdfs::path& wine) {
     }
     const bool runs_32_bit =
         fs::read_file(prefix / "system.reg").find("\n#arch=win32") == std::string::npos &&
-        !builtin_file(wine, "i386", kSystemFile).empty();
+        !lucent::wine_prefix::builtin_file(wine, "i386", kSystemFile).empty();
     if (runs_32_bit && !is_there(windows / "syswow64" / kSystemFile)) {
         return std::string("syswow64/") + kSystemFile;
     }
@@ -70,7 +70,8 @@ void add_overrides(Environment& environment, const char* added) {
 // was there before the making may hold a game and stays.
 void end_left_session(const WineCommand& command, const stdfs::path& wineserver) {
     const stdfs::path making = command.prefix / kMakingFile;
-    if (is_there(making) && fs::read_file(making) == kAlone && is_in_use(command.prefix)) {
+    if (is_there(making) && fs::read_file(making) == kAlone &&
+        lucent::wine_prefix::is_in_use(command.prefix)) {
         lucent::info("launch", "prefix {}: ending the session a stopped start left",
                      command.prefix.string());
         run_and_wait(wineserver, {"-k"}, command.environment);
@@ -116,8 +117,9 @@ void update_prefix(const WineCommand& command, bool microsoft_mscoree, const std
 
     const stdfs::path making = command.prefix / kMakingFile;
     const stdfs::path stamp = command.prefix / kUpdateStamp;
-    fs::write_file_atomically(making, is_in_use(command.prefix) ? kBesideOthers : kAlone,
-                              fs::kSharedFile);
+    fs::write_file_atomically(
+        making, lucent::wine_prefix::is_in_use(command.prefix) ? kBesideOthers : kAlone,
+        fs::kSharedFile);
     const std::string stamped = is_there(stamp) ? fs::read_file(stamp) : std::string();
     if (half_made) {
         stdfs::remove(stamp);

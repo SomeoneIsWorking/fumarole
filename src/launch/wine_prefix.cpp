@@ -1,12 +1,9 @@
 #include "launch/wine_prefix.h"
 
-#include "launch/merge_files.h"
-#include "launch/prefix_kind.h"
-#include "launch/prefix_registry.h"
-#include "launch/prefix_user.h"
 #include "launch/wine_file_marker.h"
 
 #include <lucent/log.h>
+#include <lucent/wine_prefix.h>
 
 #include <algorithm>
 #include <fstream>
@@ -19,6 +16,7 @@
 namespace fumarole::launch {
 
 namespace fs = std::filesystem;
+using namespace lucent::wine_prefix;
 
 void adopt_app_prefixes(const fs::path& prefixes, const fs::path& shared) {
     std::error_code error;

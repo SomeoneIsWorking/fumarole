@@ -103,11 +103,6 @@ std::string wine_drive_path(const std::filesystem::path& host_path);
 std::filesystem::path staged_folder(const std::filesystem::path& prefix);
 std::string staged_path(const char* name);
 
-// An app-info relative path (`bin\game.exe`) resolved under an install directory, matching the
-// install's spelling case-insensitively as Windows does.
-std::filesystem::path resolve_install_path(const std::filesystem::path& install,
-                                           std::string_view relative);
-
 // A Windows command line split into arguments by the rules of CommandLineToArgvW.
 std::vector<std::string> split_command_line(std::string_view line);
 

@@ -23,6 +23,7 @@
 
 #include <lucent/log.h>
 #include <lucent/text.h>
+#include <lucent/wine_prefix.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -240,7 +241,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         // A SteamStub strong-mode game needs Valve's signed steamclient in its process. Provision
         // it (appid 1007) on demand and point the launcher's shell mode at it.
         if (option && launch::needs_signed_steamclient(
-                          launch::resolve_install_path(record->path, option->executable))) {
+                          lucent::wine_prefix::path_under(record->path, option->executable))) {
             std::optional<std::filesystem::path> genuine = launch::genuine_steamclient_dir(store);
             if (!genuine) {
                 lucent::info("launch",

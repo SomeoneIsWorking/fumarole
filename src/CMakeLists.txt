@@ -302,10 +302,6 @@ add_library(fumarole_core STATIC
     content/updates.cpp
     content/verifier.cpp
     launch/launch_option.cpp
-    launch/merge_files.cpp
-    launch/prefix_kind.cpp
-    launch/prefix_registry.cpp
-    launch/prefix_user.cpp
     launch/wine_prefix.cpp
     launch/wine_file_marker.cpp
     launch/pe_image.cpp
@@ -345,7 +341,7 @@ else()
 endif()
 target_link_libraries(fumarole_core
     PUBLIC fumarole_content
-    PRIVATE CURL::libcurl ZLIB::ZLIB PNG::PNG Qrencode::Qrencode MbedTLS::mbedcrypto)
+    PRIVATE lucent::wine_prefix CURL::libcurl ZLIB::ZLIB PNG::PNG Qrencode::Qrencode MbedTLS::mbedcrypto)
 target_compile_options(fumarole_session PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_content PRIVATE -Wall -Wextra)
 target_compile_options(fumarole_core PRIVATE -Wall -Wextra)

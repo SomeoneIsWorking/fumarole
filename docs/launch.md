@@ -43,7 +43,7 @@ with `steamclient.so` (Native games, below). Any other build is refused
      (`docs/issues/proton-runner-without-dxvk.md`).
    - Prefix: `<data>/prefix`, one for every game (`wine_prefix.*`, which also maps the Windows
      user's folders for Auto-Cloud files). Proton's Wine names the user `steamuser`, every other the
-     login name; both names lead to one folder (`prefix_user.*`, as umu links them), so a change of
+     login name; both names lead to one folder (Lucent's `wine_prefix`, as umu links them), so a change of
      Wine build moves no save. The folder is made before Wine starts, with its own `Documents`,
      `Desktop` and the like, which a plain Wine would link to the player's. A prefix with a folder
      for each name has the login's merged into `steamuser`'s once (of two different files the newer
@@ -55,11 +55,10 @@ with `steamclient.so` (Native games, below). Any other build is refused
      registry keys, and then they are removed.
      A Wine for another processor than the one that made the prefix cannot open it (on a Mac: the
      arm64 Wine and the Intel builds under Rosetta), so it has `<data>/prefix-arm64` or
-     `<data>/prefix-x86_64` beside it (`prefix_kind.*`; told apart by `kernel32.dll`'s header, in the
+     `<data>/prefix-x86_64` beside it (told apart by `kernel32.dll`'s header, in the
      prefix and in the build). Its `users` and `ProgramData` lead to `<data>/prefix`'s, so saves and
      cloud sync have one place. The games' HKCU keys are carried between the `user.reg` files as text
-     before each start, the later written staying and a replaced one kept in `user.reg.older`
-     (`prefix_registry.*`). Games run side by side in it (Games side by side,
+     before each start, the later written staying and a replaced one kept in `user.reg.older`. Games run side by side in it (Games side by side,
      below). Wine populates the prefix on its first start
      (`mshtml=` in `WINEDLLOVERRIDES` keeps the Gecko prompt away; it is added after what the caller's
      own variable says, and Wine takes the last word on a DLL (`dll_overrides.*`); Mono stays on, since a .NET game

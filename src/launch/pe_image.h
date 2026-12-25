@@ -20,9 +20,6 @@ bool has_steamstub(const std::filesystem::path& path);
 // file.
 bool is_64bit_program(const std::filesystem::path& path);
 
-// What the PE file at `path` runs on: `arm64` or `x86_64`; empty for anything else.
-std::string processor_of(const std::filesystem::path& path);
-
 // The bytes of the PE file's raw data resource (RT_RCDATA) called `name`; none when it has no such
 // resource or cannot be read.
 std::optional<std::string> data_resource(const std::filesystem::path& path, std::string_view name);

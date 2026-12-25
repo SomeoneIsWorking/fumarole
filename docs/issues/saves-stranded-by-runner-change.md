@@ -21,7 +21,7 @@ matched the cloud's ("3 current").
 
 ## Fix
 
-`launch/prefix_user.*`: both names lead to one folder, as umu links them, so nothing has to be carried at
+Lucent's `wine_prefix`: both names lead to one folder, as umu links them, so nothing has to be carried at
 a change of Wine build and a deleted save does not come back. The folder and its `Documents`, `Desktop` and
 the like are made before Wine starts, so a plain Wine links none of them to the player's own.
 
@@ -36,10 +36,10 @@ A prefix only a plain Wine ever used keeps its links to the player's folders, wh
 ## A prefix the other Wine cannot open
 
 On the Mac a prefix the arm64 Wine made or updated no longer opens in the Rosetta GE-Proton build ("could not
-load kernel32.dll, status c000007b"). `launch/prefix_kind.*` gives a Wine for another processor a prefix of its
+load kernel32.dll, status c000007b"). `wine_prefix` gives a Wine for another processor a prefix of its
 own beside the shared one, whose `users` and `ProgramData` lead to the shared one's: the saves are the same
 files, and nothing starts the old Wine. The games' registry keys, where Unity games keep settings and some
-progress, are carried as text both ways before each start (`prefix_registry.*`), the later written staying and
+progress, are carried as text both ways before each start, the later written staying and
 the replaced one kept in `user.reg.older`. Programs the games' install scripts put in one prefix are installed again in the other.
 
 ## Shown on Fedora, throwaway prefixes and a made-up home
@@ -102,3 +102,6 @@ Shown on the M2 Mac with 05b1a95 and GE-Proton11-12-macos-14, on a copy of the p
 33 s with 861 files in `syswow64`; one left half made, two ways, was completed in 11 to 12 s; the save files stayed the
 same through every step; LIMBO draws from it. `steam_only`, `made_programs` and `prefix_user` pass. `steam_library`
 stopped only 5 to 8 moves there, its steps being fixed at 6 ms; they now follow from how long a whole move takes.
+
+2026-12-25: the rules moved to Lucent's `wine_prefix` (9afe3ff), so openSU keeps them in its own prefixes with
+the same code. `prefix_user_test` runs on it unchanged.

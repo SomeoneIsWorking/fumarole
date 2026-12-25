@@ -2,6 +2,8 @@
 
 #include "fs/read_file.h"
 
+#include <lucent/wine_prefix.h>
+
 #include <algorithm>
 #include <string_view>
 #include <system_error>
@@ -65,20 +67,6 @@ bool holds_mono(const fs::path& folder, const std::vector<std::string>& names) {
 
 } // namespace
 
-fs::path builtin_file(const fs::path& wine, const std::string& processor, const std::string& name) {
-    std::error_code error;
-    for (const fs::path& build : build_folders(wine)) {
-        // The last two are Fedora's.
-        for (const char* lib : {"lib", "lib64", "lib64/wine-wow64", "lib/wine-wow64"}) {
-            fs::path file = build / lib / "wine" / (processor + "-windows") / name;
-            if (fs::is_regular_file(file, error)) {
-                return file;
-            }
-        }
-    }
-    return {};
-}
-
 bool finds_mono(const fs::path& wine, const fs::path& cache) {
     std::vector<fs::path> folders{cache};
     for (const fs::path& build : build_folders(wine)) {
@@ -86,7 +74,7 @@ bool finds_mono(const fs::path& wine, const fs::path& cache) {
     }
     std::vector<std::string> names;
     for (const char* processor : {"aarch64", "x86_64", "i386"}) {
-        const fs::path mscoree = builtin_file(wine, processor, "mscoree.dll");
+        const fs::path mscoree = lucent::wine_prefix::builtin_file(wine, processor, "mscoree.dll");
         if (mscoree.empty()) {
             continue;
         }
