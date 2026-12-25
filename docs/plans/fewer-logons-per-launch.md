@@ -1,39 +1,32 @@
 ---
 id: 18
 title: Fewer Steam logons for one game
-status: open
+status: done
 created: 2026-12-23
 ---
 
 # Fewer Steam logons for one game
 
 For [issue 17](../issues/many-logons-refused.md): one game started from openSU logs the account on three
-times, and openSU's own start twice more. None of the three can be dropped without another session
-taking over its work. Decided by openSU's coordinator on 2026-12-23: step 2 is built now, and step 1
-waits for a real run that shows two sessions of the account side by side for a whole game.
+times, and openSU's own start twice more. With both steps it is two and one.
 
-## 1. The launch keeps its session until the exit sync (3 to 2): waits for that run
+## 1. The launch keeps its session until the exit sync (3 to 2): built 2026-12-25
 
-`cli/launch_command.cpp:launch_app` signs in, prepares and signs out before Wine starts, then
-`cli/cloud_command.cpp:cloud_files` signs in again as the same client instance. The process waits for the
-game anyway, so it can hold the first session and do the exit sync on it. The cloud sees the same
-client instance, launch intent and exit signal as now.
+`cli/launch_session.*` holds the session `cli/launch_command.cpp:launch_app` signs in, and
+`cli/cloud_command.cpp:cloud_files` does the exit sync on it. A connection lost during the game (hours, a
+suspended machine, a CM restart) falls back to a new logon with the launch's client instance.
 
-What has to be right first:
+The session's reader thread (`cm/reader_thread.*`) blocks the stop signals, so openSU's close still
+reaches the launch; the connection's socket closes in the game; and a child started beside the thread
+gets its program and environment made before the fork (`platform/program.*`, `tests/child_start_test.cpp`).
 
-- Stop signals: the session has a reader thread (`cm::Client`), and a SIGTERM taken by it never
-  interrupts the `waitpid` in `WineLauncher::run`, so openSU's close would be lost. The reader
-  thread has to block `kStopSignals`.
-- The game must not inherit the connection's socket: close-on-exec.
-- `fork` now happens beside another thread, so the child may only call async-signal-safe functions.
-  `setenv` there gives way to an environment built before the fork.
-- A connection lost during the game (hours, a suspended machine, a CM restart) falls back to today's
-  logon with the launch's client instance.
-- The install record is read again after the game, as now.
+Shown against Steam on 2026-12-25 with Snakebird, started from a hidden openSU on Fedora:
 
-The run has to show that the launch's session and the game's stay up side by side for a
-whole game, before anything here is built. Two sessions with their own logon IDs do so for a listing's length
-([issue](../issues/second-logon-ends-first.md)); a long game beside one has not been watched.
+- A session stayed up for 26 minutes beside a game's own for 25, and answered at both ends.
+- With this step, a 10-minute game made two logons: the launch's at 15:25:02 and the game's at 15:25:18.
+  openSU closed the game, and the exit sync and exit signal went out on the first session within 2 s.
+
+Not shown: the fallback after a connection Steam or the network really dropped.
 
 `launch --json` with `cloud --exited` stays at two logons besides the game's: two processes. openSU
 does not use it.

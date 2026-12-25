@@ -28,8 +28,8 @@ with `steamclient.so` (Native games, below). Any other build is refused
    best first): the `default` and `optionN` entries, which Steam asks about, and any other program an
    untyped entry describes, such as a configuration tool, which Steam keeps in the game's menu. The same session signals the launch to Steam Cloud and
    syncs the app's cloud files (`docs/cloud.md`), then records its Workshop subscriptions (`docs/workshop.md`; a failure there is a warning); a failed sync fails the launch, conflicts stop it
-   with exit status 3 until `--keep local|cloud` settles them. The session logs off before Wine
-   starts.
+   with exit status 3 until `--keep local|cloud` settles them. The session stays open
+   beside the game for the exit sync (`cli/launch_session.*`).
 3. `wine_launch.*`:
    - Wine: `--wine` (a path, or a name looked up on PATH), else `wine` on PATH. Which Wine build
      to use (system, a bundled runner) is the caller's choice. `--wrapper PROGRAM` runs the Wine

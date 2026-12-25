@@ -75,8 +75,9 @@ must be gone, and the record takes the new change number.
   status 3). Any other sync failure (a refused upload, a lost connection) is a warning and the game
   starts with the files already here, as Steam's "play anyway"; a failed exit sync is a warning too,
   and the launch exits with the game's status. The launch's client instance id is kept in `userdata/<appid>/launch.vdf`. Then Wine
-  runs and the host waits for it, signs in again asking for that client instance
-  (`client_instance_id` at logon), syncs and sends `SignalAppExitSyncDone`, then forgets the id. A
+  runs and the host waits for it, syncs on the session it signed in with and sends `SignalAppExitSyncDone`,
+  then forgets the id. A session that no longer answers after the game (a machine that slept, Steam's
+  restart) is replaced by a new logon asking for the same client instance (`client_instance_id`). A
   game that crashes still gets the post-exit sync.
 - `fumarole launch <appid> --json`: the same before the game; prints the Wine command with
   `pending_remote_operations`, or the conflicts as `{"app_id":..,"cloud_conflicts":[{"path",

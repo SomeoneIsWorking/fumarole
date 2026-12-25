@@ -4,7 +4,7 @@
 |---|---|
 | `src/config/` | `Config`: the one reader of the environment (config, data and scratch dirs, launched app id, PATH, the caller's DLL overrides, the Windows binaries' folder). |
 | `src/platform/wine.*` | Windows builds: a host path mapped onto Wine's drives (`wine_get_dos_file_name`). |
-| `src/platform/program.*`, `program_posix.cpp`, `program_android.cpp` | The one exec of a program in a forked child; on Android through the system's linker for a file the app may not execute. |
+| `src/platform/program.*`, `program_posix.cpp`, `program_android.cpp` | The one exec of a program in a forked child, its arguments and environment laid out before the fork; on Android through the system's linker for a file the app may not execute. |
 | `src/platform/diagnostics*` | Log lines on stderr on every system (Lucent's default on Android is logcat). |
 | `src/kv/` | Valve KeyValues tree; text (VDF) and binary parsers; numbers in it. |
 | `src/crypto/symmetric.*` | Steam's symmetric decryption (ECB-wrapped IV, AES-256-CBC/PKCS7): saved login token, manifest names, depot chunks. |
@@ -14,6 +14,7 @@
 | `src/cm/web_socket.*` | WebSocket transport over libcurl, whole binary messages. |
 | `src/cm/directory.*` | CM server list from `ISteamDirectory/GetCMListForConnect`. |
 | `src/cm/client.*` | CM connection: protobuf framing, `CMsgMulti`, jobs, service calls, heartbeat. See `docs/cm.md`. |
+| `src/cm/reader_thread.*` | Starts the connection's reader with every signal blocked. |
 | `src/cm/emsg.h` | EMsg ids and protocol constants. |
 | `src/account/token_store.*` | Stored account name, steam id and refresh token (0600 file), and when Steam first refused them; the account as `auth --export`'s JSON line and back. |
 | `src/account/qr_image.*` | QR code PNG writer. |
@@ -155,6 +156,7 @@
 | `src/cli/workshop_command.*` | `workshop`: its commands, their JSON, and the session that answers many on one sign-in. |
 | `src/cli/steam_made_game.*` | `launch` of a game whose program Steam makes: consent, fetching, making, progress lines. |
 | `src/cli/launch_command.*` | `launch`: arguments, sign-in and cloud around the game, the SteamStub provision, `--json` plan. |
+| `src/cli/launch_session.*` | The one session of a `launch`, before the game and for the exit sync; a new logon when it no longer answers. |
 | `src/cli/prefix_command.*` | `prefix start\|stop`. |
 | `cmake/SteamProtobufs.cmake` | Pinned download of SteamDatabase/Protobufs and protoc generation. |
 | `tools/fumarole_tools/deps.py` | Pinned third-party builds per toolchain (host: abseil, protobuf, xz, zstd, mbedTLS; Windows, macOS and Linux steamclients: those, zlib and curl, Linux's in the podman image) into the shared prefix. |
