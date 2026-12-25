@@ -27,3 +27,6 @@ of the player's prefix. A build tree another toolchain configured starts afresh 
 
 Left: the macOS package. `bootstrap.py` builds everything it needs on the Mac, the Windows files
 included.
+
+macOS, 2026-12-25: `tools.fumarole_tools.package` builds on Linux only. The Mac program is arm64, needs macOS 26.0 and links
+Homebrew's libcurl, libpng and libqrencode from `/opt/homebrew`, so a package has to carry those three. Not started.

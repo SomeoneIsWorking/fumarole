@@ -8,6 +8,7 @@
 #include "fs/folder_copy.h"
 #include "fs/read_file.h"
 
+#include <algorithm>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -500,9 +501,9 @@ void other_builds(Checks& checks, Machine& machine) {
                   "and the two are two installs");
 }
 
-// Runs the move in a child killed after `after`; whether it finished first.
+// Runs the move in a child killed after `after`, unless `stop_it` is false; whether it finished.
 bool move_killed(const Machine& machine, const stdfs::path& library,
-                 std::chrono::microseconds after) {
+                 std::chrono::microseconds after, bool stop_it = true) {
     const pid_t child = ::fork();
     if (child == 0) {
         int status = 1;
@@ -515,8 +516,10 @@ bool move_killed(const Machine& machine, const stdfs::path& library,
         }
         ::_exit(status);
     }
-    std::this_thread::sleep_for(after);
-    ::kill(child, SIGKILL);
+    if (stop_it) {
+        std::this_thread::sleep_for(after);
+        ::kill(child, SIGKILL);
+    }
     int status = 0;
     ::waitpid(child, &status, 0);
     return WIFEXITED(status) && WEXITSTATUS(status) == 0;
@@ -526,16 +529,26 @@ void stopped_moves(Checks& checks, const Machine& machine) {
     const Installs installs = machine.installs();
     installed_in_apps(machine, installs, "windows");
     stdfs::path library = machine.second();
+    // A folder in the way makes each move a copy, as in the rounds below.
+    stdfs::create_directories(common_folder(library) / "MadeUp");
+    const auto started = std::chrono::steady_clock::now();
+    checks.expect(move_killed(machine, library, std::chrono::microseconds::zero(), false),
+                  "a move left alone gets through");
+    const auto whole_move = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - started);
+    library = machine.home();
+    // A tenth of a move, however fast the machine is.
+    const std::chrono::microseconds step = std::max(whole_move / 10, std::chrono::microseconds(50));
     int stops = 0;
     // Each move is stopped a little later than the last, over and over until it gets through.
     for (int round = 0; round < 6; ++round) {
         const stdfs::path from = recorded(installs, "windows").path;
         const stdfs::path to = common_folder(library) / "MadeUp";
         stdfs::create_directories(to);
-        std::chrono::microseconds after(300 + 1000 * round);
+        std::chrono::microseconds after = step * round / 6;
         while (!move_killed(machine, library, after)) {
             ++stops;
-            after += std::chrono::microseconds(6000);
+            after += step;
             const std::optional<InstallRecord> record = installs.load(kGame, "windows");
             checks.expect(record && record->complete && whole(record->path) &&
                               fs::read_file(record->path / kSave) == "progress",

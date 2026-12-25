@@ -98,4 +98,7 @@ Shown on Fedora, 2026-12-25, in throwaway prefixes:
   `casefold`).
 - `made_programs`: the test's script used GNU's `stat -c`; macOS has `stat -f`.
 
-Left for a Mac: the same start with GE-Proton's macOS build, and that the prefix it left half made is completed.
+Shown on the M2 Mac with 05b1a95 and GE-Proton11-12-macos-14, on a copy of the player's prefix: `prefix-x86_64` was made in
+33 s with 861 files in `syswow64`; one left half made, two ways, was completed in 11 to 12 s; the save files stayed the
+same through every step; LIMBO draws from it. `steam_only`, `made_programs` and `prefix_user` pass. `steam_library`
+stopped only 5 to 8 moves there, its steps being fixed at 6 ms; they now follow from how long a whole move takes.
