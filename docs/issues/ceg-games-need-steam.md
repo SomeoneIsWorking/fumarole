@@ -1,6 +1,6 @@
 # Games with Custom Executable Generation start only with a program made for their prefix
 
-Status: open: built and tested without Steam (2026-12-25); a real launch with it is still to be shown
+Status: open: the program is made and the game starts and draws (2026-12-25); it then ended by itself at its publisher screen, cause unknown
 
 Lara Croft and the Guardian of Light (35130, Fedora, wine-staging 11.23), installed by Steam, signed in through fumarole,
 found its licence and ended by itself with status 0, without a window. Expected: it opens its window.
@@ -56,3 +56,13 @@ folder in `checkguid`, as it is written then, is assumed.
 
 - 2026-12-25, first real `fumarole launch 35130` from nothing, Steam's folder still on Z:: Valve's files and the depot's program
   fetched, signed in, then result 55 after 100 s and exit 76. The folder is on C: since.
+- 2026-12-25, the same launch with the folder on C:, from nothing, in a hidden Gamescope: made in 42 s (31 s of it Steam's), Setup window,
+  and after Return in it the game's 1280x720 window with the age rating, the warning and the publisher screen in 3D. The start check
+  was answered, the licence, achievements and cloud save read. Steam's install stayed byte-identical.
+- A second `launch --json` made nothing and took 3.5 s.
+
+## Open
+
+In that run the game ended with status 0 within 6.4 s of a Return pressed at the publisher screen, about when a second Return was
+due. No crash dump, no error in the log. Not told apart: a menu entry the second Return chose, a further check in the program, or
+something the run lacked (it had no sound device). The title screen has not been seen. Next: the same start without key presses.
