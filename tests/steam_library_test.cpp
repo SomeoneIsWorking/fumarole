@@ -517,7 +517,11 @@ bool move_killed(const Machine& machine, const stdfs::path& library,
         ::_exit(status);
     }
     if (stop_it) {
-        std::this_thread::sleep_for(after);
+        // macOS stretches a sleep this short several times over.
+        const auto stop_at = std::chrono::steady_clock::now() + after;
+        while (std::chrono::steady_clock::now() < stop_at) {
+            std::this_thread::yield();
+        }
         ::kill(child, SIGKILL);
     }
     int status = 0;
