@@ -7,9 +7,16 @@
 #include <lucent/log.h>
 #include <lucent/zip.h>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
+#include <condition_variable>
 #include <cstdint>
+#include <deque>
+#include <exception>
+#include <mutex>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 
 namespace fumarole::cloud {
@@ -18,6 +25,7 @@ namespace {
 
 constexpr auto kCallTimeout = std::chrono::seconds(30);
 constexpr auto kTransferTimeout = std::chrono::seconds(120);
+constexpr std::size_t kDownloadsAtOnce = 8;
 constexpr long kHttpOk = 200;
 constexpr long kHttpLastSuccess = 299;
 
@@ -70,6 +78,61 @@ CloudListing CloudService::list(std::uint32_t app_id) {
 }
 
 std::string CloudService::download(std::uint32_t app_id, const CloudFile& file) {
+    return download(http_, app_id, file);
+}
+
+void CloudService::download_all(std::uint32_t app_id, const std::vector<const CloudFile*>& files,
+                                const std::function<void(const CloudFile&, std::string)>& take) {
+    struct Fetched {
+        const CloudFile* file = nullptr;
+        std::string contents;
+        std::exception_ptr failure;
+    };
+    std::mutex mutex;
+    std::condition_variable arrived;
+    std::deque<Fetched> ready;
+    std::atomic<std::size_t> next{0};
+    // Ends with the function, before what it uses: a failure leaves the rest unfetched.
+    std::vector<std::jthread> workers;
+    const std::size_t count = std::min(kDownloadsAtOnce, files.size());
+    workers.reserve(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        workers.emplace_back([&](const std::stop_token& stop) {
+            net::HttpClient http;
+            for (std::size_t at = next++; at < files.size() && !stop.stop_requested();
+                 at = next++) {
+                Fetched fetched{.file = files[at]};
+                try {
+                    fetched.contents = download(http, app_id, *files[at]);
+                } catch (...) {
+                    fetched.failure = std::current_exception();
+                }
+                const std::lock_guard lock(mutex);
+                ready.push_back(std::move(fetched));
+                arrived.notify_one();
+            }
+        });
+    }
+    for (std::size_t taken = 0; taken < files.size(); ++taken) {
+        std::unique_lock lock(mutex);
+        arrived.wait(lock, [&ready] {
+            return !ready.empty();
+        });
+        Fetched fetched = std::move(ready.front());
+        ready.pop_front();
+        lock.unlock();
+        if (fetched.failure) {
+            for (std::jthread& worker : workers) {
+                worker.request_stop();
+            }
+            std::rethrow_exception(fetched.failure);
+        }
+        take(*fetched.file, std::move(fetched.contents));
+    }
+}
+
+std::string CloudService::download(net::HttpClient& http, std::uint32_t app_id,
+                                   const CloudFile& file) {
     CCloud_ClientFileDownload_Request request;
     request.set_appid(app_id);
     request.set_filename(file.path);
@@ -84,7 +147,7 @@ std::string CloudService::download(std::uint32_t app_id, const CloudFile& file) 
     }
     std::string url = std::string(response.use_https() ? "https://" : "http://") +
                       response.url_host() + response.url_path();
-    net::HttpResponse body = http_.get(url, kTransferTimeout, headers);
+    net::HttpResponse body = http.get(url, kTransferTimeout, headers);
     if (body.status != kHttpOk) {
         throw std::runtime_error("cloud file " + file.path + ": HTTP " +
                                  std::to_string(body.status));

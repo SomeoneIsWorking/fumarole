@@ -62,6 +62,8 @@ For each cloud path (cloud files not synced to Windows, or forgotten, are left a
   conflict is unsettled nothing moves either way; the sync reports each with both timestamps.
   `--keep local` or `--keep cloud` settles all of them for the app, as Steam's dialog does.
 
+Downloads come eight at a time into `cloud-incoming` beside the record, one per SHA-1, and only when all are there does any
+save here change; after a failure the next sync fetches what is missing.
 With `--no-cloud-upload` local changes and deletes are only reported.
 Before an upload or delete the cloud copy of every affected file is downloaded into a backup;
 before a download or removal overwrites a local file that was never synced, the local copy is.

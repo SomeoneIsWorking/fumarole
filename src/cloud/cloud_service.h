@@ -4,6 +4,7 @@
 #include "net/http_client.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +70,11 @@ class CloudService {
     // The file's contents, unzipped when Steam stores it compressed; throws unless the SHA-1
     // matches the listing.
     std::string download(std::uint32_t app_id, const CloudFile& file);
+    // Each of `files` as `download` gives it, several fetched at once: a small file is mostly
+    // waiting. `take` gets them on the calling thread, in no set order. Throws on the first
+    // failure, files already taken staying taken.
+    void download_all(std::uint32_t app_id, const std::vector<const CloudFile*>& files,
+                      const std::function<void(const CloudFile&, std::string)>& take);
 
     // One upload batch: every file is sent and committed, every delete made, then the batch is
     // completed, failed if any step threw. Throws on the first failure.
@@ -80,6 +86,7 @@ class CloudService {
     void report_conflict_resolution(std::uint32_t app_id, bool chose_local_files);
 
   private:
+    std::string download(net::HttpClient& http, std::uint32_t app_id, const CloudFile& file);
     void upload(std::uint32_t app_id, std::uint64_t batch_id, const Upload& file);
 
     account::Session& session_;

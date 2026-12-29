@@ -227,6 +227,28 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
                      conflicts.size(), *options.keep == Keep::kLocal ? "local" : "cloud");
     }
 
+    // Everything arrives beside the saves before one of them changes: a download that fails leaves
+    // them as they were, and the next sync goes on with what came.
+    const std::filesystem::path incoming = storage_.cloud_incoming();
+    const auto arrived = [&incoming](const CloudFile& file) {
+        return incoming / crypto::to_hex(file.sha);
+    };
+    std::map<std::string, const CloudFile*> wanted;
+    for (const auto& [key, entry] : entries) {
+        if (entry.action == Action::kDownload &&
+            !std::filesystem::is_regular_file(arrived(*entry.cloud))) {
+            wanted.emplace(entry.cloud->sha, entry.cloud);
+        }
+    }
+    std::vector<const CloudFile*> downloads;
+    for (const auto& [sha, file] : wanted) {
+        downloads.push_back(file);
+    }
+    service_.download_all(app_id_, downloads,
+                          [&arrived](const CloudFile& file, const std::string& contents) {
+                              write_cloud_file(arrived(file), contents, file.timestamp);
+                          });
+
     CloudBackup backup(storage_.backups_dir(), app_id_, listing);
     std::vector<Upload> uploads;
     std::vector<std::string> deletes;
@@ -238,7 +260,7 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
             if (local_unsynced) {
                 backup.keep_local(path, entry.local);
             }
-            write_cloud_file(entry.local, service_.download(app_id_, *entry.cloud),
+            write_cloud_file(entry.local, fs::read_file(arrived(*entry.cloud)),
                              entry.cloud->timestamp);
             record.files[key] = synced(*entry.cloud);
             ++report.downloaded;
@@ -316,6 +338,7 @@ SyncReport CloudSync::sync(const SyncOptions& options) {
     }
     record.change_number = report.change_number;
     save_record(storage_.cloud_record(), record);
+    std::filesystem::remove_all(incoming);
     if (backup.files() > 0) {
         report.backup = backup.dir();
     }

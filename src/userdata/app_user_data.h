@@ -28,6 +28,10 @@ class AppUserData {
     const std::filesystem::path& cloud_record() const {
         return cloud_record_;
     }
+    // Where a sync's downloads wait until all have arrived.
+    std::filesystem::path cloud_incoming() const {
+        return cloud_record_.parent_path() / "cloud-incoming";
+    }
     const std::filesystem::path& backups_dir() const {
         return backups_;
     }
