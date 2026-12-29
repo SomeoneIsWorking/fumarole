@@ -45,3 +45,8 @@ at full size with most of their parts unwritten and its record at "installing". 
 finished install only, and the launch resumes an unfinished one (`tests/steamstub_shell_test.cpp`). Checked by a start from a
 hidden openSU on a copy with those same damaged files: the download was completed, the DRM asked for `SteamUser017` and the
 ticket, and the title screen was drawn.
+
+Reported a third time 2026-12-29 (Mac): openSU's window is filled by the launcher's console while the game runs. `Launcher.exe`
+is a console program that only starts `re5dx9.exe` and waits. A launch can now pass over it (`FUMAROLE_PROGRAM_SWAPS`,
+[launch.md](../launch.md), step 2): `re5dx9.exe` started so gets its ticket and draws, and opens no console. openSU keeps the
+list of games that need it (its issue 632).

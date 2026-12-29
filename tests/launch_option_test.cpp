@@ -3,6 +3,8 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 
@@ -36,9 +38,41 @@ int check(const char* what, std::string_view launch, std::string_view wanted) {
     return 1;
 }
 
+int swaps(const std::filesystem::path& install) {
+    std::filesystem::remove_all(install);
+    std::filesystem::create_directories(install / "Binaries/Win32");
+    std::ofstream(install / "Binaries/Win32/Borderlands2.exe") << "MZ";
+    const auto swapped = [&install](const char* program, const char* swaps) {
+        fumarole::launch::LaunchOption option{.key = "0", .executable = program};
+        fumarole::launch::swap_program(option, install, fumarole::launch::program_swaps(swaps));
+        return option.executable;
+    };
+    const std::string launcher = "Binaries\\Win32\\Launcher.exe";
+    int failed = 0;
+    const auto expect = [&failed](const char* what, const std::string& got,
+                                  const std::string& wanted) {
+        if (got != wanted) {
+            std::fprintf(stderr, "FAILED: %s: %s, wanted %s\n", what, got.c_str(), wanted.c_str());
+            ++failed;
+        }
+    };
+    expect("the game instead of its launcher",
+           swapped(launcher.c_str(), "a.exe|b.exe|launcher.exe|Borderlands2.exe"),
+           "Binaries/Win32/Borderlands2.exe");
+    expect("a program the install lacks", swapped(launcher.c_str(), "Launcher.exe|gone.exe"),
+           launcher);
+    expect("another program", swapped("setup.exe", "Launcher.exe|Borderlands2.exe"), "setup.exe");
+    std::filesystem::remove_all(install);
+    return failed;
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: launch_option_test SCRATCH_DIR\n");
+        return 2;
+    }
     int failed = 0;
     failed += check("one program", R"("0" { "executable" "a.exe" })", "0:");
     failed += check(
@@ -60,5 +94,6 @@ int main() {
                        "2" { "executable" "d.exe" "description" "Unowned" "config" { "ownsdlc" "8" } }
                        "3" { "executable" "e.exe" "description" "Owned" "config" { "ownsdlc" "7" } })",
                     "0: 0 3");
+    failed += swaps(argv[1]);
     return failed == 0 ? 0 : 1;
 }

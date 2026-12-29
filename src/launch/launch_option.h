@@ -4,6 +4,7 @@
 #include "kv/key_values.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
@@ -40,5 +41,19 @@ choose_launch_option(const kv::Node& app_info, const content::Platform& platform
 std::vector<LaunchOption> offered_launch_options(const kv::Node& app_info,
                                                  const content::Platform& platform,
                                                  const Owns& owns);
+
+// A launcher to pass over: `from` in an option's program is `to`, both with `/` separators.
+struct ProgramSwap {
+    std::string from;
+    std::string to;
+};
+
+// The swaps `text` lists, FROM and TO alternating, joined by `|`.
+std::vector<ProgramSwap> program_swaps(std::string_view text);
+
+// Starts the game itself where an entry of `swaps` names the option's program, ignoring ASCII case.
+// An install without the other program keeps its own, with a warning.
+void swap_program(LaunchOption& option, const std::filesystem::path& install,
+                  const std::vector<ProgramSwap>& swaps);
 
 } // namespace fumarole::launch

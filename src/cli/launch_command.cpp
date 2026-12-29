@@ -231,6 +231,10 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
         option = picked_option(arguments, info, record->platform, [&licences](std::uint32_t app) {
             return licences.owns(app);
         });
+        if (option) {
+            launch::swap_program(*option, record->path,
+                                 launch::program_swaps(config.program_swaps()));
+        }
         redistributables = content::redistributables_of(info, *record, installs);
         for (std::uint32_t depot : redistributables.missing) {
             lucent::warn("launch",

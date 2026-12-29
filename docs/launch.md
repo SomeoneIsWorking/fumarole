@@ -26,7 +26,10 @@ with `steamclient.so` (Native games, below). Any other build is refused
    `none`, first in key order on a tie. `--option KEY` starts another of the
    options `library --json` and `updates --json` list per install (`launch`: key and description,
    best first): the `default` and `optionN` entries, which Steam asks about, and any other program an
-   untyped entry describes, such as a configuration tool, which Steam keeps in the game's menu. The same session signals the launch to Steam Cloud and
+   untyped entry describes, such as a configuration tool, which Steam keeps in the game's menu. A launcher is passed over
+   with `FUMAROLE_PROGRAM_SWAPS=Launcher.exe|re5dx9.exe` in the caller's environment, FROM and TO alternating, joined by `|`:
+   FROM in the option's program is TO, its arguments and working directory staying, unless the install has no such program.
+   Which games need it is the caller's to know (openSU's lists). The same session signals the launch to Steam Cloud and
    syncs the app's cloud files (`docs/cloud.md`), then records its Workshop subscriptions (`docs/workshop.md`; a failure there is a warning); a failed sync fails the launch, conflicts stop it
    with exit status 3 until `--keep local|cloud` settles them. The session stays open
    beside the game for the exit sync (`cli/launch_session.*`).

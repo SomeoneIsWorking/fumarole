@@ -81,6 +81,10 @@ class Config {
     const std::string& nearby() const {
         return nearby_;
     }
+    // FUMAROLE_PROGRAM_SWAPS: the launchers a launch passes over (`launch::program_swaps`).
+    const std::string& program_swaps() const {
+        return program_swaps_;
+    }
     // Where Wine keeps the Mono and Gecko installers it downloaded.
     const std::filesystem::path& wine_cache_dir() const {
         return wine_cache_dir_;
@@ -104,6 +108,7 @@ class Config {
     std::vector<std::filesystem::path> search_path_;
     std::string nearby_;
     std::string launch_steps_;
+    std::string program_swaps_;
     std::string user_name_;
     std::string dll_overrides_;
     std::filesystem::path wine_cache_dir_;

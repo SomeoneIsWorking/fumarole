@@ -1,9 +1,14 @@
 #include "launch/launch_option.h"
 
+#include <lucent/log.h>
+#include <lucent/text.h>
+#include <lucent/wine_prefix.h>
+
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <limits>
+#include <ranges>
 #include <utility>
 
 namespace fumarole::launch {
@@ -109,6 +114,41 @@ std::vector<LaunchOption> offered_launch_options(const kv::Node& app_info,
         }
     }
     return offered;
+}
+
+std::vector<ProgramSwap> program_swaps(std::string_view text) {
+    std::vector<ProgramSwap> swaps;
+    std::optional<std::string> from;
+    for (const auto part : std::views::split(text, '|')) {
+        std::string name(part.begin(), part.end());
+        if (from) {
+            swaps.push_back({.from = std::move(*from), .to = std::move(name)});
+            from.reset();
+        } else {
+            from = std::move(name);
+        }
+    }
+    return swaps;
+}
+
+void swap_program(LaunchOption& option, const std::filesystem::path& install,
+                  const std::vector<ProgramSwap>& swaps) {
+    for (const ProgramSwap& swap : swaps) {
+        std::string program = option.executable;
+        std::ranges::replace(program, '\\', '/');
+        const size_t found =
+            lucent::text::ascii_lower(program).find(lucent::text::ascii_lower(swap.from));
+        if (swap.from.empty() || found == std::string::npos) {
+            continue;
+        }
+        program.replace(found, swap.from.size(), swap.to);
+        if (!std::filesystem::is_regular_file(lucent::wine_prefix::path_under(install, program))) {
+            lucent::warn("launch", "{} stays: the install has no {}", option.executable, program);
+            continue;
+        }
+        lucent::info("launch", "{} starts instead of {}", program, option.executable);
+        option.executable = std::move(program);
+    }
 }
 
 } // namespace fumarole::launch
