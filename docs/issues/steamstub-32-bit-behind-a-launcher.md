@@ -37,3 +37,11 @@ Capcom and Dolby logos were drawn.
 
 After the logos the game crashed in the Mac's Direct3D 9 layer, which could not read an L8 texture back
 (`IDirect3DTexture9::LockRect` failed). That is the runner's, geproton-mac issue 22.
+
+Reported again 2026-12-29 (Mac): only the launcher's console, no game. The log had `cannot load the genuine steamclient (error
+193)`. The first two starts, at 14:31, were cancelled from openSU while appid 1007 was still downloading, which left its files
+at full size with most of their parts unwritten and its record at "installing". `genuine_steamclient_dir`
+(`src/launch/steamstub_shell.cpp`) only looked whether the files were there, so every later start used them. It now takes a
+finished install only, and the launch resumes an unfinished one (`tests/steamstub_shell_test.cpp`). Checked by a start from a
+hidden openSU on a copy with those same damaged files: the download was completed, the DRM asked for `SteamUser017` and the
+ticket, and the title screen was drawn.

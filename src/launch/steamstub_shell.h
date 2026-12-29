@@ -22,8 +22,9 @@ inline constexpr std::uint32_t kSteamworksRedistAppId = 1007;
 // (Resident Evil 5's Launcher.exe).
 bool needs_signed_steamclient(const std::filesystem::path& exe_path);
 
-// The installed genuine steamclient directory (appid 1007's install), if both bitnesses' signed
-// steamclient trios are present; otherwise nullopt, so the caller installs it.
+// The installed genuine steamclient directory (appid 1007's install), if that install finished and
+// both bitnesses' signed steamclient trios are present; otherwise nullopt, so the caller installs
+// or resumes it.
 std::optional<std::filesystem::path> genuine_steamclient_dir(const content::InstallStore& store);
 
 } // namespace fumarole::launch

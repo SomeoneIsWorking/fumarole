@@ -1,4 +1,5 @@
-// Which programs start through the signed steamclient shell, on made-up program files.
+// Which programs start through the signed steamclient shell, and when Valve's steamclient counts as
+// installed, on made-up files.
 // Usage: steamstub_shell_test <empty folder>
 #include "launch/steamstub_shell.h"
 
@@ -46,6 +47,28 @@ void expect(bool wanted, const std::filesystem::path& program, const char* what)
     }
 }
 
+// Valve's steamclient files, all there, under a record of an install that `complete`d or did not.
+void expect_genuine(bool complete, const std::filesystem::path& root) {
+    const fumarole::content::InstallStore store(root / "data");
+    fumarole::content::InstallRecord record;
+    record.app_id = fumarole::launch::kSteamworksRedistAppId;
+    record.name = "Steamworks SDK Redist";
+    record.path = root / "redist";
+    record.platform.os = "windows";
+    record.complete = complete;
+    std::filesystem::create_directories(record.path);
+    for (const char* name : {"steamclient64.dll", "tier0_s64.dll", "vstdlib_s64.dll",
+                             "steamclient.dll", "tier0_s.dll", "vstdlib_s.dll"}) {
+        std::ofstream(record.path / name) << "file";
+    }
+    store.save(record);
+    if (fumarole::launch::genuine_steamclient_dir(store).has_value() != complete) {
+        std::cerr << "FAIL: the genuine steamclient of an install with complete=" << std::boolalpha
+                  << complete << '\n';
+        ++failures;
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) try {
@@ -73,6 +96,9 @@ int main(int argc, char** argv) try {
     write_program(root / "plain/game.exe", Bits::k64, ".text");
     write_program(root / "plain/data.bin", Bits::k64, ".bind");
     expect(false, root / "plain/game.exe", "a game with no wrapped program");
+
+    expect_genuine(false, root / "cut-short");
+    expect_genuine(true, root / "whole");
 
     std::filesystem::remove_all(root);
     return failures == 0 ? 0 : 1;

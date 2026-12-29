@@ -38,7 +38,8 @@ bool needs_signed_steamclient(const std::filesystem::path& exe_path) {
 std::optional<std::filesystem::path> genuine_steamclient_dir(const content::InstallStore& store) {
     const std::optional<content::InstallRecord> record =
         store.load(kSteamworksRedistAppId, "windows");
-    if (!record) {
+    // A download cut short leaves every file at its full size with parts unwritten.
+    if (!record || !record->complete) {
         return std::nullopt;
     }
     for (const char* name : {"steamclient64.dll", "tier0_s64.dll", "vstdlib_s64.dll",
