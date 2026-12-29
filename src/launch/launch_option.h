@@ -20,7 +20,7 @@ struct LaunchOption {
     std::string executable;
     // The game's command line after its own name, as Steam passes it.
     std::string arguments;
-    // Relative to the install directory; empty means the executable's directory.
+    // Relative to the install directory; empty means the install directory itself.
     std::string working_dir;
     std::string description;
 };

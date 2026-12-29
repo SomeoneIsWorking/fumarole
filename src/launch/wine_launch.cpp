@@ -277,7 +277,7 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
                                  ", which is not in " + record.path.string());
     }
     command.working_dir = option.working_dir.empty()
-                              ? command.executable.parent_path()
+                              ? record.path
                               : lucent::wine_prefix::path_under(record.path, option.working_dir);
 
     command.log = std::filesystem::absolute(

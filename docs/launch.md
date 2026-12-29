@@ -142,8 +142,8 @@ with `steamclient.so` (Native games, below). Any other build is refused
      runs once Proton's keys are gone, with Windows 7 reported, as it takes Windows 10 to ship it
      already. The .NET shim's dialogs are off for every script (`COMPlus_NoGuiFromShim`): DXSETUP's
      Managed DirectX asks for .NET 1.1, and the shim's offer to install it would wait unseen.
-   - Working directory: the option's `workingdir` under the install, else the executable's
-     directory. `fumarole-launch` starts the game in its own working directory, which Wine maps
+   - Working directory: the option's `workingdir` under the install, else the install itself, as Steam has it: Slay the
+     Spire's `jre/bin/javaw.exe -jar desktop-1.0.jar` names no `workingdir` and its jar is at the top. `fumarole-launch` starts the game in its own working directory, which Wine maps
      from the host's.
    - Environment over the caller's: `WINEPREFIX`, `WINEDLLOVERRIDES`, `FUMAROLE_CONFIG_DIR` (the
      host config dir with the stored account), `FUMAROLE_DATA_DIR` (the host data dir with the
