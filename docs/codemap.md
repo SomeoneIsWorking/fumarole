@@ -89,6 +89,7 @@
 | `src/probe/friends_probe.cpp` | `friends_probe.exe`: loads a game's `steam_api` and writes the friends list it sees through the flat API. |
 | `src/probe/old_client_probe.cpp` | `old_client_probe.exe`: calls all 24 `SteamClient010` slots of a steamclient by number, as a 2010 `steam_api` does, without signing in. |
 | `src/steamclient/vtable_check.cpp` | `steamclient_vtable_check`: builds every served version's vtable and reports stack-shape mismatches. |
+| `src/steamclient/out_size_check.cpp` | `steamclient_out_size_check`: calls `GetQuota` on every version and reports writes past the room a game has. |
 | `src/steamclient/vtable.*` | Vtable building: served methods by name with ABI-shape checks, generated stubs for the rest. |
 | `src/steamclient/gap_log.*` | Unserved methods a game called, logged and counted. |
 | `src/steamclient/served.*`, `*_methods.cpp` | Served methods per family: client, user, apps, utils, friends, game server, app ticket, user stats and its leaderboards, remote storage and its published files, UGC, networking, input, inventory. |

@@ -4,6 +4,7 @@
 
 #include <lucent/log.h>
 
+#include <algorithm>
 #include <charconv>
 #include <cstring>
 #include <limits>
@@ -208,14 +209,23 @@ std::uint64_t app_quota(Interface* self) {
     return quota;
 }
 
-bool FUMAROLE_THISCALL quota(Interface* self, std::uint64_t* total, std::uint64_t* available) {
+// STEAMREMOTESTORAGE_INTERFACE_VERSION014 widened both counts from int32 to uint64.
+constexpr int kFirstWideQuotaVersion = 14;
+
+template <class Bytes> Bytes byte_count(std::uint64_t bytes) {
+    constexpr std::uint64_t kMost = std::numeric_limits<Bytes>::max();
+    return static_cast<Bytes>(std::min(bytes, kMost));
+}
+
+template <class Bytes>
+bool FUMAROLE_THISCALL quota(Interface* self, Bytes* total, Bytes* available) {
     std::uint64_t limit = app_quota(self);
     std::uint64_t used = store(self).used_bytes();
     if (total != nullptr) {
-        *total = limit;
+        *total = byte_count<Bytes>(limit);
     }
     if (available != nullptr) {
-        *available = limit > used ? limit - used : 0;
+        *available = byte_count<Bytes>(limit > used ? limit - used : 0);
     }
     return true;
 }
@@ -249,7 +259,7 @@ bool FUMAROLE_THISCALL file_write_batch(Interface* /*self*/) {
 
 } // namespace
 
-std::vector<ServedMethod> remote_storage_methods() {
+std::vector<ServedMethod> remote_storage_methods(const InterfaceSpec& spec) {
     return {
         serve("FileWrite", &file_write),
         serve("FileRead", &file_read),
@@ -270,7 +280,9 @@ std::vector<ServedMethod> remote_storage_methods() {
         serve("GetFileTimestamp", &file_timestamp),
         serve("GetFileCount", &file_count),
         serve("GetFileNameAndSize", &file_name_and_size),
-        serve("GetQuota", &quota),
+        interface_version(spec) < kFirstWideQuotaVersion
+            ? serve("GetQuota", &quota<std::int32_t>)
+            : serve("GetQuota", &quota<std::uint64_t>),
         serve("IsCloudEnabledForAccount", &cloud_enabled_for_account),
         serve("IsCloudEnabledForApp", &cloud_enabled_for_app),
         serve("SetCloudEnabledForApp", &set_cloud_enabled_for_app),

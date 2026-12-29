@@ -5,6 +5,8 @@
 #include <lucent/log.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstring>
 #include <span>
 #include <string>
 #include <utility>
@@ -128,6 +130,15 @@ SteamAPICall FUMAROLE_THISCALL download_leaderboard_entries_for_users(Interface*
     return download(self, leaderboard, stats::EntriesRequest{kRequestUsers, 0, 0, std::move(ids)});
 }
 
+// STEAMUSERSTATS_INTERFACE_VERSION008 added the UGC handle that ends LeaderboardEntry_t.
+constexpr int kFirstEntryUgcVersion = 8;
+
+std::size_t entry_size(int version) {
+    return version < kFirstEntryUgcVersion ? offsetof(LeaderboardEntryOut, details) +
+                                                 sizeof(LeaderboardEntryOut::details)
+                                           : sizeof(LeaderboardEntryOut);
+}
+
 bool FUMAROLE_THISCALL downloaded_leaderboard_entry(Interface* self, std::uint64_t entries,
                                                     std::int32_t index, LeaderboardEntryOut* out,
                                                     std::int32_t* details,
@@ -145,8 +156,9 @@ bool FUMAROLE_THISCALL downloaded_leaderboard_entry(Interface* self, std::uint64
         copied = std::min(entry->details.size(), static_cast<std::size_t>(details_max));
         std::copy_n(entry->details.begin(), copied, details);
     }
-    *out = LeaderboardEntryOut{SteamId{entry->steam_id}, entry->global_rank, entry->score,
-                               static_cast<std::int32_t>(entry->details.size()), entry->ugc};
+    const LeaderboardEntryOut filled{SteamId{entry->steam_id}, entry->global_rank, entry->score,
+                                     static_cast<std::int32_t>(entry->details.size()), entry->ugc};
+    std::memcpy(static_cast<void*>(out), &filled, entry_size(interface_version(*self->spec)));
     return true;
 }
 

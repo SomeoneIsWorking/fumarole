@@ -132,6 +132,10 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     add_executable(steamclient_vtable_check steamclient/vtable_check.cpp)
     target_link_libraries(steamclient_vtable_check PRIVATE steamclient_objects)
     target_compile_options(steamclient_vtable_check PRIVATE ${_warnings})
+    # A method writing more than an old version's games have room for corrupts their stack.
+    add_executable(steamclient_out_size_check steamclient/out_size_check.cpp)
+    target_link_libraries(steamclient_out_size_check PRIVATE steamclient_objects)
+    target_compile_options(steamclient_out_size_check PRIVATE ${_warnings})
     set_target_properties(steamclient PROPERTIES OUTPUT_NAME ${_steamclient_name} PREFIX "")
     target_compile_options(steamclient PRIVATE ${_warnings})
     if(WIN32)
@@ -152,6 +156,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
             -static-libstdc++ -static-libgcc)
         set_target_properties(steamclient PROPERTIES LINK_DEPENDS "${_exports}")
         target_link_options(steamclient_vtable_check PRIVATE -static-libstdc++ -static-libgcc)
+        target_link_options(steamclient_out_size_check PRIVATE -static-libstdc++ -static-libgcc)
         # `fumarole launch` points the game's ~/.steam/sdk64 (sdk32) at linux64/ (linux32/) here
         # (src/launch/steam_host_linux.cpp).
         set(FUMAROLE_LINUX_STAGE_DIR "" CACHE PATH "The host build's linux/ directory")

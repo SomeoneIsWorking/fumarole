@@ -31,7 +31,7 @@ std::vector<ServedMethod> served_methods(const InterfaceSpec& spec) {
         return methods;
     }
     if (family == "ISteamRemoteStorage") {
-        std::vector<ServedMethod> methods = remote_storage_methods();
+        std::vector<ServedMethod> methods = remote_storage_methods(spec);
         std::vector<ServedMethod> published = published_file_methods(spec);
         methods.insert(methods.end(), published.begin(), published.end());
         return methods;

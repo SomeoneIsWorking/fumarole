@@ -122,7 +122,9 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   name `steam_api` carry that the built steamclient does not serve, and exits 1 when any game has
   one. `steamclient_vtable_check.exe` (both Windows trees, run under Wine) builds every served
   version's vtable and fails when a served method's stack shape disagrees with its slot, which
-  otherwise throws only when a game asks for that version. `old_client_probe.exe <steamclient.dll>
+  otherwise throws only when a game asks for that version. `steamclient_out_size_check` (every
+  steamclient tree, on empty config and data folders) fails when `GetQuota` writes more than a
+  version's games have room for ([issue](issues/old-games-get-too-wide-answers.md)). `old_client_probe.exe <steamclient.dll>
   <empty folder>` calls every `SteamClient010` slot by number as a 2010 `steam_api` does and checks
   that each leaves the stack as it was; it signs in nowhere.
 - `vtable.*` builds each vtable: served methods are free functions `R f(Interface*, args...)`,
