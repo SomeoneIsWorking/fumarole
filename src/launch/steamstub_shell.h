@@ -17,13 +17,13 @@ namespace fumarole::launch {
 // tier0_s(64).dll, vstdlib_s(64).dll), installed through the ordinary depot downloader.
 inline constexpr std::uint32_t kSteamworksRedistAppId = 1007;
 
-// Whether the game at `exe_path` is a 64-bit SteamStub-wrapped program, which needs the signed
-// steamclient shell. 32-bit stub games are not handled yet.
+// Whether the game started at `exe_path` needs the signed steamclient shell: it is wrapped by
+// SteamStub, or it is a launcher with such a program of its own bitness beside it, which it starts
+// (Resident Evil 5's Launcher.exe).
 bool needs_signed_steamclient(const std::filesystem::path& exe_path);
 
-// The installed genuine steamclient directory (appid 1007's install), if its signed steamclient
-// trio is present; otherwise nullopt, so the caller installs it.
-std::optional<std::filesystem::path>
-genuine_steamclient_dir(const content::InstallStore& store);
+// The installed genuine steamclient directory (appid 1007's install), if both bitnesses' signed
+// steamclient trios are present; otherwise nullopt, so the caller installs it.
+std::optional<std::filesystem::path> genuine_steamclient_dir(const content::InstallStore& store);
 
 } // namespace fumarole::launch

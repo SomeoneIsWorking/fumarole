@@ -120,6 +120,12 @@ fumarole's unsigned file.
   The direct path still works: Hello Neighbor and Risk of Rain 2, neither a stub, sign in and reach
   their first menus (2026-12-23).
 
+- **P5 — 32-bit games, and games behind their own launcher. Done 2026-12-29.** The launcher, the
+  genuine DLL and the detour follow the program's bitness; `needs_signed_steamclient` also takes a
+  launcher with a SteamStub program of its bitness beside it, and `steamclient/child_start.cpp`
+  readies that program when the launcher starts it. Proven with Resident Evil 5 on the Mac
+  ([issue](../issues/steamstub-32-bit-behind-a-launcher.md)).
+
 ## Not this
 
 - Not an in-memory destub or any edit to the game exe: the DRM must run and pass.

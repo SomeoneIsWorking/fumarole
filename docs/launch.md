@@ -394,8 +394,15 @@ Plan: `docs/plans/concurrent-games-one-prefix.md`.
   its own view instead: the launcher writes `HKCU\Software\fumarole\SteamStubView\<game pid>\
   Software\Valve\Steam\ActiveProcess` (volatile) naming the genuine steamclient, and the injected
   steamclient points the game's `HKEY_CURRENT_USER` at it (`RegOverridePredefKey`) from injection
-  until the DRM's first `CreateInterface`, then back (`steamclient/drm_shim.*`). Other games never
+  until the DRM's first `CreateInterface`, then back, and removes the view
+  (`steamclient/drm_shim.*`). The view's `pid` is the running fumarole-launch's. Other games never
   see Valve's path.
+- A game whose own launcher starts the SteamStub program (Resident Evil 5's `Launcher.exe`): the
+  injected steamclient finds no `.bind` in the launcher and takes its `CreateProcessA`/`W` imports
+  instead (`steamclient/child_start.*`). A SteamStub program of the launcher's bitness started
+  through them gets its view and the injection before its first instruction. A launcher that finds
+  `CreateProcess` through `GetProcAddress`, or starts the game with `ShellExecute`, is not covered;
+  the steamclient log warns when there is no such import.
 - Prefix session (`launch/prefix_session.*`): `fumarole prefix start <appid> [--os windows]
   [--wine WINE] [--wrapper PROGRAM]` readies the prefix as `launch` does (staging, the update for a
   new Wine build), runs `fumarole-launch.exe --hold-prefix` with the launch environment, and exits

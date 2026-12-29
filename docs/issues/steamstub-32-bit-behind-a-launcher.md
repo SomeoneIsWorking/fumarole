@@ -1,12 +1,12 @@
 ---
 id: 42
 title: Resident Evil 5's SteamStub ends in "Application load error", as a 32-bit game behind its own launcher
-status: open
+status: resolved
 symptom: a box saying "Application load err…" over a black console instead of the game
 state_items: "SteamStub-wrapped games (strong mode)"
 tags: steamclient, steamstub, drm, launch
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Resident Evil 5's SteamStub ends in "Application load error", as a 32-bit game behind its own launcher
@@ -25,8 +25,15 @@ What is known:
 - The signed shell that solved that one was not used: `src/launch/steamstub_shell.cpp` takes only a 64-bit program with a
   `.bind` section, and it is asked about the program fumarole starts, here `Launcher.exe`.
 
-Likely cause, by that match: the same check of Valve's signature on the loaded steamclient. A fix needs the shell for 32-bit
-games and for a game its launcher starts. The error number, once the box can be read, says whether it is that check (3).
-Where the console's line comes from is not known.
+Cause: the same check of Valve's signature on the loaded steamclient, which `needs_signed_steamclient`
+(`src/launch/steamstub_shell.cpp`) never prepared for: it asked for a 64-bit program with a `.bind` section, and looked only
+at the program fumarole starts. The console's line is `Launcher.exe` printing the result of its `CreateProcess`: `res = 1` is
+success, and the error beside it is a leftover.
 
-Recorded only, as the user asked on 2026-12-28 (Mac): no fix is started.
+Fixed 2026-12-29, as the user asked that day (Mac): the shell follows the program's bitness, and fumarole's steamclient in
+`Launcher.exe` readies `re5dx9.exe` as that starts it (`docs/launch.md`, Games side by side). On the M2 the DRM asked for
+`SteamUser017` and the ownership ticket (178 bytes), the game asked for its own interfaces, and its loading screen and the
+Capcom and Dolby logos were drawn.
+
+After the logos the game crashed in the Mac's Direct3D 9 layer, which could not read an L8 texture back
+(`IDirect3DTexture9::LockRect` failed). That is the runner's, geproton-mac issue 22.

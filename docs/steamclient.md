@@ -111,7 +111,7 @@ first on the game's `PATH`, where `LoadLibrary("steam.dll")` finds it.
   then clang-format (a version added or dropped goes on the tool's command line; without one it
   rewrites the versions the header holds). Serving `SteamClient014` is necessary but
   not sufficient for a SteamStub strong-mode game: its DRM also verifies that the loaded
-  `steamclient64.dll` is Valve's own signed binary (a `"VLV"` marker and signature at file offset
+  `steamclient64.dll` (`steamclient.dll` in a 32-bit game) is Valve's own signed binary (a `"VLV"` marker and signature at file offset
   `0x40`) before creating a pipe, which fumarole's substitute cannot carry — the signed-shell plan
   loads Valve's genuine binary and answers through it (`docs/plans/steamstub-signed-shell.md`,
   `docs/issues/steamstub-load-error-3.md`). Give a game a Ghidra decompile and add it to

@@ -11,12 +11,12 @@
 #include "launcher/install_scripts.h"
 #include "launcher/launch_job.h"
 #include "launcher/popcap_prefix.h"
-#include "launcher/process_inject.h"
 #include "launcher/report.h"
 #include "launcher/script_registry.h"
 #include "launcher/session_display.h"
 #include "launcher/start_channel.h"
 #include "launcher/steam_folder.h"
+#include "launcher/steamstub_start.h"
 
 #include <windows.h>
 
@@ -143,7 +143,8 @@ int run_game(const std::wstring& game) {
     }
     // SteamStub shell mode: a strong-mode game's DRM verifies the steamclient it loads is Valve's
     // own signed binary, so the game gets a view of ActiveProcess naming the genuine steamclient
-    // and fumarole's steamclient is injected into it to redirect the genuine CreateInterface
+    // and fumarole's steamclient is injected into it to redirect the genuine CreateInterface, or,
+    // in a game's own launcher, to ready the game that one starts
     // (docs/plans/steamstub-signed-shell.md).
     const std::wstring genuine = environment_value(launch::kGenuineSteamclientDirVariableW);
     const bool shell = !genuine.empty();
@@ -180,8 +181,7 @@ int run_game(const std::wstring& game) {
     if (shell) {
         const wchar_t* dll =
             sizeof(void*) == 8 ? launch::kSteamClient64NameW : launch::kSteamClientNameW;
-        if (!ActiveProcess().open_steamstub_view(process.dwProcessId, genuine) ||
-            !inject_dll(game_process.get(), here + L"\\" + dll)) {
+        if (!ready_steamstub_program(process, genuine, here + L"\\" + dll)) {
             report(L"cannot prepare the SteamStub shell");
             TerminateProcess(game_process.get(), 1);
             end_launch();

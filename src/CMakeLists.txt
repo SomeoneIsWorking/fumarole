@@ -116,6 +116,17 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     target_compile_options(steamclient_objects PRIVATE ${_warnings})
     add_library(steamclient SHARED steamclient/exports.cpp steamclient/drm_shim.cpp)
     target_link_libraries(steamclient PRIVATE steamclient_objects)
+    if(WIN32)
+        # Readying the SteamStub game a game's own launcher starts, as fumarole-launch does.
+        target_sources(steamclient PRIVATE
+            steamclient/child_start.cpp
+            launcher/steamstub_start.cpp
+            launcher/process_inject.cpp
+            launcher/active_process.cpp
+            launcher/report.cpp
+            launch/pe_image.cpp)
+        target_link_libraries(steamclient PRIVATE advapi32)
+    endif()
     # Builds every served interface's vtable: a served method whose stack shape disagrees with
     # its slot otherwise throws only when a game asks for that version.
     add_executable(steamclient_vtable_check steamclient/vtable_check.cpp)
@@ -195,6 +206,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
         launcher/registry_string.cpp
         launcher/msi_registration.cpp
         launcher/process_inject.cpp
+        launcher/steamstub_start.cpp
         launcher/launch_job.cpp
         launcher/active_process.cpp
         launcher/start_channel.cpp

@@ -31,7 +31,7 @@ class RegistryKey {
     RegistryKey& operator=(const RegistryKey&) = delete;
 
     bool set_string(const wchar_t* name, const std::wstring& value) const {
-        const auto bytes = static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t));
+        const auto bytes = static_cast<DWORD>(value.size() + 1) * DWORD{sizeof(wchar_t)};
         return key_ != nullptr &&
                RegSetValueExW(key_, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
                               bytes) == ERROR_SUCCESS;
@@ -57,9 +57,9 @@ class RegistryKey {
 };
 
 bool write_clients(const RegistryKey& key, const std::wstring& client32,
-                   const std::wstring& client64) {
+                   const std::wstring& client64, DWORD pid) {
     return key.set_string(L"SteamClientDll", client32) &&
-           key.set_string(L"SteamClientDll64", client64) && key.set_pid(GetCurrentProcessId());
+           key.set_string(L"SteamClientDll64", client64) && key.set_pid(pid);
 }
 
 std::wstring view_path(DWORD game_pid) {
@@ -102,7 +102,7 @@ ActiveProcess::~ActiveProcess() {
 bool ActiveProcess::register_launcher(const std::wstring& launcher_dir) {
     const RegistryKey key(launch::kActiveProcessKeyW, 0);
     if (!write_clients(key, launcher_dir + L"\\" + launch::kSteamClientNameW,
-                       launcher_dir + L"\\" + launch::kSteamClient64NameW)) {
+                       launcher_dir + L"\\" + launch::kSteamClient64NameW, GetCurrentProcessId())) {
         report(L"cannot write the ActiveProcess key");
         return false;
     }
@@ -112,8 +112,10 @@ bool ActiveProcess::register_launcher(const std::wstring& launcher_dir) {
 bool ActiveProcess::open_steamstub_view(DWORD game_pid, const std::wstring& genuine_dir) {
     const RegistryKey key(view_path(game_pid) + L"\\" + launch::kActiveProcessKeyW,
                           REG_OPTION_VOLATILE);
+    // The "Steam process" stays the live launcher: a game's own launcher may end before the game.
     if (!write_clients(key, genuine_dir + L"\\" + launch::kGenuineSteamClientNameW,
-                       genuine_dir + L"\\" + launch::kGenuineSteamClient64NameW)) {
+                       genuine_dir + L"\\" + launch::kGenuineSteamClient64NameW,
+                       RegistryKey(launch::kActiveProcessKeyW, 0).pid())) {
         report(L"cannot write the SteamStub game's ActiveProcess view");
         return false;
     }

@@ -80,7 +80,8 @@
 | `src/content/verifier.*` | `verify`: sizes and SHA-1 against the saved manifests. |
 | `src/steamclient/` | Windows `steamclient(64).dll` for games under Wine, and the macOS `steamclient.dylib` and Linux `steamclient.so` for native builds (`linux_exports.map`: the .so's exports). See `docs/steamclient.md`. |
 | `src/steamclient/exports.cpp` | DLL boundary: `CreateInterface`, `Steam_BGetCallback`, `Steam_FreeLastCallback`, `Steam_GetAPICallResult`; Steam2's `SteamStartup`, `SteamSetUser`, `SteamIsAppSubscribed`, `SteamBlockingCall`, `SteamCleanup` for the copy staged as `steam.dll`. |
-| `src/steamclient/drm_shim.*` | SteamStub shell inside the game: the genuine steamclient loaded and its `CreateInterface` redirected to fumarole; the game's HKCU on its ActiveProcess view until the DRM calls in. |
+| `src/steamclient/drm_shim.*` | SteamStub shell inside the game: the genuine steamclient loaded and its `CreateInterface` redirected to fumarole; the game's HKCU on its ActiveProcess view until the DRM calls in. In a program without SteamStub it hands over to `child_start`. |
+| `src/steamclient/child_start.*` | A game's own launcher: its `CreateProcess` imports, so the SteamStub game it starts is readied as fumarole-launch readies one. |
 | `src/steamclient/client.*` | `Client`: interface objects by version, pipes, the global user, the game server user and its callbacks, shutdown. |
 | `src/steamclient/connection.*` | The game's signed-in session on a worker thread: licences, tickets, auth ticket handles, friends and personas (posting `PersonaStateChange_t`). |
 | `src/steamclient/callbacks.*` | Callback queue and API call results. |
@@ -98,7 +99,7 @@
 | `src/steamclient/remote_storage_state.*` | ISteamRemoteStorage state between calls: async reads, write streams. |
 | `src/steamclient/networking_identity.*` | A `SteamNetworkingIdentity` in its string form, for binding auth tickets. |
 | `src/steamclient/steam_types.h` | Steamworks ABI types, callback ids and payloads. |
-| `src/launch/steamstub_shell.*` | Which games need the signed steamclient shell (64-bit SteamStub), and where appid 1007's genuine steamclient is installed. |
+| `src/launch/steamstub_shell.*` | Which games need the signed steamclient shell (a SteamStub program, or a launcher beside one of its bitness), and where appid 1007's genuine steamclient is installed. |
 | `src/launch/launch_option.*` | The launch option Steam picks from PICS `config/launch` for a platform. See `docs/launch.md`. |
 | `src/launch/wine_launch.*` | `launch` under Wine: staged Windows binaries, environment, command; run and wait, or JSON plan. |
 | `src/launch/wine_desktop.*` | `--desktop`: a launch's command inside a Wine virtual desktop. |
@@ -120,6 +121,7 @@
 | `src/launcher/session_display.*` | The display the prefix's Wine session runs on; refuses a launcher or holder on another display. |
 | `src/launcher/active_process.*` | The prefix's `ActiveProcess` key: fumarole's paths, the live `pid` handed between launchers, a SteamStub game's per-pid view. |
 | `src/launcher/process_inject.*` | Loading a DLL into the suspended game (`CreateRemoteThread(LoadLibraryW)`), for the SteamStub shell. |
+| `src/launcher/steamstub_start.*` | Readying a suspended SteamStub program: its ActiveProcess view and fumarole's steamclient, shared by the launcher and the steamclient in a game's own launcher. |
 | `src/launcher/owned_handle.h` | A Windows kernel handle closed when it goes. |
 | `src/launch/steam_only.*` | Which files of a game Steam makes (Custom Executable Generation). |
 | `src/launch/made_programs.*`, `program_not_made.h` | The programs Steam made for the shared prefix: kept, found, still fitting or not; the folder the game starts from. See `docs/launch.md`, Programs Steam makes. |

@@ -7,6 +7,7 @@
 #include "launch/dll_overrides.h"
 #include "launch/fna_route.h"
 #include "launch/launcher_contract.h"
+#include "launch/pe_image.h"
 #include "launch/popcap_wrapper.h"
 #include "launch/prefix_update.h"
 #include "launch/process_group.h"
@@ -306,15 +307,16 @@ WineCommand WineLauncher::prepare(const content::InstallRecord& record, const La
     }
     ready_prefix(command, !redistributables.scripts.empty());
 
-    // A SteamStub strong-mode game runs in the launcher's shell mode: a same-bitness launcher
-    // (64-bit here, since such detection is 64-bit only) gives the game a view of ActiveProcess
-    // naming the genuine steamclient and injects fumarole's. The genuine directory is passed as a
-    // Wine path.
+    // A SteamStub strong-mode game runs in the launcher's shell mode: the launcher of its own
+    // bitness gives the game a view of ActiveProcess naming the genuine steamclient and injects
+    // fumarole's. The genuine directory is passed as a Wine path.
     const char* launcher = kLauncherName;
     if (request.genuine_steamclient_dir) {
         command.environment.emplace_back(kGenuineSteamclientDirVariable,
                                          wine_drive_path(*request.genuine_steamclient_dir));
-        launcher = kLauncher64Name;
+        if (is_64bit_program(command.executable)) {
+            launcher = kLauncher64Name;
+        }
     }
     command.arguments = {staged_path(launcher)};
     // An XNA game on a runner with FNA starts through FNA's loader, its files left as shipped.
