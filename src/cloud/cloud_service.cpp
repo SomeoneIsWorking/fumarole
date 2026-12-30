@@ -14,9 +14,9 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
+#include <future>
 #include <mutex>
 #include <stdexcept>
-#include <thread>
 #include <utility>
 
 namespace fumarole::cloud {
@@ -92,16 +92,23 @@ void CloudService::download_all(std::uint32_t app_id, const std::vector<const Cl
     std::condition_variable arrived;
     std::deque<Fetched> ready;
     std::atomic<std::size_t> next{0};
-    // Ends with the function, before what it uses: a failure leaves the rest unfetched.
-    std::vector<std::jthread> workers;
+    // Each is waited for when the function ends. The NDK's libc++ has no jthread.
+    std::vector<std::future<void>> workers;
     const std::size_t count = std::min(kDownloadsAtOnce, files.size());
     workers.reserve(count);
+    // A failure leaves the rest unfetched.
+    struct Rest {
+        std::atomic<std::size_t>& next;
+        std::size_t end;
+        ~Rest() {
+            next = end;
+        }
+    } const rest{next, files.size()};
     for (std::size_t i = 0; i < count; ++i) {
-        workers.emplace_back([&](const std::stop_token& stop) {
+        workers.push_back(std::async(std::launch::async, [&] {
             net::HttpClient http;
-            for (std::size_t at = next++; at < files.size() && !stop.stop_requested();
-                 at = next++) {
-                Fetched fetched{.file = files[at]};
+            for (std::size_t at = next++; at < files.size(); at = next++) {
+                Fetched fetched{.file = files[at], .contents = {}, .failure = {}};
                 try {
                     fetched.contents = download(http, app_id, *files[at]);
                 } catch (...) {
@@ -111,7 +118,7 @@ void CloudService::download_all(std::uint32_t app_id, const std::vector<const Cl
                 ready.push_back(std::move(fetched));
                 arrived.notify_one();
             }
-        });
+        }));
     }
     for (std::size_t taken = 0; taken < files.size(); ++taken) {
         std::unique_lock lock(mutex);
@@ -122,9 +129,6 @@ void CloudService::download_all(std::uint32_t app_id, const std::vector<const Cl
         ready.pop_front();
         lock.unlock();
         if (fetched.failure) {
-            for (std::jthread& worker : workers) {
-                worker.request_stop();
-            }
             std::rethrow_exception(fetched.failure);
         }
         take(*fetched.file, std::move(fetched.contents));

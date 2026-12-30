@@ -14,3 +14,5 @@ updated: 2026-12-29
 Reported 2026-12-29 on the Mac. `cloud_sync.cpp:CloudSync::sync` fetched one file after another, and
 a small file is nearly all waiting on the server. Eight now come at a time into `cloud-incoming`, one
 per SHA-1, and the saves change only once all have arrived (`docs/cloud.md`).
+
+2026-12-30: the Android build had stopped compiling since, as the NDK's libc++ has no `std::jthread`; the eight are `std::async` now.

@@ -43,7 +43,7 @@ int swaps(const std::filesystem::path& install) {
     std::filesystem::create_directories(install / "Binaries/Win32");
     std::ofstream(install / "Binaries/Win32/Borderlands2.exe") << "MZ";
     const auto swapped = [&install](const char* program, const char* swaps) {
-        fumarole::launch::LaunchOption option{.key = "0", .executable = program};
+        fumarole::launch::LaunchOption option{.key = "0", .executable = program, .arguments = {}};
         fumarole::launch::swap_program(option, install, fumarole::launch::program_swaps(swaps));
         return option.executable;
     };
