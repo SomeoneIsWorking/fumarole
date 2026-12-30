@@ -28,6 +28,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <future>
+#include <memory>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -187,15 +189,20 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     LaunchSession held(config);
     {
         account::Session& session = held.session();
-        account::Licences licences(session);
+        // Steam takes most of a second for either, so both are asked at once.
+        std::future<std::unique_ptr<account::Licences>> licences_asked =
+            std::async(std::launch::async, [&session] {
+                return std::make_unique<account::Licences>(session);
+            });
         kv::Node info = account::ProductInfo(session.client()).app(arguments.app_id);
+        const std::unique_ptr<account::Licences> licences = licences_asked.get();
         if (steam_install) {
             record = content::record_of(*steam_install, info);
             lucent::info("launch", "app {}: Steam's {} install at {}", arguments.app_id,
                          record->platform.os, record->path.string());
         }
         refuse_foreign_build(*record);
-        wine_request.owned = licences.owns(arguments.app_id);
+        wine_request.owned = licences->owns(arguments.app_id);
         if (!wine_request.owned) {
             lucent::warn("launch", "app {}: not among the account's licences", arguments.app_id);
         }
@@ -229,7 +236,7 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
             }
         }
         option = picked_option(arguments, info, record->platform, [&licences](std::uint32_t app) {
-            return licences.owns(app);
+            return licences->owns(app);
         });
         if (option) {
             launch::swap_program(*option, record->path,
@@ -269,6 +276,10 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
             lucent::info("launch", "app {}: SteamStub shell -- genuine steamclient at {}",
                          arguments.app_id, genuine->string());
         }
+        // Beside the cloud sync, which it does not touch; the end of this block waits for it.
+        const std::future<void> workshop = std::async(std::launch::async, [&] {
+            record_workshop(config, session, arguments.app_id);
+        });
         AppCloud cloud(config, session, arguments.app_id, info,
                        steam_install ? std::nullopt : record);
         pending = cloud.signal_launch_intent();
@@ -291,7 +302,6 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
                           arguments.app_id);
             return kConflictStatus;
         }
-        record_workshop(config, session, arguments.app_id);
     }
     if (!option) {
         throw std::runtime_error("app " + std::to_string(arguments.app_id) +

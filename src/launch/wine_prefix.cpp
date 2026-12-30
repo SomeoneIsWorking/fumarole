@@ -6,11 +6,9 @@
 #include <lucent/wine_prefix.h>
 
 #include <algorithm>
-#include <fstream>
 #include <system_error>
 #include <utility>
 
-#include <sys/stat.h>
 #include <vector>
 
 namespace fumarole::launch {
@@ -103,16 +101,7 @@ bool WinePrefix::has_microsoft_mscoree() const {
 }
 
 bool WinePrefix::needs_update(const std::filesystem::path& wine) const {
-    const std::filesystem::path inf =
-        wine.parent_path().parent_path() / "share" / "wine" / "wine.inf";
-    struct stat info{};
-    if (::stat(inf.c_str(), &info) != 0) {
-        return false;
-    }
-    std::ifstream stamp(root_ / ".update-timestamp");
-    std::string recorded;
-    stamp >> recorded;
-    return !recorded.starts_with("disable") && recorded != std::to_string(info.st_mtime);
+    return lucent::wine_prefix::needs_update(root_, wine);
 }
 
 void WinePrefix::own_system_files() const {

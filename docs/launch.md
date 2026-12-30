@@ -19,7 +19,7 @@ with `steamclient.so` (Native games, below). Any other build is refused
    build Steam installed for Proton is `windows`), else the app's `common/oslist` when it names one
    OS (Guacamelee's depots name none), else the host's. It must be a `windows` install or the
    host's own OS; its `os` picks the path. Steam need not run.
-2. Sign in and read the app's PICS info. `launch_option.*` picks the entry of `config/launch` that
+2. Sign in and read the app's PICS info, beside the licences, as Steam takes most of a second for either. `launch_option.*` picks the entry of `config/launch` that
    Steam starts on the public branch without asking: `config/oslist` and `config/osarch` match the
    install's platform (`content::targets`), no `config/betakey`, not `config/steamdeck` 1, every
    `config/ownsdlc` app owned; then type `default`, `option1`, `option2`, ..., then untyped or
@@ -30,7 +30,7 @@ with `steamclient.so` (Native games, below). Any other build is refused
    with `FUMAROLE_PROGRAM_SWAPS=Launcher.exe|re5dx9.exe` in the caller's environment, FROM and TO alternating, joined by `|`:
    FROM in the option's program is TO, its arguments and working directory staying, unless the install has no such program.
    Which games need it is the caller's to know (openSU's lists). The same session signals the launch to Steam Cloud and
-   syncs the app's cloud files (`docs/cloud.md`), then records its Workshop subscriptions (`docs/workshop.md`; a failure there is a warning); a failed sync fails the launch, conflicts stop it
+   syncs the app's cloud files (`docs/cloud.md`), and beside it records its Workshop subscriptions (`docs/workshop.md`; a failure there is a warning); a failed sync fails the launch, conflicts stop it
    with exit status 3 until `--keep local|cloud` settles them. The session stays open
    beside the game for the exit sync (`cli/launch_session.*`).
 3. `wine_launch.*`:
