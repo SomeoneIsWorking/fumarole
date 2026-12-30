@@ -76,6 +76,11 @@ class Config {
     std::filesystem::path launch_steps() const {
         return launch_steps_;
     }
+    // FUMAROLE_PREFIX_GATE: the file that says when the prefix's session is up, for a launch
+    // started beside it (`launch::SessionGate`). Empty for none.
+    std::filesystem::path prefix_gate() const {
+        return prefix_gate_;
+    }
     // FUMAROLE_NEARBY: the URL of a copy of the game being installed that is within reach, such as
     // a paired openSU's; empty for none.
     const std::string& nearby() const {
@@ -108,6 +113,7 @@ class Config {
     std::vector<std::filesystem::path> search_path_;
     std::string nearby_;
     std::string launch_steps_;
+    std::string prefix_gate_;
     std::string program_swaps_;
     std::string user_name_;
     std::string dll_overrides_;

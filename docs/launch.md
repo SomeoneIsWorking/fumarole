@@ -414,6 +414,11 @@ Plan: `docs/plans/concurrent-games-one-prefix.md`.
   held reports ready and leaves it. `fumarole prefix stop <appid> [same]` runs `wineserver -k` and
   `wineserver -w` and returns once the server is gone. Every Windows game shares the one prefix, so
   the app id is only checked. The log is `<data>/logs/prefix.log`.
+- A launch beside the session's start (`launch/session_gate.*`): with `FUMAROLE_PREFIX_GATE=<file>` the caller runs `prefix
+  start` at the same time and writes the line `up` or `failed` to that file. The launch signs in and syncs the cloud meanwhile
+  and waits for `up` just before it runs Wine. A prefix not settled (`WineLauncher::is_settled`: new, half made, due for an
+  update, or with user folders still to join) is waited for before the sign-in, as its files may still move. `failed`, the file
+  gone or 6 minutes without a line end the launch, after its exit sync when Steam was told of the start.
 - One Wine session spans one X display: every game in the prefix and the holder must run on the
   same display (`docs/issues/one-display-per-prefix.md`). The first launcher or holder of a session
   records its `DISPLAY` in the volatile `HKCU\Software\fumarole\Session` (`launcher/

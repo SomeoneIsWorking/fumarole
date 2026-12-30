@@ -245,6 +245,28 @@ void test_two_processors(Checks& checks, const fs::path& root) {
                holds(text_of(home / "user.reg"), "\"level\"=\"10\""));
 }
 
+// Files may go into the user's folders beside a start only when that start moves none of them.
+void test_settled(Checks& checks, const fs::path& root) {
+    const Machine machine(root);
+    const fs::path data = root / "data";
+    const fs::path wine = runner(root / "arm", "aarch64-windows", 0xaa64);
+    const auto settled = [&] {
+        return WinePrefix::is_settled(data, kLogin, wine);
+    };
+    save(machine.users() / "steamuser" / "a.sav", "proton", 5);
+    save(machine.users() / kLogin / "b.sav", "plain", 5);
+    checks.yes("a prefix Wine never started is not", !settled());
+    save(data / "prefix" / "user.reg", "WINE REGISTRY Version 2\n\n", 0);
+    checks.yes("nor one with a folder for each name", !settled());
+    checks.yes("and asking joins nothing", fs::exists(machine.users() / kLogin / "b.sav") &&
+                                               !fs::exists(machine.users() / kLogin / "a.sav"));
+    machine.prefix().own_user_folders();
+    checks.yes("a joined one is", settled());
+    save(data / "prefix" / ".update-timestamp", "1", 0);
+    save(root / "arm" / "share" / "wine" / "wine.inf", "", 0);
+    checks.yes("one another Wine build set up last is not", !settled());
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -258,5 +280,6 @@ int main(int argc, char** argv) {
     test_two_folders(checks, root / "two-folders");
     test_new_prefix(checks, root / "new");
     test_two_processors(checks, root / "two-processors");
+    test_settled(checks, root / "settled");
     return checks.failed() ? 1 : 0;
 }

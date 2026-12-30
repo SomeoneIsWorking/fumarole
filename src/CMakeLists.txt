@@ -331,6 +331,7 @@ add_library(fumarole_core STATIC
     launch/wine_desktop.cpp
     launch/wine_launch.cpp
     launch/prefix_session.cpp
+    launch/session_gate.cpp
     launch/steam_only.cpp
     launch/valve_client.cpp
     launch/made_programs.cpp

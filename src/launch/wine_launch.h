@@ -75,6 +75,10 @@ class WineLauncher {
     // The same with the prefix readied as for a launch, for a program that runs before the game.
     WineCommand ready(const WineLaunchRequest& request) const;
 
+    // Whether `request`'s prefix is whole and set up for its Wine, so a cloud sync can go beside
+    // the start of its session. No files change.
+    bool is_settled(const WineLaunchRequest& request) const;
+
     // Runs the command and waits for Wine to exit; returns its exit status (128 + signal if
     // killed). A SIGTERM, SIGINT or SIGHUP meanwhile ends this launch's game only (its launcher's
     // `--stop`), then returns 128 + that signal. Other games in the prefix keep running.

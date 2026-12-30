@@ -73,6 +73,20 @@ WinePrefix WinePrefix::for_wine(const fs::path& data_dir, std::string user_name,
     return prefix;
 }
 
+bool WinePrefix::is_settled(const fs::path& data_dir, const std::string& user_name,
+                            const fs::path& wine) {
+    const fs::path home = data_dir / "prefix";
+    const fs::path root = prefix_for(home, wine);
+    std::error_code error;
+    if (fs::exists(data_dir / "prefixes", error) || !fs::exists(root / "user.reg", error) ||
+        lucent::wine_prefix::needs_update(root, wine)) {
+        return false;
+    }
+    const fs::path users = home / "drive_c" / "users";
+    return fs::equivalent(users / "steamuser", users / user_name, error) && !error &&
+           fs::equivalent(users, root / "drive_c" / "users", error) && !error;
+}
+
 bool WinePrefix::lacks_carried_keys() const {
     std::error_code error;
     return !others_.empty() && !fs::exists(root_ / "user.reg", error);

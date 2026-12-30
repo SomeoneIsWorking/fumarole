@@ -15,6 +15,7 @@
 #include "launch/launch_option.h"
 #include "launch/native_launch.h"
 #include "launch/program_not_made.h"
+#include "launch/session_gate.h"
 #include "launch/steam_only.h"
 #include "launch/steamstub_shell.h"
 #include "launch/wine_desktop.h"
@@ -186,6 +187,12 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     content::Redistributables redistributables;
     launch::WineLaunchRequest wine_request = arguments.request;
     std::optional<SteamMadeGame> steam_made;
+    // The prefix's session may be starting beside this. One that is still being set up is waited
+    // for before the cloud's files go into it, any other just before Wine is run.
+    const launch::SessionGate gate(config.prefix_gate());
+    if (gate.is_set() && !launch::WineLauncher(config).is_settled(wine_request)) {
+        gate.wait();
+    }
     LaunchSession held(config);
     {
         account::Session& session = held.session();
@@ -336,6 +343,13 @@ int launch_app(const Config& config, const LaunchArguments& arguments) {
     } else {
         const launch::WineLauncher launcher(config);
         content::InstallRecord started = *record;
+        try {
+            gate.wait();
+        } catch (const std::runtime_error&) {
+            // Steam was told of the start, and is told of its end.
+            sync_after_exit(config, arguments, steam_install ? "" : record->platform.os, held);
+            throw;
+        }
         if (steam_made) {
             try {
                 started = steam_made->ready(launcher, wine_request,

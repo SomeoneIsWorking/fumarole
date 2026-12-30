@@ -251,6 +251,17 @@ void WineLauncher::ready_prefix(const WineCommand& command, bool owns_system_fil
     prefix.carry_keys();
 }
 
+bool WineLauncher::is_settled(const WineLaunchRequest& request) const {
+    WineCommand command;
+    command.wine = find_wine(request.wine);
+    command.wrapper = request.wrapper;
+    if (!WinePrefix::is_settled(data_dir_, user_name_, command.wine)) {
+        return false;
+    }
+    command.prefix = lucent::wine_prefix::prefix_for(data_dir_ / "prefix", command.wine);
+    return !is_half_made(command);
+}
+
 WineCommand WineLauncher::ready(const WineLaunchRequest& request) const {
     WineCommand command = prefix_command(request);
     ready_prefix(command, false);

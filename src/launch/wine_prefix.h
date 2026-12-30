@@ -18,6 +18,11 @@ class WinePrefix {
     // for the user leads to one folder (`join_user_folders`).
     static WinePrefix shared(const std::filesystem::path& data_dir, std::string user_name);
 
+    // Whether the prefix `wine` opens has nothing left to fold in, join or update, so files can go
+    // into the user's folders while its session starts. Changes nothing.
+    static bool is_settled(const std::filesystem::path& data_dir, const std::string& user_name,
+                           const std::filesystem::path& wine);
+
     // The prefix `wine` can open: the shared one, or its own beside that.
     static WinePrefix for_wine(const std::filesystem::path& data_dir, std::string user_name,
                                const std::filesystem::path& wine);

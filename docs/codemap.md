@@ -109,6 +109,7 @@
 | `src/launch/steam_host.*`, `steam_host_macos.cpp`, `steam_host_linux.cpp`, `steam_host_android.cpp` (refuses) | `fumarole steam-host`: the stand-in Steam a native game's libsteam_api finds (macOS: the `ipctool` Mach service, `.app` bundle executable; Linux: the game's private home with fumarole's `.steam`, `steam.pid`), the game run as a child. |
 | `src/launch/process_group.*` | A child started in its own process group or working directory, and waited for with stop signals passed on. |
 | `src/launch/prefix_session.*` | `prefix start\|stop`: the shared prefix's Wine session brought up and held (`--hold-prefix`), and ended (`wineserver -k`). |
+| `src/launch/session_gate.*` | A launch's wait for a prefix session its caller starts beside it (`FUMAROLE_PREFIX_GATE`). |
 | `src/launch/stop_catcher.*` | The stop signals a launcher catches while a game runs and passes on. |
 | `src/content/redistributables.*` | The `installscript.vdf` files of an app's installed shared depots, the game's own scripts (the files its manifests flag `0x100`), and the shared depots it lists that are not installed. See `docs/content.md`. |
 | `src/launch/launcher_contract.h` | What the host and `fumarole-launch.exe` agree on: staged binary names, the install scripts variable. |

@@ -87,3 +87,8 @@ add_executable(prefix_update_test prefix_update_test.cpp)
 target_link_libraries(prefix_update_test PRIVATE fumarole_core)
 target_compile_options(prefix_update_test PRIVATE -Wall -Wextra)
 add_test(NAME prefix_update COMMAND prefix_update_test "${CMAKE_CURRENT_BINARY_DIR}/prefix-update")
+
+add_executable(session_gate_test session_gate_test.cpp)
+target_link_libraries(session_gate_test PRIVATE fumarole_core)
+target_compile_options(session_gate_test PRIVATE -Wall -Wextra)
+add_test(NAME session_gate COMMAND session_gate_test "${CMAKE_CURRENT_BINARY_DIR}/session-gate")
