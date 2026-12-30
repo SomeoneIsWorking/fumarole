@@ -29,7 +29,8 @@ podman image (`tools/containers/linux-steamclient`, built on first use) into
 
 For another program's package, `uv run --frozen python -m tools.fumarole_tools.package` writes
 `build/package/fumarole-<commit>-linux-x86_64.tar.xz`: a `fumarole` with its libraries inside, for glibc
-2.39 or newer, its steamclients beside it and the licences of all of it. The releases hold this file.
+2.39 or newer, its steamclients beside it and the licences of all of it. On a Mac it writes
+`fumarole-<commit>-macos-arm64.tar.xz`, for macOS 13.3 or newer on Apple silicon. The releases hold these files.
 
 ## Use
 

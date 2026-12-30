@@ -35,8 +35,8 @@ class Dependency:
 
 @dataclass(frozen=True)
 class Toolchain:
-    """A compiler and target: the host (clang), Windows through llvm-mingw, the macOS
-    steamclient (clang, universal arm64 + x86_64), the Linux steamclient (clang in the
+    """A compiler and target: the host (clang), Windows through llvm-mingw, macOS for the
+    steamclient and packages (clang, universal arm64 + x86_64), the Linux steamclient (clang in the
     `tools/containers/linux-steamclient` image, x86_64 or i386), or Android (the NDK's clang)."""
 
     # Windows architecture ("x86", "x86_64"), or None for the host.
@@ -101,7 +101,7 @@ class Toolchain:
         ]
 
 
-# The oldest macOS steamclient.dylib loads on: Ventura 13.3, the first whose libc++ formats floats
+# The oldest macOS steamclient.dylib loads on and a package runs on: Ventura 13.3, the first whose libc++ formats floats
 # (std::format, which lucent's logging uses).
 MACOS_DEPLOYMENT_TARGET = "13.3"
 # The universal tree uses Apple's clang by path: a `clang++` that changes between runs (Homebrew's
@@ -281,6 +281,8 @@ LIBPNG = Dependency(
     url="https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz",
     sha256="2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5",
     cmake_args=("-DPNG_SHARED=OFF", "-DPNG_STATIC=ON", "-DPNG_TESTS=OFF", "-DPNG_TOOLS=OFF"),
+    # Its build picks one processor's code for both halves of a universal library.
+    macos_args=("-DPNG_HARDWARE_OPTIMIZATIONS=OFF",),
 )
 
 QRENCODE = Dependency(

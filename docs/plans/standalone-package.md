@@ -1,9 +1,9 @@
 ---
 id: 35
 title: A fumarole other programs can carry in their package
-status: in-progress
+status: done
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # A fumarole other programs can carry in their package
@@ -25,8 +25,9 @@ Shown 2026-12-24 on Fedora for the Windows files llvm-mingw builds: `steamclient
 versions on x86 and x64, and Snakebird (x86) and I Am Fish (x64) reach their title menus, started by openSU from a copy
 of the player's prefix. A build tree another toolchain configured starts afresh in `bootstrap.py`; CMake cannot move one.
 
-Left: the macOS package. `bootstrap.py` builds everything it needs on the Mac, the Windows files
-included.
+macOS, 2026-12-30: `tools.fumarole_tools.package` on a Mac builds the program for Apple silicon from the steamclient's pinned
+libraries, with libpng and libqrencode added. It needs only macOS 13.3 or newer (`otool` shows nothing outside the system), is signed ad hoc, and
+the tool refuses a program that links anything else or names the build machine's folders.
 
-macOS, 2026-12-25: `tools.fumarole_tools.package` builds on Linux only. The Mac program is arm64, needs macOS 26.0 and links
-Homebrew's libcurl, libpng and libqrencode from `/opt/homebrew`, so a package has to carry those three. Not started.
+Shown on the M2: the unpacked package draws a QR code, lists the account's 407 games, and starts Slay the Spire's Windows build
+(646570) hidden up to its window and sound. No sign-in was finished with the QR code.

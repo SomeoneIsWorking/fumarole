@@ -1,12 +1,15 @@
 """Builds fumarole for a package: one directory that runs without being installed.
 
-The program carries its libraries, so it needs only the C library of its build image (glibc 2.39) or
-newer. Beside it are the steamclients `bootstrap.py` built for Windows games and for this system's own,
+On Linux the program carries its libraries, so it needs only the C library of its build image (glibc 2.39)
+or newer. Beside it are the steamclients `bootstrap.py` built for Windows games and for this system's own,
 and the licences of everything inside. Writes build/package/fumarole and
 build/package/fumarole-<commit>-linux-x86_64.tar.xz with its .sha256, and prints that checksum, by which
 openSU's packages pin it. Builds all of it first; refuses a tree with uncommitted changes.
 
-With --android it is the program for Android on arm64, named libfumarole.so as an app may only execute
+On a Mac it is the program for Apple silicon, which needs only macOS 13.3 or newer, with the Windows files,
+steamclient.dylib and the licences, signed ad hoc: build/package/fumarole-<commit>-macos-arm64.tar.xz.
+
+With --android (on Linux) it is the program for Android on arm64, named libfumarole.so as an app may only execute
 what is in its native library folder, with the Windows files and the licences:
 build/package/fumarole-<commit>-android-arm64.tar.xz (docs/plans/android.md).
 
@@ -102,6 +105,32 @@ def stage_android() -> Path:
     return home
 
 
+def refuse_other_libraries(program: Path) -> None:
+    """Ends the packaging when `program` links what a player's Mac lacks."""
+    said = subprocess.run(["otool", "-L", str(program)], check=True, capture_output=True, text=True).stdout
+    linked = [line.strip().split(" (")[0] for line in said.splitlines() if line.startswith("\t")]
+    foreign = [name for name in linked if not name.startswith(("/usr/lib/", "/System/Library/", "@loader_path/"))]
+    if foreign:
+        raise SystemExit(f"{program.name} links what a player's Mac lacks: " + ", ".join(foreign))
+
+
+def stage_macos() -> Path:
+    protoc = deps.prefix_of(deps.PROTOBUF, deps.HOST) / "bin" / "protoc"
+    # The libraries are universal for the steamclient; openSU's Mac app is for Apple silicon alone.
+    program = build_program(
+        "standalone", deps.MACOS_UNIVERSAL, [f"-DFUMAROLE_PROTOC={protoc}", "-DCMAKE_OSX_ARCHITECTURES=arm64"]
+    )
+    home = new_home()
+    shutil.copy2(program, home / "fumarole")
+    shutil.copytree(STAGED / "macos", home / "macos")
+    refuse_other_libraries(home / "fumarole")
+    for binary in (home / "fumarole", *sorted((home / "macos").rglob("*.dylib"))):
+        subprocess.run(["strip", "-x", str(binary)], check=True)
+        subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", str(binary)], check=True)
+    (home / "LICENSES.txt").write_text(licences())
+    return home
+
+
 def refuse_machine_paths(home: Path) -> None:
     """Ends the packaging when a file in `home` names the home folder of whoever builds it (issue 37)."""
     folder = str(Path.home()).encode() + b"/"
@@ -139,12 +168,17 @@ def main() -> int:
     parser.add_argument("--android", action="store_true", help="package the program for Android on arm64")
     parser.add_argument("--allow-dirty", action="store_true", help="package uncommitted changes, to try them")
     args = parser.parse_args()
-    if not sys.platform.startswith("linux"):
-        raise SystemExit("packages are built on Linux only so far")
+    mac = sys.platform == "darwin"
+    if not mac and not sys.platform.startswith("linux"):
+        raise SystemExit("packages are built on Linux and on a Mac")
+    if mac and args.android:
+        raise SystemExit("the Android package is built on Linux")
     version = commit(args.allow_dirty)
     build_all()
     if args.android:
         archive(stage_android(), version, "android-arm64")
+    elif mac:
+        archive(stage_macos(), version, "macos-arm64")
     else:
         archive(stage_linux(), version, "linux-x86_64")
     return 0

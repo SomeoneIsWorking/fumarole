@@ -10,6 +10,11 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+if(APPLE)
+    # Another framework's png.h (Mono's) must not come before the library that is linked.
+    set(CMAKE_FIND_FRAMEWORK LAST)
+endif()
+
 if(ANDROID)
     # The NDK puts -g on every compile. Functions and lines are enough to read a crash; the last -g counts.
     add_compile_options(-gline-tables-only -gz=zstd)
@@ -25,6 +30,11 @@ option(FUMAROLE_LINUX_STEAMCLIENT "Build only steamclient.so (Linux)" OFF)
 # new as the build image.
 option(FUMAROLE_STANDALONE "Build the program with its libraries inside" OFF)
 
+if(APPLE AND (FUMAROLE_STANDALONE OR FUMAROLE_MACOS_STEAMCLIENT))
+    # Everything they link is inside them or macOS's own; a search path would name the build machine's folders.
+    set(CMAKE_SKIP_BUILD_RPATH ON)
+endif()
+
 if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     # The Windows build is the in-process steamclient for games under Wine, the macOS and Linux
     # ones the same for those builds; their curl and zlib come from the pinned dependency prefix.
@@ -37,7 +47,7 @@ if(WIN32 OR FUMAROLE_MACOS_STEAMCLIENT OR FUMAROLE_LINUX_STEAMCLIENT)
     # The host build's protoc generates the message code.
     set(FUMAROLE_PROTOC "" CACHE FILEPATH "Host protoc of the same protobuf release")
 elseif(FUMAROLE_STANDALONE)
-    if(CMAKE_CROSSCOMPILING)
+    if(CMAKE_CROSSCOMPILING OR APPLE)
         set(FUMAROLE_PROTOC "" CACHE FILEPATH "Host protoc of the same protobuf release")
     endif()
     set(ZLIB_USE_STATIC_LIBS ON)
