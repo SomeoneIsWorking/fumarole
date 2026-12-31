@@ -9,7 +9,7 @@ conversations with them, for a program that shows them. What a running game is t
 | `account/friends.*` | The friends list and its changes (`ClientFriendsList`). |
 | `account/personas.*` | Name, picture, state, game, lobby and rich presence of users (`ClientPersonaState`). |
 | `account/game_join.*` | The words that join a user's game. |
-| `account/messages.*` | Steam's `FriendMessages` service: recent messages, sending, what comes in. |
+| `account/messages.*` | Steam's `FriendMessages` service: recent messages, sending, what comes in, what is unread. |
 | `cli/friends_command.*` | The session and its JSON. |
 | `cli/session_input.*` | A session's lines on stdin, shared with `workshop session`. |
 
@@ -28,6 +28,8 @@ sends friends' states only to an account that has said how it is shown, and take
 | `["show","online"]` | `shown`; also `away`, `invisible` |
 | `["messages","<id>"]` | `messages`: up to 50 recent ones, oldest first |
 | `["send","<id>","<text>"]` | `sent`: the message as Steam took it |
+| `["unread"]` | `unread`: `friends` with messages the account has read on no device, each its `id` and `count` |
+| `["read","<id>","<time>"]` | `read`; Steam and the account's other devices are told that this friend's messages up to that time (Unix seconds, a message's own) were read |
 
 Commands are answered in order, each with its answer or one `error` line. Between the answers the session
 says by itself, once it has listed the friends:
@@ -37,6 +39,7 @@ says by itself, once it has listed the friends:
 | `friend` | a friend who changed, or a new one, whole |
 | `gone` | an `id` that is no longer a friend |
 | `message` | a message that came, or one the account sent on another device (`mine`) |
+| `seen` | the `id` of a friend whose messages were read on another device |
 
 A friend, in `friends` and in `friend`:
 

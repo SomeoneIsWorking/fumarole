@@ -74,13 +74,27 @@ const char* state_name(std::uint32_t state) {
     }
 }
 
+// The number `word` is; 0 for no number, which nothing here is.
+template <typename Number> Number number(std::string_view word) {
+    Number value = 0;
+    const auto [end, error] = std::from_chars(word.data(), word.data() + word.size(), value);
+    return error == std::errc() && end == word.data() + word.size() ? value : 0;
+}
+
 std::uint64_t friend_id(std::string_view word) {
-    std::uint64_t id = 0;
-    const auto [end, error] = std::from_chars(word.data(), word.data() + word.size(), id);
-    if (error != std::errc() || end != word.data() + word.size() || id == 0) {
+    const auto id = number<std::uint64_t>(word);
+    if (id == 0) {
         throw NotACommand("not a Steam id: " + std::string(word));
     }
     return id;
+}
+
+std::uint32_t unix_seconds(std::string_view word) {
+    const auto time = number<std::uint32_t>(word);
+    if (time == 0) {
+        throw NotACommand("not a time: " + std::string(word));
+    }
+    return time;
 }
 
 std::string word_list(const std::vector<std::string>& words) {
@@ -107,6 +121,13 @@ class SignedIn {
             {
                 const std::lock_guard lock(mutex_);
                 arrived_.push_back(message);
+            }
+            input_.wake();
+        });
+        messages_.on_read([this](std::uint64_t steam_id) {
+            {
+                const std::lock_guard lock(mutex_);
+                read_.insert(steam_id);
             }
             input_.wake();
         });
@@ -142,11 +163,16 @@ class SignedIn {
 
     bool has_news() {
         const std::lock_guard lock(mutex_);
-        return !changed_.empty() || !arrived_.empty();
+        return !changed_.empty() || !arrived_.empty() || !read_.empty();
     }
     std::set<std::uint64_t> take_changed() {
         const std::lock_guard lock(mutex_);
         return std::exchange(changed_, {});
+    }
+    // The friends whose messages were read on another device.
+    std::set<std::uint64_t> take_read() {
+        const std::lock_guard lock(mutex_);
+        return std::exchange(read_, {});
     }
     std::deque<ChatMessage> take_messages() {
         const std::lock_guard lock(mutex_);
@@ -166,6 +192,7 @@ class SignedIn {
     std::mutex mutex_;
     std::set<std::uint64_t> changed_;
     std::deque<ChatMessage> arrived_;
+    std::set<std::uint64_t> read_;
     cm::Client client_;
     account::Personas personas_;
     account::Friends friends_;
@@ -207,6 +234,18 @@ class FriendsSession {
             }
             print_line(R"({"event":"messages","id":")" + std::to_string(id) + R"(","messages":[)" +
                        out + "]}");
+        } else if (verb == "unread" && words.size() == 1) {
+            std::string out;
+            for (const account::Unread& with : steam_.messages().unread()) {
+                out += (out.empty() ? R"({"id":")" : R"(,{"id":")") +
+                       std::to_string(with.friend_id) + R"(","count":)" +
+                       std::to_string(with.count) + "}";
+            }
+            print_line(R"({"event":"unread","friends":[)" + out + "]}");
+        } else if (verb == "read" && words.size() == 3) {
+            const std::uint64_t id = friend_id(words[1]);
+            steam_.messages().mark_read(id, unix_seconds(words[2]));
+            print_line(R"({"event":"read","id":")" + std::to_string(id) + "\"}");
         } else if (verb == "send" && words.size() == 3 && !words[2].empty()) {
             const ChatMessage sent = steam_.messages().send(friend_id(words[1]), words[2]);
             print_line(R"({"event":"sent",)" + message_fields(sent) + "}");
@@ -230,6 +269,9 @@ class FriendsSession {
         }
         for (const ChatMessage& message : steam_.take_messages()) {
             print_line(R"({"event":"message",)" + message_fields(message) + "}");
+        }
+        for (const std::uint64_t id : steam_.take_read()) {
+            print_line(R"({"event":"seen","id":")" + std::to_string(id) + "\"}");
         }
     }
 
