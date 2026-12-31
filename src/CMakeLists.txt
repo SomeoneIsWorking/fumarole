@@ -27,6 +27,7 @@ add_library(fumarole_session STATIC
     account/dlc.cpp
     account/friends.cpp
     account/game_join.cpp
+    account/message_parts.cpp
     account/messages.cpp
     account/personas.cpp
     account/web_login.cpp

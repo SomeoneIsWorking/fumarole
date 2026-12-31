@@ -367,7 +367,50 @@ class FriendsSession {
         return R"("id":")" + std::to_string(message.friend_id) + R"(","mine":)" +
                (message.mine ? "true" : "false") + R"(,"time":)" + std::to_string(message.time) +
                R"(,"ordinal":)" + std::to_string(message.ordinal) + R"(,"text":)" +
-               lucent::text::json_quote(message.text);
+               lucent::text::json_quote(message.text) + parts_field(message.parts);
+    }
+
+    // What a message is made of, for one that is more than words.
+    static std::string parts_field(const std::vector<account::MessagePart>& parts) {
+        using Kind = account::MessagePart::Kind;
+        if (std::ranges::all_of(parts, [](const account::MessagePart& part) {
+                return part.kind == Kind::Text;
+            })) {
+            return {};
+        }
+        std::string out;
+        for (const account::MessagePart& part : parts) {
+            out += (out.empty() ? R"({"kind":")" : R"(,{"kind":")") +
+                   std::string(kind_name(part.kind)) + R"(","text":)" +
+                   lucent::text::json_quote(part.text);
+            if (!part.url.empty()) {
+                out += R"(,"url":)" + lucent::text::json_quote(part.url);
+            }
+            if (part.kind == Kind::Picture) {
+                out += R"(,"thumbnail":)" + lucent::text::json_quote(part.thumbnail) +
+                       R"(,"width":)" + std::to_string(part.width) + R"(,"height":)" +
+                       std::to_string(part.height);
+            }
+            out += "}";
+        }
+        return R"(,"parts":[)" + out + "]";
+    }
+
+    static std::string_view kind_name(account::MessagePart::Kind kind) {
+        using Kind = account::MessagePart::Kind;
+        switch (kind) {
+        case Kind::Text:
+            return "text";
+        case Kind::Picture:
+            return "picture";
+        case Kind::Emoticon:
+            return "emoticon";
+        case Kind::Sticker:
+            return "sticker";
+        case Kind::Link:
+            return "link";
+        }
+        return "text";
     }
 
     SignedIn& steam_;

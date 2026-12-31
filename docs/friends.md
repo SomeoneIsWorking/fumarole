@@ -10,6 +10,7 @@ conversations with them, for a program that shows them. What a running game is t
 | `account/personas.*` | Name, picture, state, game, lobby and rich presence of users (`ClientPersonaState`). |
 | `account/game_join.*` | The words that join a user's game. |
 | `account/messages.*` | Steam's `FriendMessages` service: recent messages, sending, what comes in, what is unread. |
+| `account/message_parts.*` | What a message in Steam's markup is made of: words, pictures, emoticons, stickers, links. |
 | `cli/friends_command.*` | The session and its JSON. |
 | `cli/session_input.*` | A session's lines on stdin, shared with `workshop session`. |
 
@@ -60,7 +61,17 @@ person: `connect` with control characters or longer than Steam's 256 bytes is no
 `fumarole launch <app> -- ` as separate arguments.
 
 A message is `id` (whose conversation it is in), `mine`, `time` (Unix seconds), `ordinal` (order within a
-second) and `text`. Only text messages are given.
+second) and `text`, the whole of it in words. One that is more than words also has `parts`, in order, each a `kind` and
+`text`:
+
+| `kind` | `text` | Besides |
+| --- | --- | --- |
+| `text` | the words | |
+| `emoticon`, `sticker` | its name on Steam | |
+| `link` | the words of the link | `url` |
+| `picture` | its file's name, or empty | `url`, `thumbnail` (or empty), `width` and `height` in pixels (0 when Steam does not say) |
+
+A picture is always at one of Steam's own hosts over https; one anywhere else is a link.
 
 Exit status: 0 at the end of input, 1 when Steam's connection is lost, 2 wrong arguments, 75 Steam refuses
 sign-ins for now, 77 the sign-in has ended or there is none.
@@ -69,3 +80,6 @@ sign-ins for now, 77 the sign-in has ended or there is none.
 
 `ctest --test-dir build/agent -R game_join` checks the way in. `fumarole friends session` with
 `["list"]` on stdin checks the rest on one sign-in.
+
+The markup of pictures, emoticons and stickers is read as Steam's own clients are known to write it. Not yet seen in a real
+message: the account it was tried on (2026-12-31, 12 messages in 13 conversations) has only words.

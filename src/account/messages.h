@@ -1,5 +1,6 @@
 #pragma once
 
+#include "account/message_parts.h"
 #include "account/session.h"
 #include "cm/client.h"
 
@@ -19,7 +20,9 @@ struct ChatMessage {
     // Steam's clock, Unix seconds, and the order of messages within a second.
     std::uint32_t time = 0;
     std::uint32_t ordinal = 0;
+    // The message in words, and what it is made of.
     std::string text;
+    std::vector<MessagePart> parts;
 };
 
 // How many messages of a friend the account has not read on any of its devices.

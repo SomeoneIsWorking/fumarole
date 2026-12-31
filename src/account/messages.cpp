@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -20,6 +21,14 @@ constexpr std::uint32_t kRecentCount = 50;
 constexpr std::int32_t kChatText = 1;
 // The Steam id of a person's account in the public universe, less its account number.
 constexpr std::uint64_t kPersonBase = 76561197960265728ULL;
+
+// A message as Steam's markup has it.
+ChatMessage message_of(std::uint64_t friend_id, bool mine, std::uint32_t time,
+                       std::uint32_t ordinal, std::string_view markup) {
+    std::vector<MessagePart> parts = message_parts(markup);
+    std::string text = plain_text(parts);
+    return {friend_id, mine, time, ordinal, std::move(text), std::move(parts)};
+}
 
 } // namespace
 
@@ -50,10 +59,19 @@ Messages::Messages(cm::Client& client) : client_(client) {
             handler = on_message_;
         }
         if (handler) {
-            handler({message.steamid_friend(), message.local_echo(),
-                     message.rtime32_server_timestamp(), message.ordinal(),
-                     message.message_no_bbcode().empty() ? message.message()
-                                                         : message.message_no_bbcode()});
+            // Steam's markup, or the words alone where it sends only those.
+            if (message.message().empty()) {
+                handler({message.steamid_friend(),
+                         message.local_echo(),
+                         message.rtime32_server_timestamp(),
+                         message.ordinal(),
+                         message.message_no_bbcode(),
+                         {}});
+                return;
+            }
+            handler(message_of(message.steamid_friend(), message.local_echo(),
+                               message.rtime32_server_timestamp(), message.ordinal(),
+                               message.message()));
         }
     });
 }
@@ -63,7 +81,7 @@ std::vector<ChatMessage> Messages::recent(const Session& session, std::uint64_t 
     request.set_steamid1(session.steam_id());
     request.set_steamid2(friend_id);
     request.set_count(kRecentCount);
-    request.set_bbcode_format(false);
+    request.set_bbcode_format(true);
     const cm::Packet packet =
         client_.call_service("FriendMessages.GetRecentMessages#1", request, true, kTimeout);
     if (packet.eresult() != cm::kResultOk) {
@@ -74,8 +92,8 @@ std::vector<ChatMessage> Messages::recent(const Session& session, std::uint64_t 
     std::vector<ChatMessage> out;
     const auto response = packet.parse<CFriendMessages_GetRecentMessages_Response>();
     for (const auto& message : response.messages()) {
-        out.push_back({friend_id, message.accountid() == me, message.timestamp(), message.ordinal(),
-                       message.message()});
+        out.push_back(message_of(friend_id, message.accountid() == me, message.timestamp(),
+                                 message.ordinal(), message.message()));
     }
     std::ranges::sort(out, {}, [](const ChatMessage& message) {
         return std::tuple(message.time, message.ordinal);
@@ -96,8 +114,11 @@ ChatMessage Messages::send(std::uint64_t friend_id, const std::string& text) {
                                  std::to_string(packet.eresult()) + ")");
     }
     const auto response = packet.parse<CFriendMessages_SendMessage_Response>();
-    return {friend_id, true, response.server_timestamp(), response.ordinal(),
-            response.message_without_bb_code().empty() ? text : response.message_without_bb_code()};
+    if (!response.modified_message().empty()) {
+        return message_of(friend_id, true, response.server_timestamp(), response.ordinal(),
+                          response.modified_message());
+    }
+    return {friend_id, true, response.server_timestamp(), response.ordinal(), text, {}};
 }
 
 std::vector<Unread> Messages::unread() {
